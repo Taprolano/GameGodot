@@ -1,0 +1,69 @@
+# Città incrementale: prototipo 1
+
+Prototipo per provare il loop base e iniziare a fissare numeri e curve di costo.
+La grafica è fatta di blocchi colorati segnaposto: i modelli veri (Kenney, Quaternius) arrivano dopo.
+
+## Come aprirlo
+
+1. Scarica **Godot 4.7, versione standard** (non serve la versione .NET) da https://godotengine.org/download/windows/ e scompatta lo zip: non si installa, è un solo file .exe.
+2. Scompatta questo progetto in una cartella, per esempio `C:\Giochi\citta-prototipo`.
+3. Apri Godot, clicca **Importa**, scegli il file `project.godot` nella cartella, poi **Importa e modifica**.
+4. Premi **F5** (o il pulsante ▶ in alto a destra) per avviare il gioco.
+
+Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
+
+## Comandi
+
+| Azione | Comando |
+|---|---|
+| Selezionare o costruire | clic sinistro su un lotto |
+| Ruotare la telecamera | Q / E, oppure tasto destro tenuto premuto e trascinare |
+| Zoom | rotellina |
+| Spostare la vista | WASD o frecce |
+| Annullare costruzione o spostamento | Esc |
+| Mostrare/nascondere il pannello debug | F1 |
+
+## Cosa c'è dentro
+
+- Mappa 16x16 lotti divisa in 4 quartieri; si parte con uno, gli altri si comprano con i materiali.
+- 5 edifici: Casa, Negozio, Segheria, Centrale, Parco. Ogni edificio ha livelli; ai livelli 10, 25, 50 e 100 la produzione raddoppia e l'edificio diventa più alto.
+- Risorse: monete, materiali, abitanti, energia, felicità.
+- Regole di disposizione: un negozio rende +25% per ogni casa accanto; segherie e centrali rendono infelici le case vicine; i parchi le rendono felici.
+- Vincoli senza game over: se mancano lavoratori, energia o felicità la produzione scende in proporzione, mai a zero.
+- Spostare un edificio è gratis.
+- Minigioco di prova "Raccolta veloce" (30 secondi, prendi i pacchi che cadono). Costa un gettone; i gettoni si ricaricano col tempo. Premio = minuti della produzione attuale, in proporzione a quanti pacchi prendi.
+- Salvataggio automatico ogni 10 secondi e alla chiusura. Produzione offline fino a 8 ore.
+
+Non ci sono ancora: prestige, altri minigiochi, obiettivi, abitanti che camminano, suoni, modelli 3D veri.
+
+## Dove cambiare i numeri
+
+**Tutti i numeri sono in `scripts/balance.gd`**: costi, crescita dei costi, produzione, sblocchi, premi dei minigiochi, ore offline. Sono valori di partenza da provare, non definitivi.
+
+Per provarli velocemente:
+
+- **Pannello debug** (F1): velocità del tempo x1, x10, x100, pulsanti per aggiungere monete e materiali, azzeramento della partita, moltiplicatori attivi.
+- **Registro della curva**: ogni minuto di gioco il prototipo aggiunge una riga al file `curva.csv` (il percorso esatto è scritto nel pannello debug). Si apre con Excel per vedere come crescono monete e materiali.
+- **Simulatore**: `tools/simulate.gd` gioca 6 ore da solo con una strategia semplice e senza minigiochi, e stampa quando succedono le cose (sblocchi, quartieri, livelli 10/25/50). Da un terminale nella cartella del progetto:
+
+  ```
+  "C:\percorso\Godot_v4.7-stable_win64_console.exe" --headless --path . --script res://tools/simulate.gd
+  ```
+
+  Il file `_console.exe` è incluso nello zip di Godot per Windows. Il risultato finisce anche in `simulazione.csv`.
+
+## Com'è organizzato il codice
+
+| File | Cosa fa |
+|---|---|
+| `scripts/balance.gd` | Tutti i numeri e le formule |
+| `scripts/economy.gd` | Regole dell'economia (produzione, costi, felicità, energia), senza grafica |
+| `scripts/game.gd` | Stato della partita, tempo, salvataggio, offline, gettoni (caricato sempre, nome `Game`) |
+| `scripts/city_view.gd` | Disegno 3D della città e clic sui lotti |
+| `scripts/camera_rig.gd` | Telecamera inclinata che ruota |
+| `scripts/hud.gd` | Interfaccia: barre, pulsanti, pannelli |
+| `scripts/minigame_catch.gd` | Minigioco "Raccolta veloce" |
+| `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
+| `tools/simulate.gd` | Simulatore per le curve |
+
+GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito: così il simulatore usa esattamente le stesse regole del gioco.
