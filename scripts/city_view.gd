@@ -26,6 +26,9 @@ var hover := Vector2i(-1, -1)
 var hover_preview := {}         # {"value": float, "notes": Array} per il lotto sotto il mouse
 
 var ground_tint := Color(0, 0, 0, 0)   # tinta del terreno data dalle specializzazioni
+var env: Environment             # cielo e luce (li passa main.gd): cambiano con le specializzazioni
+var sun: DirectionalLight3D
+var _fillers: Array = []          # decorazioni sui lotti vuoti
 var _tiles := {}                # Vector2i -> MeshInstance3D del terreno
 var _building_nodes := {}       # Vector2i -> Node3D
 var _ghost: MeshInstance3D      # anteprima dell'edificio sotto il mouse
@@ -313,6 +316,7 @@ func refresh() -> void:
 			node.add_child(_warning_marker())
 		add_child(node)
 		_building_nodes[pos] = node
+	_refresh_spec_look()
 	_restart_heatmap()
 	_on_hover_changed()
 	_update_selection()
@@ -341,9 +345,10 @@ func _paint_tiles() -> void:
 		_tiles[pos].material_override = _material(col)
 
 
-## Colore del terreno secondo le specializzazioni (alfa = quanto pesa)
+## Colore del terreno secondo le specializzazioni (alfa = quanto pesa):
+## bosco verde scuro, cemento grigio, piastrelle color sabbia
 func _ground_tint() -> Color:
-	var tints := {"eco": Color(0.36, 0.8, 0.34), "industria": Color(0.56, 0.58, 0.52), "turismo": Color(0.66, 0.74, 0.46)}
+	var tints := {"eco": Color(0.2, 0.55, 0.22), "industria": Color(0.58, 0.58, 0.6), "turismo": Color(0.9, 0.8, 0.6)}
 	var out := Color(0, 0, 0, 0)
 	var weight := 0.0
 	for look in _spec_looks():
@@ -351,8 +356,59 @@ func _ground_tint() -> Color:
 		var c: Color = tints[look[0]]
 		out = c if weight == 0.0 else out.lerp(c, w / (weight + w))
 		weight += w
-	out.a = clampf(weight, 0.0, 1.0) * 0.6
+	out.a = clampf(weight, 0.0, 1.0) * 0.85
 	return out
+
+
+## Lotti vuoti riempiti e atmosfera (cielo, luce, foschia) secondo le specializzazioni
+func _refresh_spec_look() -> void:
+	for f in _fillers:
+		f.queue_free()
+	_fillers = []
+	var e := _eco()
+	var looks := _spec_looks()
+	if not looks.is_empty():
+		for x in B.GRID_SIZE:
+			for y in B.GRID_SIZE:
+				var p := Vector2i(x, y)
+				if not e.cell_unlocked(p) or e.buildings.has(p):
+					continue
+				var h := absi(p.x * 92821 ^ p.y * 68917) % 100
+				var look: Array = looks[h % looks.size()]
+				var stage: int = look[1]
+				# look 1: 15% dei lotti vuoti, look 2: 35%, look 3: 60%
+				if h >= [0, 15, 35, 60][stage]:
+					continue
+				var f := Models.lot_filler(look[0], h / 7)
+				f.position = cell_center(p)
+				add_child(f)
+				_fillers.append(f)
+	_apply_atmosphere()
+
+
+func _apply_atmosphere() -> void:
+	if env == null or sun == null:
+		return
+	var eco_s: int = _eco().spec_stage("eco")
+	var ind_s: int = _eco().spec_stage("industria")
+	var tur_s: int = _eco().spec_stage("turismo")
+	var sky_mat: ProceduralSkyMaterial = null
+	if env.sky != null:
+		sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+	# cielo: più azzurro per l'ecologica, grigio per l'industriale
+	if sky_mat != null:
+		var top := Color(0.35, 0.6, 0.95).lerp(Color(0.2, 0.55, 1.0), eco_s / 3.0).lerp(Color(0.5, 0.52, 0.55), ind_s / 3.0 * 0.8)
+		var horizon := Color(0.75, 0.85, 0.95).lerp(Color(0.95, 0.85, 0.7), tur_s / 3.0 * 0.6).lerp(Color(0.7, 0.68, 0.62), ind_s / 3.0 * 0.8)
+		sky_mat.sky_top_color = top
+		sky_mat.sky_horizon_color = horizon
+		sky_mat.ground_horizon_color = horizon
+	# foschia della città industriale
+	env.fog_enabled = ind_s > 0
+	env.fog_light_color = Color(0.6, 0.6, 0.62)
+	env.fog_density = 0.006 * ind_s
+	# luce: calda per la turistica, più viva per l'ecologica
+	sun.light_color = Color(1, 1, 1).lerp(Color(1.0, 0.88, 0.7), tur_s / 3.0 * 0.7)
+	sun.light_energy = 1.1 + 0.1 * eco_s - 0.1 * ind_s
 
 
 func _overlay_color(pos: Vector2i, base: Color) -> Color:
@@ -479,11 +535,14 @@ func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
 	if node == null:
 		return null
 	for bd in Models.BUILDING_DECOS:
-		if bd[1] == type and _eco().spec_stage(bd[0]) >= 2:
+		var types: Array = bd[1]
+		if types.has(type) and _eco().spec_stage(bd[0]) >= bd[5]:
 			var extra := Models.sized(bd[2], bd[3])
 			if extra != null:
 				extra.position = bd[4]
 				node.add_child(extra)
+				if bd[2] == "industrial/chimney-large":
+					extra.add_child(Models.smoke(Models._top(extra)))
 	# girato verso la prima strada accanto (si suppone che il davanti del modello guardi verso +Z)
 	for side in SIDE_DIRS:
 		var d: Vector2i = SIDE_DIRS[side]
@@ -699,7 +758,8 @@ func _walk_options(cell: Vector2i, corner: Vector2i) -> Array:
 func _update_walkers(delta: float) -> void:
 	var e := _eco()
 	var roads: Dictionary = e.connected_roads
-	var wanted := mini(B.WALKERS_MAX, int(e.citizens / B.WALKERS_PER_CITIZENS))
+	var crowd := 1.0 + 0.5 * e.spec_stage("turismo")   # città turistica: strade piene di gente
+	var wanted := mini(int(B.WALKERS_MAX * crowd), int(e.citizens / B.WALKERS_PER_CITIZENS * crowd))
 	for w in _walkers.duplicate():
 		if _walkers.size() > wanted or not roads.has(w["cell"]) or not roads.has(w["to_cell"]):
 			w["node"].queue_free()

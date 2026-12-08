@@ -195,18 +195,81 @@ const DECOS := {
 	"industria": [["roads/electricity-pole", 0.3], ["industrial/shipping-container-b", 0.3], ["industrial/detail-tank", 0.3]],
 	"turismo": [["roads/light-curved-double", 0.25], ["commercial/detail-parasol-a", 0.28], ["roads/traffic-light", 0.08]],
 }
-# Accanto agli edifici dal look 2 in su: [albero, tipo di edificio, modello, misura, posizione]
+# Accanto agli edifici, agli angoli del lotto (fuori dalla sagoma dell'edificio):
+# [albero, tipi di edificio, modello, misura, posizione, look minimo]
 # (posizione prima della rotazione: il davanti dell'edificio guarda verso +Z)
 const BUILDING_DECOS := [
-	["eco", "casa", "suburban/planter", 0.2, Vector3(0.3, 0, 0.38)],
-	["industria", "segheria", "industrial/chimney-small", 0.15, Vector3(-0.35, 0, -0.3)],
-	["turismo", "negozio", "commercial/detail-parasol-b", 0.22, Vector3(0.32, 0, 0.38)],
+	["eco", ["casa"], "suburban/tree-large", 0.32, Vector3(-0.36, 0, -0.36), 1],
+	["eco", ["casa", "negozio"], "suburban/tree-small", 0.26, Vector3(0.38, 0, -0.38), 2],
+	["eco", ["segheria", "centrale"], "industrial/solar-panel-landscape-group", 0.3, Vector3(0.36, 0, -0.36), 2],
+	["industria", ["segheria", "centrale"], "industrial/chimney-large", 0.24, Vector3(-0.36, 0, -0.36), 1],
+	["industria", ["segheria"], "industrial/detail-tank", 0.28, Vector3(0.34, 0, -0.38), 2],
+	["industria", ["casa", "negozio"], "roads/electricity-pole", 0.22, Vector3(-0.42, 0, 0.42), 2],
+	["turismo", ["negozio"], "commercial/detail-parasol-a", 0.22, Vector3(-0.36, 0, 0.4), 1],
+	["turismo", ["negozio"], "commercial/detail-parasol-b", 0.22, Vector3(0.36, 0, 0.4), 1],
+	["turismo", ["casa"], "suburban/planter", 0.22, Vector3(0.36, 0, 0.4), 2],
 ]
+# Lotti vuoti dei tuoi quartieri: si riempiono di boschi, depositi o piazze.
+# Per ogni albero: elenco di [modello, misura, posizione nel lotto]
+const LOT_FILLERS := {
+	"eco": [
+		[["suburban/tree-large", 0.4, Vector3(-0.2, 0, -0.15)], ["suburban/tree-small", 0.3, Vector3(0.22, 0, 0.2)], ["suburban/tree-large", 0.35, Vector3(0.2, 0, -0.25)]],
+		[["suburban/tree-small", 0.35, Vector3(0, 0, 0)], ["suburban/planter", 0.25, Vector3(-0.3, 0, 0.3)]],
+	],
+	"industria": [
+		[["industrial/shipping-container-a", 0.45, Vector3(-0.15, 0, 0)], ["industrial/shipping-container-c", 0.45, Vector3(0.2, 0, 0.1)]],
+		[["industrial/detail-tank-large", 0.5, Vector3(0, 0, 0)]],
+	],
+	"turismo": [
+		[["commercial/detail-parasol-a", 0.28, Vector3(-0.2, 0, -0.2)], ["commercial/detail-parasol-b", 0.28, Vector3(0.2, 0, 0.2)], ["suburban/planter", 0.22, Vector3(0.25, 0, -0.25)]],
+		[["roads/light-curved-double", 0.3, Vector3(0, 0, 0)], ["commercial/detail-parasol-b", 0.28, Vector3(-0.25, 0, 0.25)]],
+	],
+}
 # Auto in più nel traffico dal look 3: l'industriale porta camion, la turistica taxi
 const SPEC_CARS := {
 	"industria": ["truck", "truck", "delivery", "garbage-truck"],
 	"turismo": ["taxi", "taxi", "taxi"],
 }
+
+
+## Un lotto vuoto riempito secondo la specializzazione (variante scelta da "variant")
+static func lot_filler(tree: String, variant: int) -> Node3D:
+	var list: Array = LOT_FILLERS[tree]
+	var parts: Array = list[variant % list.size()]
+	var root := Node3D.new()
+	for p in parts:
+		var n := sized(p[0], p[1])
+		if n != null:
+			n.position = p[2]
+			root.add_child(n)
+	return root
+
+
+## Fumo grigio che sale (per le ciminiere della città industriale)
+static func smoke(height: float) -> Node3D:
+	var pt := CPUParticles3D.new()
+	pt.amount = 10
+	pt.lifetime = 3.0
+	pt.direction = Vector3.UP
+	pt.spread = 12.0
+	pt.gravity = Vector3(0.05, 0.12, 0)
+	pt.initial_velocity_min = 0.15
+	pt.initial_velocity_max = 0.25
+	var sm := SphereMesh.new()
+	sm.radius = 0.05
+	sm.height = 0.1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.55, 0.58, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = mat
+	pt.mesh = sm
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.5))
+	curve.add_point(Vector2(1, 2.5))
+	pt.scale_amount_curve = curve
+	pt.position = Vector3(0, height, 0)
+	return pt
 
 
 static func deco(tree: String, index: int) -> Node3D:

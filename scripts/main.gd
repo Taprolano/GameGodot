@@ -38,6 +38,8 @@ func _ready() -> void:
 
 	var city := CityView.new()
 	city.camera = rig.camera
+	city.env = env
+	city.sun = sun
 	add_child(city)
 
 	var hud := Hud.new()
