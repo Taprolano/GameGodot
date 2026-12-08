@@ -9,6 +9,7 @@ signal overlay_changed
 
 const B = preload("res://scripts/balance.gd")
 const Economy = preload("res://scripts/economy.gd")
+const Models = preload("res://scripts/models.gd")
 
 enum Mode { SELECT, BUILD, MOVE, BULLDOZE }
 enum Overlay { NONE, HAPPINESS, ENERGY, ROADS }
@@ -299,7 +300,10 @@ func refresh() -> void:
 	var e := _eco()
 	for pos in e.buildings:
 		var b: Dictionary = e.buildings[pos]
-		var node := _make_road(pos, b["level"]) if b["type"] == "strada" else _make_building(b["type"], b["level"])
+		var node := _make_road_model(pos, b["level"]) if b["type"] == "strada" else _make_building_model(pos, b["type"], b["level"])
+		if node == null:
+			# modello mancante: blocchi colorati come prima
+			node = _make_road(pos, b["level"]) if b["type"] == "strada" else _make_building(b["type"], b["level"])
 		node.position = cell_center(pos)
 		if b["type"] != "strada" and not e.active.has(pos):
 			node.add_child(_warning_marker())
@@ -349,6 +353,51 @@ func _overlay_color(pos: Vector2i, base: Color) -> Color:
 				return Color(0.85, 0.25, 0.25)
 			return base.darkened(0.3)
 	return base
+
+
+const SIDE_DIRS := {"E": Vector2i(1, 0), "W": Vector2i(-1, 0), "S": Vector2i(0, 1), "N": Vector2i(0, -1)}
+
+
+func _make_road_model(pos: Vector2i, level: int) -> Node3D:
+	var e := _eco()
+	var open: Array = []
+	for side in SIDE_DIRS:
+		if e.type_at(pos + SIDE_DIRS[side]) == "strada":
+			open.append(side)
+	if pos == B.ENTRANCE and not open.has("W"):
+		open.append("W")   # la strada che arriva da fuori
+	var piece := Models.road(open)
+	if piece == null:
+		return null
+	var root := Node3D.new()
+	root.add_child(piece)
+	if level >= 2:
+		# viale: alberi e lampioni sui marciapiedi
+		var corners := [Vector3(-0.42, 0, -0.42), Vector3(0.42, 0, 0.42)]
+		for i in corners.size():
+			var deco := Models.small_tree() if i == 0 else Models.street_light()
+			if deco != null:
+				deco.position = corners[i]
+				deco.scale = Vector3.ONE * 0.7
+				root.add_child(deco)
+	return root
+
+
+func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
+	var milestones := 0
+	for ms in B.MILESTONES:
+		if level >= ms:
+			milestones += 1
+	var node := Models.building(type, level, pos, milestones)
+	if node == null:
+		return null
+	# girato verso la prima strada accanto (si suppone che il davanti del modello guardi verso +Z)
+	for side in SIDE_DIRS:
+		var d: Vector2i = SIDE_DIRS[side]
+		if _eco().type_at(pos + d) == "strada":
+			node.rotation.y = atan2(float(d.x), float(d.y))
+			break
+	return node
 
 
 func _make_road(pos: Vector2i, level: int) -> Node3D:
@@ -518,7 +567,8 @@ func _update_walkers(delta: float) -> void:
 	while _walkers.size() < wanted and roads.size() > 1:
 		var keys := roads.keys()
 		var start: Vector2i = keys[_rng.randi_range(0, keys.size() - 1)]
-		var w := {"node": _make_walker(), "from": start, "to": _next_cell(start, start),
+		var model := Models.walker(_rng)
+		var w := {"node": model if model != null else _make_walker(), "from": start, "to": _next_cell(start, start),
 			"t": _rng.randf(), "side": 1.0 if _rng.randf() < 0.5 else -1.0, "phase": _rng.randf() * TAU}
 		_walker_root.add_child(w["node"])
 		_walkers.append(w)
