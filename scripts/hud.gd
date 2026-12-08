@@ -8,6 +8,7 @@ const MinigameMenu = preload("res://scripts/minigame_menu.gd")
 const Economy = preload("res://scripts/economy.gd")
 const PrestigePanel = preload("res://scripts/prestige_panel.gd")
 const Objectives = preload("res://scripts/objectives.gd")
+const Tutorial = preload("res://scripts/tutorial.gd")
 
 var city: CityView
 
@@ -25,6 +26,7 @@ var _prestige_btn: Button
 var _obj_labels: Array = []
 var _obj_bars: Array = []
 var _ach_btn: Button
+var _tutorial: Tutorial
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -143,6 +145,10 @@ func _ready() -> void:
 	add_m.text = "+100 materiali"
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
+	var tut := Button.new()
+	tut.text = "Rifai il tutorial"
+	tut.pressed.connect(func(): _tutorial.restart())
+	dv.add_child(tut)
 	var mg_all := Button.new()
 	mg_all.text = "Sblocca minigiochi + gettoni"
 	mg_all.pressed.connect(_on_debug_minigames)
@@ -196,6 +202,11 @@ func _ready() -> void:
 	_prestige_btn.offset_bottom = 110
 	_prestige_btn.pressed.connect(_open_prestige)
 	root.add_child(_prestige_btn)
+
+	# --- tutorial ---
+	_tutorial = Tutorial.new()
+	_tutorial.city = city
+	root.add_child(_tutorial)
 
 	# --- avvisi ---
 	_notice = Label.new()

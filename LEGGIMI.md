@@ -88,3 +88,7 @@ Per provarli velocemente:
 | `tools/simulate.gd` | Simulatore per le curve |
 
 GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito: così il simulatore usa esattamente le stesse regole del gioco.
+
+## Tutorial
+
+Al primo avvio compare un riquadro in alto al centro che spiega il gioco passo per passo (strade, case, negozi, bonus, potenziamenti, obiettivi, vista V, minigiochi, prestige). Alcuni passi vanno avanti da soli quando fai la cosa richiesta. Si può saltare; per rifarlo: F1 → "Rifai il tutorial". Codice: `scripts/tutorial.gd`.

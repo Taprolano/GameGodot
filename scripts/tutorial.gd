@@ -1,0 +1,126 @@
+extends PanelContainer
+## Tutorial guidato dei primi minuti: un riquadro in alto al centro con un passo
+## alla volta. Alcuni passi vanno avanti da soli quando fai la cosa richiesta,
+## gli altri con il pulsante "Avanti". Si può saltare; dal pannello debug si rifà.
+
+const B = preload("res://scripts/balance.gd")
+const CityView = preload("res://scripts/city_view.gd")
+
+var city: CityView
+
+# Ogni passo: [titolo, testo, condizione ("" = serve il pulsante Avanti)]
+const STEPS := [
+	["Benvenuto, sindaco!", "Questa è la tua città. Muovi la vista con WASD, ruota con Q/E (o tasto destro trascinato), zoom con la rotellina.", ""],
+	["Le strade", "A sinistra c'è l'ingresso della città. Scegli Strada nella barra in basso, poi tieni premuto e trascina partendo dall'ingresso. Costruisci almeno 4 lotti di strada.", "roads"],
+	["Le case", "Le case danno abitanti: pagano tasse e lavorano. Scegli Casa e mettila accanto alla strada (deve toccarla, altrimenti resta ferma con un ! rosso).", "house"],
+	["I negozi", "I negozi producono monete: +20% per ogni casa raggiungibile entro 4 lotti di strada. Mentre scegli il posto i lotti si colorano: verde = il posto migliore. Costruisci un negozio.", "shop"],
+	["Guarda i bonus", "Premi Esc per smettere di costruire, poi clicca il tuo negozio: a destra vedi quanto produce e tutti i bonus e malus.", "select_shop"],
+	["Potenzia", "Nello stesso pannello c'è Potenzia: ogni livello produce di più, e ai livelli 10, 25, 50 e 100 la produzione raddoppia. Potenzia un edificio.", "upgrade"],
+	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere monete o gettoni. I traguardi danno +2% di produzione per sempre.", ""],
+	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la segheria (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
+	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
+	["I minigiochi", "Il pulsante Minigiochi in basso apre l'elenco. Ogni partita costa un gettone (si ricaricano col tempo) e dà minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate.", ""],
+	["Il prestige", "Quando hai comprato 3 quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],
+]
+
+var _title: Label
+var _text: Label
+var _next: Button
+var _step_label: Label
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	custom_minimum_size = Vector2(560, 0)
+	var v := VBoxContainer.new()
+	add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 22)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_title)
+	_step_label = Label.new()
+	top.add_child(_step_label)
+	_text = Label.new()
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.custom_minimum_size = Vector2(540, 0)
+	v.add_child(_text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	v.add_child(row)
+	var skip := Button.new()
+	skip.text = "Salta il tutorial"
+	skip.pressed.connect(_skip)
+	row.add_child(skip)
+	_next = Button.new()
+	_next.text = "Avanti"
+	_next.custom_minimum_size = Vector2(120, 0)
+	_next.pressed.connect(_advance)
+	row.add_child(_next)
+	_show()
+
+
+func _show() -> void:
+	if Game.tutorial_step >= STEPS.size():
+		visible = false
+		return
+	visible = true
+	var s: Array = STEPS[Game.tutorial_step]
+	_title.text = s[0]
+	_text.text = s[1]
+	_step_label.text = "%d/%d" % [Game.tutorial_step + 1, STEPS.size()]
+	_next.visible = s[2] == ""
+	_next.text = "Fine" if Game.tutorial_step == STEPS.size() - 1 else "Avanti"
+	# centrato sotto la barra in alto
+	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 46)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	position.x = (get_viewport_rect().size.x - size.x) / 2.0
+	var cond: String = STEPS[Game.tutorial_step][2]
+	if cond != "" and _done(cond):
+		_advance()
+
+
+func _done(cond: String) -> bool:
+	var e = Game.eco
+	match cond:
+		"roads":
+			return e.count_of("strada") >= 5   # l'ingresso + 4
+		"house":
+			for p in e.active:
+				if e.buildings[p]["type"] == "casa":
+					return true
+		"shop":
+			for p in e.active:
+				if e.buildings[p]["type"] == "negozio":
+					return true
+		"select_shop":
+			return city.mode == CityView.Mode.SELECT and e.type_at(city.selected) == "negozio"
+		"upgrade":
+			for p in e.buildings:
+				if e.buildings[p]["type"] != "strada" and e.buildings[p]["level"] >= 2:
+					return true
+		"overlay":
+			return city.overlay != CityView.Overlay.NONE
+	return false
+
+
+func _advance() -> void:
+	Game.tutorial_step += 1
+	Game.save_game()
+	_show()
+
+
+func _skip() -> void:
+	Game.tutorial_step = STEPS.size()
+	Game.save_game()
+	_show()
+
+
+func restart() -> void:
+	Game.tutorial_step = 0
+	_show()

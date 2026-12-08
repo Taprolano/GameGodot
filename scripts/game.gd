@@ -27,6 +27,7 @@ var prestige_points := 0       # punti da spendere nell'albero
 var prestige_levels := {}      # nodo dell'albero -> livello comprato
 var city_number := 1           # quante città hai fondato (1 = la prima)
 var region := "pianura"
+var tutorial_step := 0        # passo del tutorial (oltre l'ultimo = finito o saltato)
 
 var obj: Objectives = Objectives.new()   # obiettivi e traguardi
 
@@ -192,7 +193,7 @@ func save_game() -> void:
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
 		"city_number": city_number, "region": region,
 		"minigames_unlocked": minigames_unlocked, "minigame_records": minigame_records,
-		"objectives": obj.to_dict(),
+		"objectives": obj.to_dict(), "tutorial_step": tutorial_step,
 	}
 	data["saved_at"] = Time.get_unix_time_from_system()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -230,6 +231,7 @@ func load_game() -> void:
 	for id in rec:
 		minigame_records[id] = float(rec[id])
 	obj.from_dict(meta.get("objectives", {}))
+	tutorial_step = int(meta.get("tutorial_step", 0))
 	var bo: Array = data.get("boost", [1.0, 0.0])
 	boost_mult = float(bo[0])
 	boost_left = float(bo[1])
