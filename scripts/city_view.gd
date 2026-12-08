@@ -587,7 +587,8 @@ func _update_walkers(delta: float) -> void:
 		var bob := absf(sin(w["phase"])) * 0.03
 		if dir.length() > 0.01:
 			# sul marciapiede: a lato della strada
-			var side := Vector3(-dir.z, 0, dir.x).normalized() * 0.42 * w["side"]
+			var side_sign: float = w["side"]
+			var side := Vector3(-dir.z, 0, dir.x).normalized() * 0.42 * side_sign
 			node.position = a.lerp(b, w["t"]) + side + Vector3(0, bob, 0)
 			node.rotation.y = atan2(dir.x, dir.z)
 		else:
