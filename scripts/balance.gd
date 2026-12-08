@@ -194,3 +194,53 @@ static func workers_mult(citizens: float, needed: float) -> float:
 static func minigame_reward_minutes(score: int) -> float:
 	var frac := clampf(float(score) / MINIGAME_TARGET_SCORE, 0.0, 1.0)
 	return frac * MINIGAME_MAX_MINUTES
+
+
+# ===== Prestige: fondare una nuova città in un'altra regione =============
+# Si sblocca dopo aver comprato PRESTIGE_UNLOCK_DISTRICTS quartieri.
+const PRESTIGE_UNLOCK_DISTRICTS := 3
+# Punti prestigio guadagnati = floor(PRESTIGE_K * (monete totali / PRESTIGE_BASE) ^ PRESTIGE_EXP)
+# L'esponente sotto 1 dà rendimenti decrescenti: il doppio delle monete non dà il doppio dei punti.
+const PRESTIGE_BASE := 1000000.0
+const PRESTIGE_EXP := 0.5
+const PRESTIGE_K := 2.0
+
+# Regioni. Modificatori:
+#   shop       : moltiplica le monete dei negozi
+#   materials  : moltiplica i materiali
+#   happiness  : si somma alla felicità di base delle case
+#   blocked    : quartieri che in quella regione non esistono (meno spazio)
+const REGIONS := {
+	"pianura": {"name": "Pianura", "desc": "Nessun bonus, nessun limite: la regione di partenza.",
+		"shop": 1.0, "materials": 1.0, "happiness": 0.0, "blocked": []},
+	"costa": {"name": "Costa", "desc": "Turisti: negozi +25%.",
+		"shop": 1.25, "materials": 1.0, "happiness": 0.0, "blocked": []},
+	"montagna": {"name": "Montagna", "desc": "Cave e boschi: materiali +50%, ma solo 3 quartieri.",
+		"shop": 1.0, "materials": 1.5, "happiness": 0.0, "blocked": [Vector2i(1, 1)]},
+	"collina": {"name": "Collina", "desc": "Aria buona: +10 felicità in tutte le case.",
+		"shop": 1.0, "materials": 1.0, "happiness": 10.0, "blocked": []},
+}
+const REGION_ORDER := ["pianura", "costa", "montagna", "collina"]
+
+# Albero dei bonus permanenti, comprati con i punti prestigio.
+# cost: costo del primo livello; il livello N costa cost * N.  max: livello massimo.
+# value: effetto per livello (vedi la descrizione).
+const PRESTIGE_TREE := {
+	"produzione": {"name": "Città efficiente", "desc": "+%d%% a tutta la produzione", "value": 10.0, "pct": true, "cost": 1, "max": 50},
+	"costi": {"name": "Appalti furbi", "desc": "-%d%% al costo di edifici e potenziamenti", "value": 5.0, "pct": true, "cost": 2, "max": 6},
+	"materiali": {"name": "Filiera corta", "desc": "+%d%% ai materiali", "value": 15.0, "pct": true, "cost": 1, "max": 30},
+	"energia": {"name": "Rete migliore", "desc": "+%d energia all'ingresso", "value": 15.0, "pct": false, "cost": 1, "max": 10},
+	"partenza": {"name": "Fondi iniziali", "desc": "+%d monete all'inizio di ogni città", "value": 500.0, "pct": false, "cost": 1, "max": 10},
+	"minigiochi": {"name": "Feste in piazza", "desc": "+%d%% ai premi dei minigiochi", "value": 20.0, "pct": true, "cost": 2, "max": 10},
+	"gettoni": {"name": "Biglietti extra", "desc": "+%d gettone massimo", "value": 1.0, "pct": false, "cost": 3, "max": 3},
+	"offline": {"name": "Sindaco in ferie", "desc": "+%d ore di produzione offline", "value": 2.0, "pct": false, "cost": 2, "max": 4},
+}
+const PRESTIGE_TREE_ORDER := ["produzione", "costi", "materiali", "energia", "partenza", "minigiochi", "gettoni", "offline"]
+
+
+static func prestige_gain(coins_total: float) -> int:
+	return floori(PRESTIGE_K * pow(coins_total / PRESTIGE_BASE, PRESTIGE_EXP))
+
+
+static func tree_cost(node: String, current_level: int) -> int:
+	return PRESTIGE_TREE[node]["cost"] * (current_level + 1)

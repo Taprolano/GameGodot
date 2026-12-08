@@ -14,6 +14,18 @@ var play_time := 0.0        # secondi di gioco
 var buildings := {}         # Vector2i -> {"type": String, "level": int}
 var districts := {}         # Vector2i -> true (quartieri comprati)
 
+# --- Modificatori da prestige e regione (li imposta game.gd, non salvati qui) ---
+var mods := {
+	"prod": 1.0,             # moltiplica tutta la produzione
+	"cost": 1.0,             # moltiplica i costi di edifici e potenziamenti
+	"materials": 1.0,        # moltiplica i materiali
+	"shop": 1.0,             # moltiplica le monete dei negozi
+	"happiness": 0.0,        # si somma alla felicità di base
+	"entrance_energy": 0.0,  # si somma all'energia dell'ingresso
+	"start_coins": 0.0,      # monete in più all'inizio
+	"blocked": [],           # quartieri che non esistono in questa regione
+}
+
 # --- Valori calcolati (non salvati) ---
 var citizens := 0.0
 var workers_needed := 0.0
@@ -38,7 +50,7 @@ func _init() -> void:
 
 
 func reset() -> void:
-	coins = B.START_COINS
+	coins = B.START_COINS + mods["start_coins"]
 	materials = 0.0
 	coins_total = 0.0
 	play_time = 0.0
@@ -69,6 +81,10 @@ func district_of(pos: Vector2i) -> Vector2i:
 	return pos / B.DISTRICT_SIZE
 
 
+func district_exists(d: Vector2i) -> bool:
+	return B.DISTRICT_COSTS.has(d) and not mods["blocked"].has(d)
+
+
 func cell_unlocked(pos: Vector2i) -> bool:
 	return in_grid(pos) and districts.has(district_of(pos))
 
@@ -80,6 +96,8 @@ func district_cost(d: Vector2i) -> float:
 func buy_district(d: Vector2i) -> String:
 	if districts.has(d):
 		return "Quartiere già tuo"
+	if not district_exists(d):
+		return "In questa regione quel quartiere non esiste"
 	var c := district_cost(d)
 	if materials < c:
 		return "Servono %d materiali" % ceili(c)
@@ -109,7 +127,12 @@ func is_unlocked(type: String) -> bool:
 
 
 func next_build_cost(type: String) -> Vector2:
-	return B.build_cost(type, count_of(type))
+	return B.build_cost(type, count_of(type)) * mods["cost"]
+
+
+func upgrade_cost_at(pos: Vector2i) -> Vector2:
+	var b: Dictionary = buildings[pos]
+	return B.upgrade_cost(b["type"], b["level"]) * mods["cost"]
 
 
 func can_afford(cost: Vector2) -> bool:
@@ -152,7 +175,7 @@ func upgrade(pos: Vector2i) -> String:
 	if not can_upgrade(pos):
 		return "Livello massimo"
 	var b: Dictionary = buildings[pos]
-	var c := B.upgrade_cost(b["type"], b["level"])
+	var c := upgrade_cost_at(pos)
 	if not can_afford(c):
 		return "Risorse insufficienti"
 	coins -= c.x
@@ -184,9 +207,9 @@ func remove_road(pos: Vector2i) -> String:
 		return "Qui non c'è una strada"
 	if pos == B.ENTRANCE:
 		return "L'ingresso della città non si può togliere"
-	var refund := B.build_cost("strada", 0)
+	var refund: Vector2 = B.build_cost("strada", 0) * mods["cost"]
 	if buildings[pos]["level"] >= 2:
-		refund += B.upgrade_cost("strada", 1)
+		refund += B.upgrade_cost("strada", 1) * mods["cost"]
 	coins += refund.x
 	materials += refund.y
 	buildings.erase(pos)
@@ -314,7 +337,7 @@ func recompute() -> void:
 	# 1) abitanti, lavoratori, fonti di energia
 	if connected_roads.has(B.ENTRANCE):
 		energy_sources.append([B.ENTRANCE, B.ENTRANCE_ENERGY_RADIUS])
-		energy_prod += B.ENTRANCE_ENERGY
+		energy_prod += B.ENTRANCE_ENERGY + mods["entrance_energy"]
 	for pos in active:
 		var b: Dictionary = buildings[pos]
 		var d: Dictionary = B.BUILDINGS[b["type"]]
@@ -358,7 +381,7 @@ func recompute() -> void:
 	for pos in active:
 		if buildings[pos]["type"] != "casa":
 			continue
-		var h := B.BASE_HAPPINESS
+		var h: float = B.BASE_HAPPINESS + mods["happiness"]
 		var plus := 0.0
 		var minus := 0.0
 		for dx in range(-2, 3):
@@ -389,7 +412,8 @@ func recompute() -> void:
 	var wm := B.workers_mult(citizens, workers_needed)
 
 	# 5) produzione
-	coins_rate = citizens * B.TAX_PER_CITIZEN * hm
+	var prod: float = mods["prod"]
+	coins_rate = citizens * B.TAX_PER_CITIZEN * hm * prod
 	materials_rate = 0.0
 	for pos in active:
 		var b: Dictionary = buildings[pos]
@@ -421,7 +445,7 @@ func recompute() -> void:
 			if _touches_viale(pos):
 				f *= 1.0 + B.VIALE_SHOP_BONUS
 				notes.append("%s: tocca un viale" % _pct(1.0 + B.VIALE_SHOP_BONUS))
-			var v: float = d["coins"] * lm * gm * f * wm * pm * hm
+			var v: float = d["coins"] * lm * gm * f * wm * pm * hm * prod * mods["shop"]
 			coins_rate += v
 			building_value[pos] = v
 			building_output[pos] = "%.2f monete/s" % v
@@ -437,7 +461,7 @@ func recompute() -> void:
 				var mf: float = 1.0 + d["cluster_bonus"] * mates
 				f *= mf
 				notes.append("%s: zona industriale (%d vicine)" % [_pct(mf), mates])
-			var v: float = d["materials"] * lm * gm * f * wm * pm * hm
+			var v: float = d["materials"] * lm * gm * f * wm * pm * hm * prod * mods["materials"]
 			materials_rate += v
 			building_value[pos] = v
 			building_output[pos] = "%.2f materiali/s" % v

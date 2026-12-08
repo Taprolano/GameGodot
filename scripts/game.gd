@@ -1,6 +1,7 @@
 extends Node
 ## Autoload "Game": tiene lo stato della partita, fa scorrere il tempo,
-## salva, calcola la produzione offline, gestisce i gettoni dei minigiochi.
+## salva, calcola la produzione offline, gestisce i gettoni dei minigiochi
+## e il prestige (dati "meta" che restano tra una città e l'altra).
 
 signal city_changed          # edifici o quartieri cambiati: ridisegnare la città
 signal notify(text: String)  # messaggio breve da mostrare a schermo
@@ -17,19 +18,27 @@ var minigame_best := 0
 var minigame_active := false
 var pending_message := ""  # messaggio di bentornato
 
+# --- Meta: resta dopo il prestige ---
+var prestige_points := 0       # punti da spendere nell'albero
+var prestige_levels := {}      # nodo dell'albero -> livello comprato
+var city_number := 1           # quante città hai fondato (1 = la prima)
+var region := "pianura"
+var minigame_ever_unlocked := false
+
 var _autosave_timer := 0.0
 var _log_timer := 0.0
 
 
 func _ready() -> void:
+	apply_mods()
 	load_game()
 
 
 func _process(delta: float) -> void:
 	var dt := delta * speed
 	eco.tick(dt)
-	if minigame_unlocked() and tokens < B.TOKENS_MAX:
-		tokens = minf(B.TOKENS_MAX, tokens + dt / B.TOKEN_RECHARGE_SEC)
+	if minigame_unlocked() and tokens < tokens_max():
+		tokens = minf(tokens_max(), tokens + dt / B.TOKEN_RECHARGE_SEC)
 	_autosave_timer += delta
 	if _autosave_timer >= 10.0:
 		_autosave_timer = 0.0
@@ -79,7 +88,14 @@ func _result(err: String, ok_text: String) -> bool:
 
 # ---------------------------------------------------------------- minigiochi
 func minigame_unlocked() -> bool:
-	return eco.coins_total >= B.MINIGAME_UNLOCK_TOTAL
+	# una volta sbloccati, i minigiochi restano anche dopo il prestige
+	if not minigame_ever_unlocked and eco.coins_total >= B.MINIGAME_UNLOCK_TOTAL:
+		minigame_ever_unlocked = true
+	return minigame_ever_unlocked
+
+
+func tokens_max() -> int:
+	return B.TOKENS_MAX + int(tree_value("gettoni"))
 
 
 func can_start_minigame() -> bool:
@@ -97,7 +113,7 @@ func start_minigame() -> bool:
 func finish_minigame(score: int) -> String:
 	# premio = N minuti della produzione attuale (monete e materiali)
 	minigame_active = false
-	var minutes := B.minigame_reward_minutes(score)
+	var minutes := B.minigame_reward_minutes(score) * (1.0 + tree_value("minigiochi") / 100.0)
 	var c := eco.coins_rate * 60.0 * minutes
 	var m := eco.materials_rate * 60.0 * minutes
 	eco.add_coins(c)
@@ -116,6 +132,11 @@ func save_game() -> void:
 	var data := eco.to_dict()
 	data["tokens"] = tokens
 	data["minigame_best"] = minigame_best
+	data["meta"] = {
+		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
+		"city_number": city_number, "region": region,
+		"minigame_ever_unlocked": minigame_ever_unlocked,
+	}
 	data["saved_at"] = Time.get_unix_time_from_system()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -132,20 +153,33 @@ func load_game() -> void:
 		push_warning("Salvataggio illeggibile, si riparte da zero")
 		eco.reset()
 		return
+	var meta: Dictionary = data.get("meta", {})
+	prestige_points = int(meta.get("prestige_points", 0))
+	prestige_levels = {}
+	var lv: Dictionary = meta.get("prestige_levels", {})
+	for k in lv:
+		if B.PRESTIGE_TREE.has(k):
+			prestige_levels[k] = int(lv[k])
+	city_number = int(meta.get("city_number", 1))
+	region = meta.get("region", "pianura")
+	if not B.REGIONS.has(region):
+		region = "pianura"
+	minigame_ever_unlocked = bool(meta.get("minigame_ever_unlocked", false))
+	apply_mods()
 	if not eco.from_dict(data):
 		pending_message = "Il salvataggio era di una versione vecchia del prototipo: si riparte da zero"
 		return
-	tokens = float(data.get("tokens", B.TOKENS_MAX))
+	tokens = float(data.get("tokens", tokens_max()))
 	minigame_best = int(data.get("minigame_best", 0))
 	# produzione offline, con un limite di ore
 	var away: float = Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0))
-	away = clampf(away, 0.0, B.OFFLINE_MAX_HOURS * 3600.0)
+	away = clampf(away, 0.0, (B.OFFLINE_MAX_HOURS + tree_value("offline")) * 3600.0)
 	if away > 5.0:
 		var before_c := eco.coins
 		var before_m := eco.materials
 		eco.tick(away * B.OFFLINE_EFFICIENCY)
 		if minigame_unlocked():
-			tokens = minf(B.TOKENS_MAX, tokens + away / B.TOKEN_RECHARGE_SEC)
+			tokens = minf(tokens_max(), tokens + away / B.TOKEN_RECHARGE_SEC)
 		var msg := "Bentornato! In %s la città ha prodotto %s monete e %s materiali" % [
 			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m)]
 		# lo mostra l'interfaccia appena è pronta
@@ -153,14 +187,87 @@ func load_game() -> void:
 
 
 func reset_game() -> void:
+	# azzera tutto, anche il prestige (pannello debug)
+	prestige_points = 0
+	prestige_levels = {}
+	city_number = 1
+	region = "pianura"
+	minigame_ever_unlocked = false
+	apply_mods()
 	eco.reset()
-	tokens = float(B.TOKENS_MAX)
+	tokens = float(tokens_max())
 	minigame_best = 0
 	if FileAccess.file_exists(LOG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_PATH))
 	save_game()
 	city_changed.emit()
 	notify.emit("Partita azzerata")
+
+
+# ---------------------------------------------------------------- prestige
+func tree_level(node: String) -> int:
+	return prestige_levels.get(node, 0)
+
+
+func tree_value(node: String) -> float:
+	return B.PRESTIGE_TREE[node]["value"] * tree_level(node)
+
+
+func apply_mods() -> void:
+	# traduce albero e regione nei modificatori dell'economia
+	var r: Dictionary = B.REGIONS[region]
+	eco.mods = {
+		"prod": 1.0 + tree_value("produzione") / 100.0,
+		"cost": maxf(0.1, 1.0 - tree_value("costi") / 100.0),
+		"materials": r["materials"] * (1.0 + tree_value("materiali") / 100.0),
+		"shop": r["shop"],
+		"happiness": r["happiness"],
+		"entrance_energy": tree_value("energia"),
+		"start_coins": tree_value("partenza"),
+		"blocked": r["blocked"],
+	}
+	eco.recompute()
+
+
+func prestige_available() -> bool:
+	return eco.districts.size() >= B.PRESTIGE_UNLOCK_DISTRICTS
+
+
+func prestige_gain() -> int:
+	return B.prestige_gain(eco.coins_total)
+
+
+func do_prestige(new_region: String) -> bool:
+	if not prestige_available() or not B.REGIONS.has(new_region):
+		return false
+	var gain := prestige_gain()
+	prestige_points += gain
+	city_number += 1
+	region = new_region
+	apply_mods()
+	eco.reset()
+	tokens = float(tokens_max())
+	save_game()
+	city_changed.emit()
+	notify.emit("Fondata la città n. %d in %s: +%d punti prestigio" % [city_number, B.REGIONS[region]["name"], gain])
+	return true
+
+
+func buy_tree(node: String) -> bool:
+	var lvl := tree_level(node)
+	if lvl >= B.PRESTIGE_TREE[node]["max"]:
+		notify.emit("Livello massimo")
+		return false
+	var c := B.tree_cost(node, lvl)
+	if prestige_points < c:
+		notify.emit("Servono %d punti prestigio" % c)
+		return false
+	prestige_points -= c
+	prestige_levels[node] = lvl + 1
+	apply_mods()
+	save_game()
+	city_changed.emit()
+	return true
 
 
 # ---------------------------------------------------------------- registro per le curve

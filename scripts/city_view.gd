@@ -314,6 +314,8 @@ func _paint_tiles() -> void:
 		var owned: bool = e.cell_unlocked(pos)
 		var checker := 0.03 if (pos.x + pos.y) % 2 == 0 else 0.0
 		var col := Color(0.50 + checker, 0.72 + checker, 0.40) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
+		if not e.district_exists(e.district_of(pos)):
+			col = Color(0.25, 0.27, 0.3)  # in questa regione il quartiere non esiste
 		if mode == Mode.BUILD and _heat_values.has(pos):
 			# stima: rosso = rende poco o niente, verde = il lotto migliore
 			var v: float = _heat_values[pos]

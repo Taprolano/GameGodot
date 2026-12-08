@@ -44,7 +44,9 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 - Minigioco di prova "Raccolta veloce" (30 secondi, prendi i pacchi che cadono). Costa un gettone; i gettoni si ricaricano col tempo. Premio = minuti della produzione attuale, in proporzione a quanti pacchi prendi.
 - Salvataggio automatico ogni 10 secondi e alla chiusura. Produzione offline fino a 8 ore. Un salvataggio della versione precedente non è compatibile: si riparte da zero.
 
-Non ci sono ancora: prestige, altri minigiochi, obiettivi, abitanti che camminano, suoni, modelli 3D veri.
+- **Prestige** (pulsante in alto a destra): dopo aver comprato 3 quartieri puoi fondare una nuova città in un'altra regione. Si riparte da zero, ma si guadagnano punti prestigio (crescono con le monete guadagnate, con rendimenti decrescenti) da spendere in 8 bonus permanenti. 4 regioni: Pianura (normale), Costa (negozi +25%), Montagna (materiali +50%, solo 3 quartieri), Collina (+10 felicità). Restano: punti, bonus, minigiochi sbloccati e record.
+
+Non ci sono ancora: altri minigiochi, obiettivi, abitanti che camminano, suoni, modelli 3D veri.
 
 ## Dove cambiare i numeri
 
@@ -52,7 +54,7 @@ Non ci sono ancora: prestige, altri minigiochi, obiettivi, abitanti che camminan
 
 Per provarli velocemente:
 
-- **Pannello debug** (F1): velocità del tempo x1, x10, x100, pulsanti per aggiungere monete e materiali, azzeramento della partita, moltiplicatori attivi.
+- **Pannello debug** (F1): velocità del tempo x1, x10, x100, pulsanti per aggiungere monete e materiali ("x100 tutto" serve a provare subito il prestige), azzeramento della partita (anche del prestige), moltiplicatori attivi.
 - **Registro della curva**: ogni minuto di gioco il prototipo aggiunge una riga al file `curva.csv` (il percorso esatto è scritto nel pannello debug). Si apre con Excel per vedere come crescono monete e materiali.
 - **Simulatore**: `tools/simulate.gd` gioca 6 ore da solo con una strategia semplice e senza minigiochi, e stampa quando succedono le cose (sblocchi, quartieri, livelli 10/25/50). Da un terminale nella cartella del progetto:
 
@@ -73,6 +75,7 @@ Per provarli velocemente:
 | `scripts/camera_rig.gd` | Telecamera inclinata che ruota |
 | `scripts/hud.gd` | Interfaccia: barre, pulsanti, pannelli |
 | `scripts/minigame_catch.gd` | Minigioco "Raccolta veloce" |
+| `scripts/prestige_panel.gd` | Finestra del prestige: nuova città e bonus permanenti |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
 | `tools/simulate.gd` | Simulatore per le curve |
 

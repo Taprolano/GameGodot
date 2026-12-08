@@ -6,6 +6,7 @@ const B = preload("res://scripts/balance.gd")
 const CityView = preload("res://scripts/city_view.gd")
 const MinigameCatch = preload("res://scripts/minigame_catch.gd")
 const Economy = preload("res://scripts/economy.gd")
+const PrestigePanel = preload("res://scripts/prestige_panel.gd")
 
 var city: CityView
 
@@ -19,6 +20,7 @@ var _move_btn: Button
 var _remove_btn: Button
 var _bulldoze_btn: Button
 var _overlay_btn: Button
+var _prestige_btn: Button
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -137,6 +139,10 @@ func _ready() -> void:
 	add_m.text = "+100 materiali"
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
+	var rich := Button.new()
+	rich.text = "x100 tutto (prova prestige)"
+	rich.pressed.connect(_on_debug_rich)
+	dv.add_child(rich)
 	var reset := Button.new()
 	reset.text = "Azzera partita"
 	reset.pressed.connect(_on_reset_pressed)
@@ -144,6 +150,16 @@ func _ready() -> void:
 	_debug_label = Label.new()
 	_debug_label.add_theme_font_size_override("font_size", 15)
 	dv.add_child(_debug_label)
+
+	# --- prestige, in alto a destra ---
+	_prestige_btn = Button.new()
+	_prestige_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_prestige_btn.offset_left = -230
+	_prestige_btn.offset_right = -10
+	_prestige_btn.offset_top = 50
+	_prestige_btn.offset_bottom = 110
+	_prestige_btn.pressed.connect(_open_prestige)
+	root.add_child(_prestige_btn)
 
 	# --- avvisi ---
 	_notice = Label.new()
@@ -191,6 +207,13 @@ func _set_speed(s: float) -> void:
 	Game.speed = s
 
 
+func _on_debug_rich() -> void:
+	# moltiplica per 100 monete e materiali (minimo 1M monete e 50K materiali)
+	var e: Economy = Game.eco
+	e.add_coins(maxf(e.coins * 99.0, 1000000.0))
+	e.materials += maxf(e.materials * 99.0, 50000.0)
+
+
 func _on_add_materials() -> void:
 	Game.eco.materials += 100.0
 
@@ -199,6 +222,11 @@ func _on_reset_pressed() -> void:
 	Game.reset_game()
 	city.selected = Vector2i(-1, -1)
 	city.set_mode(CityView.Mode.SELECT)
+
+
+func _open_prestige() -> void:
+	city.set_mode(CityView.Mode.SELECT)
+	add_child(PrestigePanel.new())
 
 
 func _on_build_pressed(type: String) -> void:
@@ -224,7 +252,11 @@ func _refresh() -> void:
 	if city == null:
 		return
 	var e: Economy = Game.eco
-	_res_label.text = "Monete %s (+%s/s)    Materiali %s (+%s/s)    Abitanti %d (lavoratori richiesti %d)    Energia %d/%d    Felicità %d" % [
+	if Game.prestige_available():
+		_prestige_btn.text = "Nuova città pronta!\n+%d punti prestigio" % Game.prestige_gain()
+	else:
+		_prestige_btn.text = "Prestigio\n%d punti" % Game.prestige_points
+	_res_label.text = "%s, città n. %d    " % [B.REGIONS[Game.region]["name"], Game.city_number] + "Monete %s (+%s/s)    Materiali %s (+%s/s)    Abitanti %d (lavoratori richiesti %d)    Energia %d/%d    Felicità %d" % [
 		Game.fmt(e.coins), _rate(e.coins_rate), Game.fmt(e.materials), _rate(e.materials_rate),
 		roundi(e.citizens), roundi(e.workers_needed), roundi(e.energy_use), roundi(e.energy_prod), roundi(e.happiness)]
 
@@ -241,7 +273,7 @@ func _refresh() -> void:
 		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
 
 	if Game.minigame_unlocked():
-		_minigame_btn.text = "Minigioco\nGettoni %d/%d" % [floori(Game.tokens), B.TOKENS_MAX]
+		_minigame_btn.text = "Minigioco\nGettoni %d/%d" % [floori(Game.tokens), Game.tokens_max()]
 		_minigame_btn.disabled = not Game.can_start_minigame()
 	else:
 		_minigame_btn.text = "Minigioco\nsblocco a %s tot." % Game.fmt(B.MINIGAME_UNLOCK_TOTAL)
@@ -252,7 +284,7 @@ func _refresh() -> void:
 	if _debug_box.visible:
 		var m := e.multipliers()
 		var next_tok := ""
-		if Game.minigame_unlocked() and Game.tokens < B.TOKENS_MAX:
+		if Game.minigame_unlocked() and Game.tokens < Game.tokens_max():
 			next_tok = Game.fmt_time((1.0 - fmod(Game.tokens, 1.0)) * B.TOKEN_RECHARGE_SEC / Game.speed)
 		_debug_label.text = "Velocità tempo: x%d\nTempo di gioco: %s\nMonete totali: %s\nMoltiplicatori:\n  felicità x%.2f\n  energia x%.2f\n  lavoratori x%.2f\nProssimo gettone: %s\nRecord minigioco: %d\nCurva salvata in:\n%s" % [
 			int(Game.speed), Game.fmt_time(e.play_time), Game.fmt(e.coins_total),
@@ -300,6 +332,10 @@ func _refresh_info() -> void:
 		_info_title.text = "Benvenuto"
 		_info_text.text = "Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori"
 		return
+	if not e.district_exists(e.district_of(pos)):
+		_info_title.text = "Fuori dalla città"
+		_info_text.text = "In questa regione c'è meno spazio: questo quartiere non esiste."
+		return
 	if not e.cell_unlocked(pos):
 		var dist := e.district_of(pos)
 		_info_title.text = "Quartiere da comprare"
@@ -322,7 +358,7 @@ func _refresh_info() -> void:
 		_info_text.text = "%s\n%s" % [e.building_output.get(pos, ""),
 			"I negozi che toccano un viale rendono +%d%%." % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
 		if e.can_upgrade(pos):
-			var vc := B.upgrade_cost("strada", b["level"])
+			var vc := e.upgrade_cost_at(pos)
 			_upgrade_btn.text = "Trasforma in viale: " + _cost_text(vc)
 			_upgrade_btn.disabled = not e.can_afford(vc)
 			_upgrade_btn.visible = true
@@ -340,7 +376,7 @@ func _refresh_info() -> void:
 	if notes_text != "":
 		notes_text = "\n\nBonus e malus:" + notes_text
 	_info_text.text = "%s\n%s%s%s" % [bd["category"], e.building_output.get(pos, ""), next_ms, notes_text]
-	var uc := B.upgrade_cost(b["type"], b["level"])
+	var uc := e.upgrade_cost_at(pos)
 	_upgrade_btn.text = "Potenzia: " + _cost_text(uc)
 	_upgrade_btn.disabled = not e.can_afford(uc)
 	_upgrade_btn.visible = true
