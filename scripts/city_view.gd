@@ -25,6 +25,7 @@ var selected := Vector2i(-1, -1)
 var hover := Vector2i(-1, -1)
 var hover_preview := {}         # {"value": float, "notes": Array} per il lotto sotto il mouse
 
+var ground_tint := Color(0, 0, 0, 0)   # tinta del terreno data dalle specializzazioni
 var _tiles := {}                # Vector2i -> MeshInstance3D del terreno
 var _building_nodes := {}       # Vector2i -> Node3D
 var _ghost: MeshInstance3D      # anteprima dell'edificio sotto il mouse
@@ -316,6 +317,7 @@ func refresh() -> void:
 
 func _paint_tiles() -> void:
 	var e := _eco()
+	ground_tint = _ground_tint()
 	var heat_max := 0.0
 	for p in _heat_values:
 		heat_max = maxf(heat_max, _heat_values[p])
@@ -323,6 +325,8 @@ func _paint_tiles() -> void:
 		var owned: bool = e.cell_unlocked(pos)
 		var checker := 0.03 if (pos.x + pos.y) % 2 == 0 else 0.0
 		var col := Color(0.50 + checker, 0.72 + checker, 0.40) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
+		if owned:
+			col = col.lerp(Color(ground_tint.r, ground_tint.g, ground_tint.b), ground_tint.a)
 		if not e.district_exists(e.district_of(pos)):
 			col = Color(0.25, 0.27, 0.3)  # in questa regione il quartiere non esiste
 		if mode == Mode.BUILD and _heat_values.has(pos):
@@ -332,6 +336,20 @@ func _paint_tiles() -> void:
 		elif owned and overlay != Overlay.NONE:
 			col = _overlay_color(pos, col)
 		_tiles[pos].material_override = _material(col)
+
+
+## Colore del terreno secondo le specializzazioni (alfa = quanto pesa)
+func _ground_tint() -> Color:
+	var tints := {"eco": Color(0.36, 0.8, 0.34), "industria": Color(0.56, 0.58, 0.52), "turismo": Color(0.66, 0.74, 0.46)}
+	var out := Color(0, 0, 0, 0)
+	var weight := 0.0
+	for look in _spec_looks():
+		var w: float = look[1] / 3.0
+		var c: Color = tints[look[0]]
+		out = c if weight == 0.0 else out.lerp(c, w / (weight + w))
+		weight += w
+	out.a = clampf(weight, 0.0, 1.0) * 0.6
+	return out
 
 
 func _overlay_color(pos: Vector2i, base: Color) -> Color:
@@ -380,7 +398,28 @@ func _make_road_model(pos: Vector2i, level: int) -> Node3D:
 				deco.position = corners[i]
 				deco.scale = Vector3.ONE * 0.7
 				root.add_child(deco)
+	# specializzazioni: decorazioni sul marciapiede, più fitte a ogni livello di look
+	var looks := _spec_looks()
+	if not looks.is_empty():
+		var h := absi(pos.x * 7 + pos.y * 13)
+		var look: Array = looks[h % looks.size()]
+		var stage: int = look[1]
+		if h % (4 - stage) == 0:
+			var sd := Models.deco(look[0], (h / 3) % stage)
+			if sd != null:
+				sd.position = Vector3(0.42, 0, -0.42)
+				root.add_child(sd)
 	return root
+
+
+## Specializzazioni con un look attivo: [[albero, livello 1-3], ...]
+func _spec_looks() -> Array:
+	var out: Array = []
+	for t in B.SPEC_TREE_ORDER:
+		var st: int = _eco().spec_stage(t)
+		if st > 0:
+			out.append([t, st])
+	return out
 
 
 func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
@@ -388,9 +427,17 @@ func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
 	for ms in B.MILESTONES:
 		if level >= ms:
 			milestones += 1
+	if type == "negozio" and _eco().spec_stage("turismo") >= 3:
+		milestones += 1   # città turistica completa: i negozi diventano grattacieli prima
 	var node := Models.building(type, level, pos, milestones)
 	if node == null:
 		return null
+	for bd in Models.BUILDING_DECOS:
+		if bd[1] == type and _eco().spec_stage(bd[0]) >= 2:
+			var extra := Models.sized(bd[2], bd[3])
+			if extra != null:
+				extra.position = bd[4]
+				node.add_child(extra)
 	# girato verso la prima strada accanto (si suppone che il davanti del modello guardi verso +Z)
 	for side in SIDE_DIRS:
 		var d: Vector2i = SIDE_DIRS[side]
@@ -502,7 +549,8 @@ func _update_selection() -> void:
 # ---------------------------------------------------------------- macchine (solo grafica)
 func _update_cars(delta: float) -> void:
 	var roads: Dictionary = _eco().connected_roads
-	var wanted := mini(B.CARS_MAX, int(roads.size() * B.CARS_PER_ROAD))
+	var per_road := B.CARS_PER_ROAD * (0.6 if _eco().spec_stage("eco") >= 3 else 1.0)   # città ecologica: meno traffico
+	var wanted := mini(B.CARS_MAX, int(roads.size() * per_road))
 	# togli le macchine in eccesso o finite su strade che non esistono più
 	for car in _cars.duplicate():
 		if _cars.size() > wanted or not roads.has(car["from"]) or not roads.has(car["to"]):
@@ -547,7 +595,11 @@ func _next_cell(cell: Vector2i, came_from: Vector2i) -> Vector2i:
 
 
 func _make_car() -> Node3D:
-	var model := Models.car(_rng, 0.4)
+	var extra: Array = []
+	for t in Models.SPEC_CARS:
+		if _eco().spec_stage(t) >= 3:
+			extra += Models.SPEC_CARS[t]
+	var model := Models.car(_rng, 0.4, extra)
 	if model != null:
 		model.get_child(0).position.y -= 0.08   # la radice sta 0.1 sopra la strada
 		return model

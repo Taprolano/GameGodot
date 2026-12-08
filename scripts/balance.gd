@@ -120,8 +120,64 @@ const BUILDINGS := {
 		"unlock_total": 60000.0,
 		"happiness": 12.0, "happiness_radius": 2, "workers": 0.0, "energy_use": 0.0,
 	},
+	# --- Costruzioni uniche delle specializzazioni: una sola per città, sbloccate da un nodo ---
+	"campo_solare": {
+		"name": "Campo solare", "category": "Energia", "spec_node": "eco_solare", "unique": true,
+		"color": Color(0.25, 0.35, 0.6), "height": 0.2,
+		"cost_coins": 50000.0, "cost_materials": 500.0, "build_growth": 1.0,
+		"upgrade_coins": 20000.0, "upgrade_materials": 200.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"energy": 60.0, "energy_radius": 7, "workers": 1.0, "energy_use": 0.0,
+	},
+	"torre_acqua": {
+		"name": "Torre dell'acqua", "category": "Servizi e svago", "spec_node": "eco_acqua", "unique": true,
+		"color": Color(0.6, 0.75, 0.9), "height": 1.6,
+		"cost_coins": 200000.0, "cost_materials": 2000.0, "build_growth": 1.0,
+		"upgrade_coins": 50000.0, "upgrade_materials": 500.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"happiness": 20.0, "happiness_radius": 4, "workers": 2.0, "energy_use": 0.0,
+	},
+	"porto": {
+		"name": "Porto container", "category": "Produttivo", "spec_node": "ind_porto", "unique": true,
+		"color": Color(0.8, 0.35, 0.25), "height": 0.8,
+		"cost_coins": 80000.0, "cost_materials": 0.0, "build_growth": 1.0,
+		"upgrade_coins": 30000.0, "upgrade_materials": 300.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"materials": 5.0, "workers": 8.0, "energy_use": 5.0, "cluster_bonus": 0.0,
+		"unhappiness": 10.0, "unhappiness_radius": 2,
+	},
+	"raffineria": {
+		"name": "Raffineria", "category": "Energia", "spec_node": "ind_raffineria", "unique": true,
+		"color": Color(0.55, 0.55, 0.6), "height": 1.8,
+		"cost_coins": 300000.0, "cost_materials": 3000.0, "build_growth": 1.0,
+		"upgrade_coins": 80000.0, "upgrade_materials": 800.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"energy": 150.0, "energy_radius": 8, "workers": 6.0, "energy_use": 0.0,
+		"unhappiness": 25.0, "unhappiness_radius": 3,
+	},
+	"piazza": {
+		"name": "Piazza del mercato", "category": "Turismo", "spec_node": "tur_piazza", "unique": true,
+		"color": Color(0.95, 0.6, 0.4), "height": 0.3,
+		"cost_coins": 60000.0, "cost_materials": 300.0, "build_growth": 1.0,
+		"upgrade_coins": 25000.0, "upgrade_materials": 200.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"coins": 15.0, "workers": 4.0, "energy_use": 1.0,
+		"customer_bonus": 0.2, "customer_range": 5,
+		"competition_malus": 0.0, "competition_radius": 0, "competition_min": 1.0,
+	},
+	"belvedere": {
+		"name": "Grattacielo panoramico", "category": "Turismo", "spec_node": "tur_belvedere", "unique": true,
+		"color": Color(0.5, 0.8, 0.95), "height": 3.0,
+		"cost_coins": 400000.0, "cost_materials": 4000.0, "build_growth": 1.0,
+		"upgrade_coins": 100000.0, "upgrade_materials": 1000.0, "upgrade_growth": 1.25,
+		"unlock_total": 0.0,
+		"coins": 80.0, "workers": 10.0, "energy_use": 8.0,
+		"customer_bonus": 0.3, "customer_range": 6,
+		"competition_malus": 0.0, "competition_radius": 0, "competition_min": 1.0,
+	},
 }
-const BUILD_ORDER := ["strada", "casa", "negozio", "segheria", "centrale", "parco"]
+const BUILD_ORDER := ["strada", "casa", "negozio", "segheria", "centrale", "parco",
+	"campo_solare", "torre_acqua", "porto", "raffineria", "piazza", "belvedere"]
 
 # --- Minigiochi (Raccolta veloce e regole comuni; elenco completo più in basso) ---
 const TOKENS_MAX := 3
@@ -323,3 +379,55 @@ const ACHIEVEMENT_BONUS := 0.02   # +2%
 const WALKERS_PER_CITIZENS := 20.0   # un passante ogni 20 abitanti
 const WALKERS_MAX := 40
 const WALKER_SPEED := 0.5            # lotti al secondo
+
+# --- Specializzazioni della città (3 alberi, se ne scelgono al massimo 2) ---
+# Si azzerano a ogni nuova città. Si aprono dopo il primo quartiere comprato.
+# Punti: il primo a SPEC_FIRST_POINT monete guadagnate in questa città, poi uno ogni volta che raddoppiano.
+const SPEC_FIRST_POINT := 5000.0
+const SPEC_POINT_FACTOR := 2.0
+const SPEC_UNLOCK_DISTRICTS := 2       # quartieri posseduti (il primo è gratis)
+const SPEC_MAX_TREES := 2
+const SPEC_TIER_NEED := [0, 2, 5]      # punti già spesi nell'albero per aprire il livello 1, 2, 3
+const SPEC_LOOK_NODES := [2, 4, 8]     # nodi comprati nell'albero per arrivare al look 1, 2, 3
+const SPEC_TREES := {
+	"eco": {"name": "Città ecologica", "desc": "Verde, energia pulita, abitanti felici."},
+	"industria": {"name": "Città industriale", "desc": "Fabbriche e materiali a volontà, un po' di fumo."},
+	"turismo": {"name": "Città turistica", "desc": "Turisti, negozi e piazze piene."},
+}
+const SPEC_TREE_ORDER := ["eco", "industria", "turismo"]
+# effect: valori che si sommano (0.15 = +15%). Chiavi usate in economy.gd:
+# prod, shop, materials, tax, citizens, energy, park, unhappiness, happiness (punti), entrance_energy (punti),
+# customers (bonus clienti in più per casa), viale, cluster, minigame
+# Il testo "desc" ripete i numeri: se cambi un effetto, cambia anche il testo (e la traduzione in lang_en.gd).
+const SPEC_NODES := {
+	"eco_tetti": {"tree": "eco", "tier": 0, "name": "Tetti solari", "desc": "+15% energia dalle centrali", "effect": {"energy": 0.15}},
+	"eco_alberi": {"tree": "eco", "tier": 0, "name": "Strade alberate", "desc": "+5 felicità in tutte le case", "effect": {"happiness": 5.0}},
+	"eco_riciclo": {"tree": "eco", "tier": 0, "name": "Raccolta differenziata", "desc": "-25% infelicità da industrie e centrali", "effect": {"unhappiness": -0.25}},
+	"eco_parchi": {"tree": "eco", "tier": 1, "name": "Parchi curati", "desc": "+50% felicità dai parchi", "effect": {"park": 0.5}},
+	"eco_solare": {"tree": "eco", "tier": 1, "name": "Campo solare", "desc": "Sblocca il Campo solare: tanta energia, nessun fumo", "effect": {}},
+	"eco_orti": {"tree": "eco", "tier": 1, "name": "Orti urbani", "desc": "+10% abitanti per casa", "effect": {"citizens": 0.1}},
+	"eco_zero": {"tree": "eco", "tier": 2, "name": "Zero emissioni", "desc": "-50% infelicità da industrie e centrali", "effect": {"unhappiness": -0.5}},
+	"eco_acqua": {"tree": "eco", "tier": 2, "name": "Torre dell'acqua", "desc": "Sblocca la Torre dell'acqua: grande felicità intorno", "effect": {}},
+	"ind_turni": {"tree": "industria", "tier": 0, "name": "Turni extra", "desc": "+20% materiali", "effect": {"materials": 0.2}},
+	"ind_rete": {"tree": "industria", "tier": 0, "name": "Rete pesante", "desc": "+20 energia all'ingresso", "effect": {"entrance_energy": 20.0}},
+	"ind_distretto": {"tree": "industria", "tier": 0, "name": "Distretto industriale", "desc": "+10% al bonus zona industriale per ogni vicina", "effect": {"cluster": 0.1}},
+	"ind_carbone": {"tree": "industria", "tier": 1, "name": "Centrali a carbone", "desc": "+30% energia dalle centrali, ma +25% infelicità", "effect": {"energy": 0.3, "unhappiness": 0.25}},
+	"ind_porto": {"tree": "industria", "tier": 1, "name": "Porto container", "desc": "Sblocca il Porto container: tanti materiali", "effect": {}},
+	"ind_catena": {"tree": "industria", "tier": 1, "name": "Catena di montaggio", "desc": "+30% materiali", "effect": {"materials": 0.3}},
+	"ind_ciminiere": {"tree": "industria", "tier": 2, "name": "Ciminiere giganti", "desc": "+50% materiali, ma +25% infelicità", "effect": {"materials": 0.5, "unhappiness": 0.25}},
+	"ind_raffineria": {"tree": "industria", "tier": 2, "name": "Raffineria", "desc": "Sblocca la Raffineria: enorme energia, molto fumo", "effect": {}},
+	"tur_souvenir": {"tree": "turismo", "tier": 0, "name": "Negozi di souvenir", "desc": "+15% monete dai negozi", "effect": {"shop": 0.15}},
+	"tur_passeggiate": {"tree": "turismo", "tier": 0, "name": "Passeggiate", "desc": "+20% al bonus dei viali", "effect": {"viale": 0.2}},
+	"tur_bnb": {"tree": "turismo", "tier": 0, "name": "Bed and breakfast", "desc": "+20% tasse dagli abitanti", "effect": {"tax": 0.2}},
+	"tur_guide": {"tree": "turismo", "tier": 1, "name": "Guide turistiche", "desc": "+10% clienti per ogni casa raggiungibile", "effect": {"customers": 0.1}},
+	"tur_piazza": {"tree": "turismo", "tier": 1, "name": "Piazza del mercato", "desc": "Sblocca la Piazza del mercato: monete da turisti", "effect": {}},
+	"tur_feste": {"tree": "turismo", "tier": 1, "name": "Sagre e feste", "desc": "+25% ai premi dei minigiochi", "effect": {"minigame": 0.25}},
+	"tur_cartolina": {"tree": "turismo", "tier": 2, "name": "Città da cartolina", "desc": "+10% a tutta la produzione", "effect": {"prod": 0.1}},
+	"tur_belvedere": {"tree": "turismo", "tier": 2, "name": "Grattacielo panoramico", "desc": "Sblocca il Grattacielo panoramico: moltissime monete", "effect": {}},
+}
+
+
+static func spec_points_earned(coins_total: float) -> int:
+	if coins_total < SPEC_FIRST_POINT:
+		return 0
+	return floori(log(coins_total / SPEC_FIRST_POINT) / log(SPEC_POINT_FACTOR)) + 1

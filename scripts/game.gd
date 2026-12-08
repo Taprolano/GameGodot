@@ -95,6 +95,10 @@ func remove_road(pos: Vector2i) -> bool:
 	return _result(eco.remove_road(pos), "")
 
 
+func buy_spec(id: String) -> bool:
+	return _result(eco.spec_buy(id), tr("Specializzazione: %s") % tr(B.SPEC_NODES[id]["name"]) if B.SPEC_NODES.has(id) else "")
+
+
 func buy_district(d: Vector2i) -> bool:
 	return _result(eco.buy_district(d), tr("Nuovo quartiere comprato"))
 
@@ -159,7 +163,7 @@ func finish_minigame(id: String, result: float, line: String) -> String:
 	# premio = minuti della produzione attuale (monete e materiali) * risultato
 	minigame_active = false
 	obj.minigames_played += 1
-	var minutes := result * B.MINIGAME_MAX_MINUTES * (1.0 + tree_value("minigiochi") / 100.0)
+	var minutes := result * B.MINIGAME_MAX_MINUTES * (1.0 + tree_value("minigiochi") / 100.0 + eco.spec_value("minigame"))
 	var c := eco.coins_rate * 60.0 * minutes
 	var m := eco.materials_rate * 60.0 * minutes
 	eco.add_coins(c)
@@ -174,7 +178,7 @@ func finish_minigame_boost(id: String, mult: float, minutes: float, line: String
 	# premio = produzione moltiplicata per un po' (se c'è già un bonus, tiene il più forte)
 	minigame_active = false
 	obj.minigames_played += 1
-	minutes *= 1.0 + tree_value("minigiochi") / 100.0
+	minutes *= 1.0 + tree_value("minigiochi") / 100.0 + eco.spec_value("minigame")
 	if mult >= boost_mult:
 		boost_mult = mult
 		boost_left = maxf(boost_left, minutes * 60.0)

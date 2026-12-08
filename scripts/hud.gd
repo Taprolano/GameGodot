@@ -9,6 +9,7 @@ const Economy = preload("res://scripts/economy.gd")
 const PrestigePanel = preload("res://scripts/prestige_panel.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
+const SpecPanel = preload("res://scripts/spec_panel.gd")
 
 var city: CityView
 
@@ -27,6 +28,7 @@ var _obj_labels: Array = []
 var _obj_bars: Array = []
 var _ach_btn: Button
 var _tutorial: Tutorial
+var _spec_btn: Button
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -68,7 +70,7 @@ func _ready() -> void:
 	hb.add_child(sel_btn)
 	for type in B.BUILD_ORDER:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(150, 64)
+		b.custom_minimum_size = Vector2(130, 64)
 		b.toggle_mode = true
 		b.pressed.connect(_on_build_pressed.bind(type))
 		hb.add_child(b)
@@ -215,6 +217,18 @@ func _ready() -> void:
 	_prestige_btn.offset_bottom = 110
 	_prestige_btn.pressed.connect(_open_prestige)
 	root.add_child(_prestige_btn)
+
+	# --- specializzazioni, sotto il prestige ---
+	_spec_btn = Button.new()
+	_spec_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_spec_btn.offset_left = -230
+	_spec_btn.offset_right = -10
+	_spec_btn.offset_top = 120
+	_spec_btn.offset_bottom = 180
+	_spec_btn.pressed.connect(func():
+		city.set_mode(CityView.Mode.SELECT)
+		add_child(SpecPanel.new()))
+	root.add_child(_spec_btn)
 
 	# --- tutorial ---
 	_tutorial = Tutorial.new()
@@ -363,6 +377,14 @@ func _refresh() -> void:
 	for type in _build_buttons:
 		var b: Button = _build_buttons[type]
 		var d: Dictionary = B.BUILDINGS[type]
+		if d.has("spec_node"):
+			# costruzione unica: compare solo quando la specializzazione la sblocca
+			b.visible = e.is_unlocked(type)
+			if b.visible and e.count_of(type) > 0:
+				b.text = tr("%s\ngià costruita") % tr(d["name"])
+				b.disabled = true
+				b.set_pressed_no_signal(false)
+				continue
 		if e.is_unlocked(type):
 			var c := e.next_build_cost(type)
 			b.text = "%s\n%s" % [tr(d["name"]), _cost_text(c)]
@@ -372,6 +394,12 @@ func _refresh() -> void:
 			b.disabled = true
 		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
 
+	if e.spec_open():
+		_spec_btn.text = tr("Specializzazioni\n%d punti") % e.spec_points_left()
+		_spec_btn.disabled = false
+	else:
+		_spec_btn.text = tr("Specializzazioni\ndopo il 1° quartiere")
+		_spec_btn.disabled = true
 	if Game.minigame_unlocked():
 		_minigame_btn.text = tr("Minigiochi\nGettoni %d/%d") % [floori(Game.tokens), Game.tokens_max()]
 		_minigame_btn.disabled = Game.minigame_active
@@ -499,10 +527,17 @@ func _describe(type: String) -> String:
 	if d.has("citizens"):
 		t += tr("Dà %d abitanti: pagano tasse e lavorano in negozi e industrie. ") % int(d["citizens"])
 	if d.has("coins"):
-		t += tr("Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada, -%d%% per ogni altro negozio entro %d lotti. ") % [
-			roundi(d["customer_bonus"] * 100), d["customer_range"], roundi(d["competition_malus"] * 100), d["competition_radius"]]
+		if d["competition_malus"] > 0.0:
+			t += tr("Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada, -%d%% per ogni altro negozio entro %d lotti. ") % [
+				roundi(d["customer_bonus"] * 100), d["customer_range"], roundi(d["competition_malus"] * 100), d["competition_radius"]]
+		else:
+			t += tr("Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada. ") % [
+				roundi(d["customer_bonus"] * 100), d["customer_range"]]
 	if d.has("materials"):
-		t += tr("Produce materiali. +%d%% per ogni altra segheria accanto. ") % roundi(d["cluster_bonus"] * 100)
+		if d["cluster_bonus"] > 0.0:
+			t += tr("Produce materiali. +%d%% per ogni altra segheria accanto. ") % roundi(d["cluster_bonus"] * 100)
+		else:
+			t += tr("Produce materiali. ")
 	if d.has("energy"):
 		t += tr("Produce %d energia per gli edifici entro %d lotti. ") % [int(d["energy"]), d["energy_radius"]]
 	if d.has("happiness"):
@@ -513,6 +548,8 @@ func _describe(type: String) -> String:
 		t += tr("Servono %d lavoratori. ") % int(d["workers"])
 	if d["energy_use"] > 0.0:
 		t += tr("Usa %d energia. ") % int(d["energy_use"])
-	if type != "strada":
+	if d.get("unique", false):
+		t += tr("Costruzione unica: una sola per città. ")
+	elif type != "strada":
 		t += tr("%d o più uguali attaccati: +%d%%.") % [B.GROUP_SIZE, roundi(B.GROUP_BONUS * 100)]
 	return t

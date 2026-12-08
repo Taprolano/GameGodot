@@ -13,6 +13,7 @@ var coins_total := 0.0      # monete guadagnate in questa partita (serve per gli
 var play_time := 0.0        # secondi di gioco
 var buildings := {}         # Vector2i -> {"type": String, "level": int}
 var districts := {}         # Vector2i -> true (quartieri comprati)
+var spec_nodes := {}        # nodi di specializzazione comprati in questa città: id -> true
 
 # --- Modificatori da prestige e regione (li imposta game.gd, non salvati qui) ---
 var mods := {
@@ -56,6 +57,7 @@ func reset() -> void:
 	play_time = 0.0
 	buildings = {B.ENTRANCE: {"type": "strada", "level": 1}}
 	districts = {Vector2i(0, 0): true}
+	spec_nodes = {}
 	recompute()
 
 
@@ -123,7 +125,83 @@ func count_of(type: String) -> int:
 
 
 func is_unlocked(type: String) -> bool:
-	return coins_total >= B.BUILDINGS[type]["unlock_total"]
+	var d: Dictionary = B.BUILDINGS[type]
+	if d.has("spec_node"):
+		return spec_nodes.has(d["spec_node"])
+	return coins_total >= d["unlock_total"]
+
+
+# ---------------------------------------------------------------- specializzazioni
+func spec_open() -> bool:
+	return districts.size() >= B.SPEC_UNLOCK_DISTRICTS
+
+
+func spec_points_left() -> int:
+	return B.spec_points_earned(coins_total) - spec_nodes.size()
+
+
+## Alberi in cui hai comprato almeno un nodo
+func spec_trees_chosen() -> Array:
+	var out: Array = []
+	for id in spec_nodes:
+		var t: String = B.SPEC_NODES[id]["tree"]
+		if not out.has(t):
+			out.append(t)
+	return out
+
+
+func spec_spent(tree: String) -> int:
+	var n := 0
+	for id in spec_nodes:
+		if B.SPEC_NODES[id]["tree"] == tree:
+			n += 1
+	return n
+
+
+## Look della città per quell'albero: 0 = nessuno, 3 = completo
+func spec_stage(tree: String) -> int:
+	var n := spec_spent(tree)
+	var stage := 0
+	for i in B.SPEC_LOOK_NODES.size():
+		if n >= B.SPEC_LOOK_NODES[i]:
+			stage = i + 1
+	return stage
+
+
+## Somma degli effetti dei nodi comprati (0.15 = +15%)
+func spec_value(key: String) -> float:
+	var v := 0.0
+	for id in spec_nodes:
+		v += float(B.SPEC_NODES[id]["effect"].get(key, 0.0))
+	return v
+
+
+func spec_can_buy(id: String) -> String:
+	if not B.SPEC_NODES.has(id):
+		return "?"
+	if not spec_open():
+		return tr("Si sblocca dopo il primo quartiere comprato")
+	if spec_nodes.has(id):
+		return tr("Già comprato")
+	var n: Dictionary = B.SPEC_NODES[id]
+	var chosen := spec_trees_chosen()
+	if not chosen.has(n["tree"]) and chosen.size() >= B.SPEC_MAX_TREES:
+		return tr("Hai già scelto 2 specializzazioni per questa città")
+	var need: int = B.SPEC_TIER_NEED[n["tier"]]
+	if spec_spent(n["tree"]) < need:
+		return tr("Servono %d punti già spesi in questo albero") % need
+	if spec_points_left() < 1:
+		return tr("Nessun punto specializzazione disponibile")
+	return ""
+
+
+func spec_buy(id: String) -> String:
+	var err := spec_can_buy(id)
+	if err != "":
+		return err
+	spec_nodes[id] = true
+	recompute()
+	return ""
 
 
 func next_build_cost(type: String) -> Vector2:
@@ -142,6 +220,8 @@ func can_afford(cost: Vector2) -> bool:
 func can_build(type: String, pos: Vector2i) -> String:
 	if not is_unlocked(type):
 		return tr("Non ancora sbloccato")
+	if B.BUILDINGS[type].get("unique", false) and count_of(type) > 0:
+		return tr("Puoi costruirne solo uno per città")
 	if not cell_unlocked(pos):
 		return tr("Quartiere non comprato")
 	if buildings.has(pos):
@@ -337,7 +417,7 @@ func recompute() -> void:
 	# 1) abitanti, lavoratori, fonti di energia
 	if connected_roads.has(B.ENTRANCE):
 		energy_sources.append([B.ENTRANCE, B.ENTRANCE_ENERGY_RADIUS])
-		energy_prod += B.ENTRANCE_ENERGY + mods["entrance_energy"]
+		energy_prod += B.ENTRANCE_ENERGY + mods["entrance_energy"] + spec_value("entrance_energy")
 	for pos in active:
 		var b: Dictionary = buildings[pos]
 		var d: Dictionary = B.BUILDINGS[b["type"]]
@@ -349,11 +429,11 @@ func recompute() -> void:
 		building_notes[pos] = notes
 		workers_needed += d.get("workers", 0.0) * b["level"]
 		if d.has("citizens"):
-			var v: float = d["citizens"] * lm * gm
+			var v: float = d["citizens"] * lm * gm * (1.0 + spec_value("citizens"))
 			citizens += v
 			building_value[pos] = v
 		if d.has("energy"):
-			var v: float = d["energy"] * lm * gm
+			var v: float = d["energy"] * lm * gm * (1.0 + spec_value("energy"))
 			energy_prod += v
 			energy_sources.append([pos, d["energy_radius"]])
 			building_value[pos] = v
@@ -378,10 +458,12 @@ func recompute() -> void:
 
 	# 3) felicità di ogni casa (parchi vicini +, industrie e centrali vicine -)
 	var total_h := 0.0
+	var park_mult := 1.0 + spec_value("park")
+	var unhappy_mult := maxf(0.0, 1.0 + spec_value("unhappiness"))
 	for pos in active:
 		if buildings[pos]["type"] != "casa":
 			continue
-		var h: float = B.BASE_HAPPINESS + mods["happiness"]
+		var h: float = B.BASE_HAPPINESS + mods["happiness"] + spec_value("happiness")
 		var plus := 0.0
 		var minus := 0.0
 		for dx in range(-2, 3):
@@ -393,9 +475,9 @@ func recompute() -> void:
 				var od: Dictionary = B.BUILDINGS[ob["type"]]
 				var dist := _dist(pos, o)
 				if od.has("happiness") and dist <= od["happiness_radius"]:
-					plus += od["happiness"] * (1.0 + 0.1 * (ob["level"] - 1)) * _group_mult(o)
+					plus += od["happiness"] * (1.0 + 0.1 * (ob["level"] - 1)) * _group_mult(o) * park_mult
 				if od.has("unhappiness") and dist <= od["unhappiness_radius"]:
-					minus += od["unhappiness"]
+					minus += od["unhappiness"] * unhappy_mult
 		h = clampf(h + plus - minus, 0.0, 100.0)
 		house_happiness[pos] = h
 		total_h += h
@@ -412,8 +494,8 @@ func recompute() -> void:
 	var wm := B.workers_mult(citizens, workers_needed)
 
 	# 5) produzione
-	var prod: float = mods["prod"]
-	coins_rate = citizens * B.TAX_PER_CITIZEN * hm * prod
+	var prod: float = mods["prod"] * (1.0 + spec_value("prod"))
+	coins_rate = citizens * B.TAX_PER_CITIZEN * (1.0 + spec_value("tax")) * hm * prod
 	materials_rate = 0.0
 	for pos in active:
 		var b: Dictionary = buildings[pos]
@@ -428,7 +510,7 @@ func recompute() -> void:
 			var f := 1.0
 			var cust := _customers(pos, d["customer_range"])
 			if cust > 0:
-				var cf: float = 1.0 + d["customer_bonus"] * cust
+				var cf: float = 1.0 + (d["customer_bonus"] + spec_value("customers")) * cust
 				f *= cf
 				notes.append(tr("%s: %d case raggiungibili per strada") % [_pct(cf), cust])
 			var rivals := 0
@@ -443,9 +525,10 @@ func recompute() -> void:
 				f *= rf
 				notes.append(tr("%s: %d negozi concorrenti vicini") % [_pct(rf), rivals])
 			if _touches_viale(pos):
-				f *= 1.0 + B.VIALE_SHOP_BONUS
-				notes.append(tr("%s: tocca un viale") % _pct(1.0 + B.VIALE_SHOP_BONUS))
-			var v: float = d["coins"] * lm * gm * f * wm * pm * hm * prod * mods["shop"]
+				var vb: float = 1.0 + B.VIALE_SHOP_BONUS + spec_value("viale")
+				f *= vb
+				notes.append(tr("%s: tocca un viale") % _pct(vb))
+			var v: float = d["coins"] * lm * gm * f * wm * pm * hm * prod * mods["shop"] * (1.0 + spec_value("shop"))
 			coins_rate += v
 			building_value[pos] = v
 			building_output[pos] = tr("%.2f monete/s") % v
@@ -458,10 +541,10 @@ func recompute() -> void:
 					if o != pos and active.has(o) and buildings[o]["type"] == b["type"]:
 						mates += 1
 			if mates > 0:
-				var mf: float = 1.0 + d["cluster_bonus"] * mates
+				var mf: float = 1.0 + (d["cluster_bonus"] + spec_value("cluster")) * mates
 				f *= mf
 				notes.append(tr("%s: zona industriale (%d vicine)") % [_pct(mf), mates])
-			var v: float = d["materials"] * lm * gm * f * wm * pm * hm * prod * mods["materials"]
+			var v: float = d["materials"] * lm * gm * f * wm * pm * hm * prod * mods["materials"] * (1.0 + spec_value("materials"))
 			materials_rate += v
 			building_value[pos] = v
 			building_output[pos] = tr("%.2f materiali/s") % v
@@ -515,13 +598,19 @@ func preview(type: String, cells: Array) -> Dictionary:
 
 
 func value_text(type: String, v: float) -> String:
-	match type:
-		"casa": return tr("%d abitanti") % roundi(v)
-		"negozio": return tr("%.2f monete/s") % v
-		"segheria": return tr("%.2f materiali/s") % v
-		"centrale": return tr("+%d energia") % roundi(v)
-		"parco": return tr("+%.1f felicità") % v
-		"strada": return tr("collegata") if v > 0.0 else tr("non collegata")
+	if type == "strada":
+		return tr("collegata") if v > 0.0 else tr("non collegata")
+	var d: Dictionary = B.BUILDINGS[type]
+	if d.has("citizens"):
+		return tr("%d abitanti") % roundi(v)
+	if d.has("coins"):
+		return tr("%.2f monete/s") % v
+	if d.has("materials"):
+		return tr("%.2f materiali/s") % v
+	if d.has("energy"):
+		return tr("+%d energia") % roundi(v)
+	if d.has("happiness"):
+		return tr("+%.1f felicità") % v
 	return ""
 
 
@@ -546,6 +635,7 @@ func to_dict() -> Dictionary:
 		"version": B.SAVE_VERSION,
 		"coins": coins, "materials": materials, "coins_total": coins_total,
 		"play_time": play_time, "buildings": bl, "districts": dl,
+		"spec": spec_nodes.keys(),
 	}
 
 
@@ -571,5 +661,9 @@ func from_dict(data: Dictionary) -> bool:
 	for k in data.get("districts", ["0,0"]):
 		districts[_pos(k)] = true
 	districts[Vector2i(0, 0)] = true
+	spec_nodes = {}
+	for id in data.get("spec", []):
+		if B.SPEC_NODES.has(id):
+			spec_nodes[id] = true
 	recompute()
 	return true

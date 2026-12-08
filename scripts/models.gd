@@ -102,11 +102,109 @@ static func building(type: String, level: int, pos: Vector2i, milestones: int) -
 			model = instance(ROOT + "industrial/windmill.glb")
 		"parco":
 			return _park(pos)
+		"campo_solare", "torre_acqua", "porto", "raffineria", "piazza", "belvedere":
+			return _unique(type)
 	if model == null:
 		return null
 	fit(model, 0.85 * (1.0 + 0.08 * milestones))
 	root.add_child(model)
 	return root
+
+
+## Modello messo a misura: "footprint" = lato più lungo in pianta, in lotti
+static func sized(path: String, footprint: float) -> Node3D:
+	var n := instance(ROOT + path + ".glb")
+	if n == null:
+		return null
+	fit(n, footprint)
+	var root := Node3D.new()
+	root.add_child(n)
+	return root
+
+
+static func _top(node: Node3D) -> float:
+	return _aabb(node, Transform3D.IDENTITY).end.y
+
+
+## Costruzioni uniche delle specializzazioni (composte con i pezzi dei pacchetti Kenney)
+static func _unique(type: String) -> Node3D:
+	var root := Node3D.new()
+	match type:
+		"campo_solare":
+			var p := sized("industrial/solar-panel-landscape-group", 0.9)
+			if p == null:
+				return null
+			root.add_child(p)
+		"torre_acqua":
+			var t := sized("industrial/water-tower", 0.6)
+			if t == null:
+				return null
+			root.add_child(t)
+		"porto":
+			var a := sized("industrial/shipping-container-a", 0.5)
+			var b := sized("industrial/shipping-container-b", 0.5)
+			var c := sized("industrial/shipping-container-c", 0.5)
+			if a == null or b == null or c == null:
+				return null
+			a.position = Vector3(-0.2, 0, 0)
+			b.position = Vector3(0.2, 0, 0)
+			c.position = Vector3(-0.2, _top(a), 0)
+			for n in [a, b, c]:
+				root.add_child(n)
+		"raffineria":
+			var tank := sized("industrial/detail-tank-large", 0.55)
+			var chim := sized("industrial/chimney-large", 0.3)
+			if tank == null or chim == null:
+				return null
+			tank.position = Vector3(-0.15, 0, 0.12)
+			chim.position = Vector3(0.25, 0, -0.22)
+			root.add_child(tank)
+			root.add_child(chim)
+		"piazza":
+			var base := sized("roads/road-square", 0.95)
+			if base == null:
+				return null
+			root.add_child(base)
+			var y := _top(base)
+			var spots := [Vector3(-0.22, 0, -0.22), Vector3(0.22, 0, -0.22), Vector3(-0.22, 0, 0.22), Vector3(0.22, 0, 0.22)]
+			for i in spots.size():
+				var par := sized("commercial/detail-parasol-%s" % ("a" if i % 2 == 0 else "b"), 0.3)
+				if par != null:
+					par.position = spots[i] + Vector3(0, y, 0)
+					root.add_child(par)
+		"belvedere":
+			var sk := sized("commercial/building-skyscraper-a", 0.95)
+			if sk == null:
+				return null
+			sk.scale = Vector3(1.0, 1.3, 1.0)
+			root.add_child(sk)
+	return root
+
+
+## Decorazioni delle specializzazioni lungo le strade: una per albero e per livello di look (0, 1, 2)
+const DECOS := {
+	"eco": [["suburban/planter", 0.25], ["suburban/tree-small", 0.3], ["suburban/tree-large", 0.35]],
+	"industria": [["roads/electricity-pole", 0.3], ["industrial/shipping-container-b", 0.3], ["industrial/detail-tank", 0.3]],
+	"turismo": [["roads/light-curved-double", 0.25], ["commercial/detail-parasol-a", 0.28], ["roads/traffic-light", 0.08]],
+}
+# Accanto agli edifici dal look 2 in su: [albero, tipo di edificio, modello, misura, posizione]
+# (posizione prima della rotazione: il davanti dell'edificio guarda verso +Z)
+const BUILDING_DECOS := [
+	["eco", "casa", "suburban/planter", 0.2, Vector3(0.3, 0, 0.38)],
+	["industria", "segheria", "industrial/chimney-small", 0.15, Vector3(-0.35, 0, -0.3)],
+	["turismo", "negozio", "commercial/detail-parasol-b", 0.22, Vector3(0.32, 0, 0.38)],
+]
+# Auto in più nel traffico dal look 3: l'industriale porta camion, la turistica taxi
+const SPEC_CARS := {
+	"industria": ["truck", "truck", "delivery", "garbage-truck"],
+	"turismo": ["taxi", "taxi", "taxi"],
+}
+
+
+static func deco(tree: String, index: int) -> Node3D:
+	var list: Array = DECOS[tree]
+	var d: Array = list[clampi(index, 0, list.size() - 1)]
+	return sized(d[0], d[1])
 
 
 static func _park(pos: Vector2i) -> Node3D:
@@ -176,8 +274,9 @@ static func walker(rng: RandomNumberGenerator) -> Node3D:
 const CARS := ["sedan", "sedan", "sedan-sports", "hatchback-sports", "hatchback-sports", "suv", "suv",
 	"suv-luxury", "van", "taxi", "delivery", "truck", "police", "ambulance", "firetruck", "garbage-truck"]
 
-static func car(rng: RandomNumberGenerator, length: float) -> Node3D:
-	var n := instance(ROOT + "cars/%s.glb" % CARS[rng.randi_range(0, CARS.size() - 1)])
+static func car(rng: RandomNumberGenerator, length: float, extra: Array = []) -> Node3D:
+	var pool: Array = CARS + extra
+	var n := instance(ROOT + "cars/%s.glb" % pool[rng.randi_range(0, pool.size() - 1)])
 	if n == null:
 		return null
 	fit(n, length)   # la misura più lunga di un'auto è la lunghezza

@@ -83,6 +83,7 @@ Per provarli velocemente:
 | `scripts/minigames/` | I 10 minigiochi; `mg_base.gd` è la parte comune |
 | `scripts/objectives.gd` | Obiettivi e traguardi |
 | `scripts/prestige_panel.gd` | Finestra del prestige: nuova città e bonus permanenti |
+| `scripts/spec_panel.gd` | Finestra delle specializzazioni (skill tree della città) |
 | `scripts/models.gd` | Sceglie e sistema i modelli 3D Kenney |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
 | `scripts/main_menu.gd` | Menu principale (scena `scenes/menu.tscn`, quella che parte per prima) con lo skyline animato; il titolo provvisorio è in `GAME_TITLE` |
@@ -103,3 +104,16 @@ Il gioco parte dal menu principale: Continua, Nuova partita (chiede conferma se 
 Opzioni: lingua (italiano o inglese; al primo avvio quella del sistema se è l'italiano, altrimenti inglese), schermo intero, qualità grafica (Bassa = senza ombre, Media = ombre, Alta = ombre più ombreggiatura negli angoli e bordi più lisci).
 
 Come funzionano le lingue: nel codice i testi sono scritti in italiano dentro `tr("...")`. `scripts/lang_en.gd` contiene la versione inglese di ogni testo, usando l'italiano come chiave. Se aggiungi o cambi un testo italiano devi aggiungere o cambiare la riga anche lì, altrimenti in inglese resta in italiano.
+
+## Specializzazioni (skill tree della città)
+
+Pulsante **Specializzazioni** in alto a destra, sotto Prestigio. Si apre dopo il primo quartiere comprato.
+
+- 3 alberi: **Città ecologica**, **Città industriale**, **Città turistica**. Se ne scelgono al massimo 2 per città e non si torna indietro.
+- 8 nodi per albero su 3 livelli; ogni nodo costa 1 punto. Il livello 2 chiede 2 punti già spesi in quell'albero, il livello 3 ne chiede 5.
+- Punti: il primo a 5.000 monete guadagnate nella città, poi uno ogni volta che le monete guadagnate raddoppiano.
+- Ogni albero sblocca 2 costruzioni uniche (una sola per città): Campo solare e Torre dell'acqua (ecologica), Porto container e Raffineria (industriale), Piazza del mercato e Grattacielo panoramico (turistica).
+- Il look cambia da solo con 2, 4 e 8 nodi comprati: decorazioni sui marciapiedi sempre più fitte (fioriere e alberi / pali della luce, container e serbatoi / lampioni doppi, ombrelloni e semafori), poi oggetti accanto agli edifici (fioriere vicino alle case, ciminiere vicino alle segherie, ombrelloni vicino ai negozi), il colore del terreno, e al livello finale il traffico (meno auto per l'ecologica, camion per l'industriale, taxi per la turistica; nella turistica i negozi diventano grattacieli prima).
+- Con il prestige (nuova città) le specializzazioni si azzerano.
+
+Numeri ed effetti in `scripts/balance.gd` (`SPEC_...`); le regole in `scripts/economy.gd` (`spec_...`). I numeri sono provvisori: il simulatore non compra ancora i nodi.
