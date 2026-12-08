@@ -55,6 +55,8 @@ func _event(key: String, t: float, text: String) -> void:
 
 func _check_events(t: float) -> void:
 	for type in B.BUILD_ORDER:
+		if type == "strada":
+			continue
 		if eco.is_unlocked(type) and B.BUILDINGS[type]["unlock_total"] > 0.0:
 			_event("unlock_" + type, t, "Sbloccato: " + B.BUILDINGS[type]["name"])
 		if eco.count_of(type) > 0:
@@ -71,9 +73,16 @@ func _check_events(t: float) -> void:
 
 # ---------------------------------------------------------------- strategia
 # Regole semplici, non ottimali: un giocatore vero può fare meglio o peggio.
+# Strade: una colonna a x = 0 e una riga ogni 3 (le righe dell'ingresso),
+# costruite man mano che servono lotti liberi.
+
+func _is_road_plan(p: Vector2i) -> bool:
+	return p.x == 0 or posmod(p.y - B.ENTRANCE.y, 3) == 0
+
+
 func _act() -> bool:
 	# 1) quartiere nuovo se ci sono pochi lotti liberi
-	if _free_cells().size() < 3:
+	if _free_cells().size() < 3 and _next_road() == Vector2i(-1, -1):
 		for d in B.DISTRICT_COSTS:
 			if not eco.districts.has(d) and eco.materials >= eco.district_cost(d):
 				return eco.buy_district(d) == ""
@@ -83,6 +92,7 @@ func _act() -> bool:
 	var priorities := [
 		[eco.is_unlocked("segheria") and eco.count_of("segheria") == 0, "segheria"],
 		[eco.workers_needed >= eco.citizens * 0.9, "casa"],
+		[eco.is_unlocked("centrale") and _unpowered() > 0, "centrale"],
 		[eco.is_unlocked("centrale") and eco.energy_use >= eco.energy_prod * 0.9, "centrale"],
 		[eco.is_unlocked("parco") and eco.happiness < 50.0, "parco"],
 	]
@@ -90,6 +100,8 @@ func _act() -> bool:
 		if pr[0]:
 			if _grow(pr[1]):
 				return true
+			if pr[1] == "parco":
+				continue  # il parco è utile ma non vale la pena aspettarlo
 			if not (eco.materials_rate == 0.0 and eco.materials < eco.next_build_cost(pr[1]).y):
 				return false
 	# 3) altrimenti l'acquisto più economico tra negozi e segherie
@@ -107,10 +119,18 @@ func _act() -> bool:
 	return _grow(best_type)
 
 
+func _unpowered() -> int:
+	var n := 0
+	for p in eco.powered:
+		if not eco.powered[p]:
+			n += 1
+	return n
+
+
 func _cheapest_option(type: String) -> Vector2:
 	# costo del modo più economico di far crescere quel tipo (costruire o potenziare)
 	var best := Vector2(INF, INF)
-	if _free_cells().size() > 0:
+	if _free_cells().size() > 0 or _next_road() != Vector2i(-1, -1):
 		best = eco.next_build_cost(type)
 	for pos in eco.buildings:
 		if eco.buildings[pos]["type"] == type:
@@ -122,6 +142,11 @@ func _cheapest_option(type: String) -> Vector2:
 
 func _grow(type: String) -> bool:
 	var free_cells := _free_cells()
+	if free_cells.is_empty():
+		# niente lotti collegati liberi: prima un pezzo di strada
+		var r := _next_road()
+		if r != Vector2i(-1, -1) and eco.can_afford(eco.next_build_cost("strada")):
+			return eco.build("strada", r) == ""
 	var build_c := eco.next_build_cost(type) if free_cells.size() > 0 else Vector2(INF, INF)
 	var up_pos := Vector2i(-1, -1)
 	var up_c := Vector2(INF, INF)
@@ -139,18 +164,29 @@ func _grow(type: String) -> bool:
 	return false
 
 
+func _next_road() -> Vector2i:
+	# primo lotto di strada del piano che si attacca a una strada già collegata
+	for x in B.GRID_SIZE:
+		for y in B.GRID_SIZE:
+			var p := Vector2i(x, y)
+			if _is_road_plan(p) and eco.cell_unlocked(p) and not eco.buildings.has(p) and eco._touches_connected_road(p):
+				return p
+	return Vector2i(-1, -1)
+
+
 func _free_cells() -> Array:
+	# lotti liberi, fuori dal piano strade, che toccano una strada collegata
 	var out := []
 	for x in B.GRID_SIZE:
 		for y in B.GRID_SIZE:
 			var p := Vector2i(x, y)
-			if eco.cell_unlocked(p) and not eco.buildings.has(p):
+			if eco.cell_unlocked(p) and not eco.buildings.has(p) and not _is_road_plan(p) and eco._touches_connected_road(p):
 				out.append(p)
 	return out
 
 
 func _pick_cell(type: String, cells: Array) -> Vector2i:
-	# industrie e centrali lontano dalle case (in fondo), il resto vicino all'angolo di partenza
+	# industrie e centrali lontano dall'ingresso, il resto vicino
 	var best: Vector2i = cells[0]
 	var industrial := type == "segheria" or type == "centrale"
 	for p in cells:

@@ -16,6 +16,9 @@ var _info_title: Label
 var _info_text: Label
 var _upgrade_btn: Button
 var _move_btn: Button
+var _remove_btn: Button
+var _bulldoze_btn: Button
+var _overlay_btn: Button
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -52,18 +55,28 @@ func _ready() -> void:
 	bottom.add_child(hb)
 	var sel_btn := Button.new()
 	sel_btn.text = "Seleziona\n(Esc)"
-	sel_btn.custom_minimum_size = Vector2(120, 64)
+	sel_btn.custom_minimum_size = Vector2(110, 64)
 	sel_btn.pressed.connect(func(): city.set_mode(CityView.Mode.SELECT))
 	hb.add_child(sel_btn)
 	for type in B.BUILD_ORDER:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(170, 64)
+		b.custom_minimum_size = Vector2(150, 64)
 		b.toggle_mode = true
 		b.pressed.connect(_on_build_pressed.bind(type))
 		hb.add_child(b)
 		_build_buttons[type] = b
+	_bulldoze_btn = Button.new()
+	_bulldoze_btn.text = "Ruspa\n(togli strade)"
+	_bulldoze_btn.toggle_mode = true
+	_bulldoze_btn.custom_minimum_size = Vector2(120, 64)
+	_bulldoze_btn.pressed.connect(func(): city.set_mode(CityView.Mode.BULLDOZE))
+	hb.add_child(_bulldoze_btn)
+	_overlay_btn = Button.new()
+	_overlay_btn.custom_minimum_size = Vector2(140, 64)
+	_overlay_btn.pressed.connect(func(): city.cycle_overlay())
+	hb.add_child(_overlay_btn)
 	_minigame_btn = Button.new()
-	_minigame_btn.custom_minimum_size = Vector2(190, 64)
+	_minigame_btn.custom_minimum_size = Vector2(170, 64)
 	_minigame_btn.pressed.connect(_on_minigame_pressed)
 	hb.add_child(_minigame_btn)
 
@@ -90,6 +103,10 @@ func _ready() -> void:
 	_move_btn.text = "Sposta (gratis)"
 	_move_btn.pressed.connect(func(): city.set_mode(CityView.Mode.MOVE))
 	iv.add_child(_move_btn)
+	_remove_btn = Button.new()
+	_remove_btn.text = "Togli strada (rimborso completo)"
+	_remove_btn.pressed.connect(func(): Game.remove_road(city.selected))
+	iv.add_child(_remove_btn)
 	_district_btn = Button.new()
 	_district_btn.pressed.connect(func(): Game.buy_district(Game.eco.district_of(city.selected)))
 	iv.add_child(_district_btn)
@@ -143,6 +160,7 @@ func _ready() -> void:
 	Game.notify.connect(_show_notice)
 	Game.city_changed.connect(_refresh)
 	city.cell_clicked.connect(func(_c): _refresh())
+	city.hover_changed.connect(_refresh_info)
 	if Game.pending_message != "":
 		_show_notice(Game.pending_message)
 		Game.pending_message = ""
@@ -251,19 +269,36 @@ func _refresh_info() -> void:
 	var pos := city.selected
 	_upgrade_btn.visible = false
 	_move_btn.visible = false
+	_remove_btn.visible = false
 	_district_btn.visible = false
+	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
+	_overlay_btn.text = "Vista (V)\n%s" % city.overlay_name()
 	if city.mode == CityView.Mode.BUILD:
 		var d: Dictionary = B.BUILDINGS[city.build_type]
 		_info_title.text = "Costruisci: " + d["name"]
-		_info_text.text = "Clicca su un lotto libero del tuo quartiere.\nEsc per smettere.\n\n" + _describe(city.build_type)
+		var how := "Clicca su un lotto libero del tuo quartiere."
+		if city.build_type == "strada":
+			how = "Tieni premuto e trascina per costruire più lotti di strada."
+		else:
+			how += "\nVerde = lotto migliore, rosso = rende poco o niente."
+		var est := ""
+		if not city.hover_preview.is_empty():
+			est = "\n\nQui: %s" % Economy.value_text(city.build_type, city.hover_preview["value"])
+			for n in city.hover_preview["notes"]:
+				est += "\n  " + n
+		_info_text.text = "%s\nEsc per smettere.\n\n%s%s" % [how, _describe(city.build_type), est]
 		return
 	if city.mode == CityView.Mode.MOVE:
 		_info_title.text = "Sposta edificio"
 		_info_text.text = "Clicca il lotto di destinazione.\nEsc per annullare."
 		return
+	if city.mode == CityView.Mode.BULLDOZE:
+		_info_title.text = "Ruspa"
+		_info_text.text = "Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere."
+		return
 	if not e.in_grid(pos):
 		_info_title.text = "Benvenuto"
-		_info_text.text = "Costruisci case e negozi.\nI negozi accanto alle case rendono di più.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista"
+		_info_text.text = "Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori"
 		return
 	if not e.cell_unlocked(pos):
 		var dist := e.district_of(pos)
@@ -279,13 +314,32 @@ func _refresh_info() -> void:
 		return
 	var b: Dictionary = e.buildings[pos]
 	var bd: Dictionary = B.BUILDINGS[b["type"]]
+	if b["type"] == "strada":
+		var viale: bool = b["level"] >= 2
+		_info_title.text = "Viale" if viale else "Strada"
+		if pos == B.ENTRANCE:
+			_info_title.text += " (ingresso)"
+		_info_text.text = "%s\n%s" % [e.building_output.get(pos, ""),
+			"I negozi che toccano un viale rendono +%d%%." % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
+		if e.can_upgrade(pos):
+			var vc := B.upgrade_cost("strada", b["level"])
+			_upgrade_btn.text = "Trasforma in viale: " + _cost_text(vc)
+			_upgrade_btn.disabled = not e.can_afford(vc)
+			_upgrade_btn.visible = true
+		_remove_btn.visible = pos != B.ENTRANCE
+		return
 	_info_title.text = "%s - livello %d" % [bd["name"], b["level"]]
 	var next_ms := ""
 	for ms in B.MILESTONES:
 		if b["level"] < ms:
 			next_ms = "\nAl livello %d la produzione raddoppia." % ms
 			break
-	_info_text.text = "%s\n%s%s" % [bd["category"], e.building_output.get(pos, ""), next_ms]
+	var notes_text := ""
+	for n in e.building_notes.get(pos, []):
+		notes_text += "\n  " + n
+	if notes_text != "":
+		notes_text = "\n\nBonus e malus:" + notes_text
+	_info_text.text = "%s\n%s%s%s" % [bd["category"], e.building_output.get(pos, ""), next_ms, notes_text]
 	var uc := B.upgrade_cost(b["type"], b["level"])
 	_upgrade_btn.text = "Potenzia: " + _cost_text(uc)
 	_upgrade_btn.disabled = not e.can_afford(uc)
@@ -296,14 +350,17 @@ func _refresh_info() -> void:
 static func _describe(type: String) -> String:
 	var d: Dictionary = B.BUILDINGS[type]
 	var t := ""
+	if type == "strada":
+		t += "Collega gli edifici all'ingresso. Si può trasformare in viale. "
 	if d.has("citizens"):
 		t += "Dà %d abitanti: pagano tasse e lavorano in negozi e industrie. " % int(d["citizens"])
 	if d.has("coins"):
-		t += "Produce monete. +%d%% per ogni casa entro %d lotto. " % [roundi(d["house_bonus"] * 100), d["house_bonus_radius"]]
+		t += "Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada, -%d%% per ogni altro negozio entro %d lotti. " % [
+			roundi(d["customer_bonus"] * 100), d["customer_range"], roundi(d["competition_malus"] * 100), d["competition_radius"]]
 	if d.has("materials"):
-		t += "Produce materiali. "
+		t += "Produce materiali. +%d%% per ogni altra segheria accanto. " % roundi(d["cluster_bonus"] * 100)
 	if d.has("energy"):
-		t += "Produce %d energia. " % int(d["energy"])
+		t += "Produce %d energia per gli edifici entro %d lotti. " % [int(d["energy"]), d["energy_radius"]]
 	if d.has("happiness"):
 		t += "+%d felicità alle case entro %d lotti. " % [int(d["happiness"]), d["happiness_radius"]]
 	if d.has("unhappiness"):
@@ -312,4 +369,6 @@ static func _describe(type: String) -> String:
 		t += "Servono %d lavoratori. " % int(d["workers"])
 	if d["energy_use"] > 0.0:
 		t += "Usa %d energia. " % int(d["energy_use"])
+	if type != "strada":
+		t += "%d o più uguali attaccati: +%d%%." % [B.GROUP_SIZE, roundi(B.GROUP_BONUS * 100)]
 	return t

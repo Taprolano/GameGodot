@@ -1,36 +1,70 @@
 extends Node3D
 ## Disegna la città in 3D con forme semplici (segnaposto al posto dei modelli veri)
-## e gestisce i clic sulla mappa: costruire, selezionare, spostare.
+## e gestisce i clic sulla mappa: costruire, selezionare, spostare, togliere strade.
+## Mostra anche: stima verde/rossa dei lotti mentre costruisci, viste a colori, macchine.
 
 signal cell_clicked(pos: Vector2i)
+signal hover_changed
+signal overlay_changed
 
 const B = preload("res://scripts/balance.gd")
+const Economy = preload("res://scripts/economy.gd")
 
-enum Mode { SELECT, BUILD, MOVE }
+enum Mode { SELECT, BUILD, MOVE, BULLDOZE }
+enum Overlay { NONE, HAPPINESS, ENERGY, ROADS }
+const OVERLAY_NAMES := ["normale", "felicità", "energia", "collegamenti"]
+
+const HEAT_PER_FRAME := 6       # lotti stimati per fotogramma (la stima richiede un ricalcolo)
 
 var camera: Camera3D
 var mode := Mode.SELECT
+var overlay := Overlay.NONE
 var build_type := ""
 var selected := Vector2i(-1, -1)
+var hover := Vector2i(-1, -1)
+var hover_preview := {}         # {"value": float, "notes": Array} per il lotto sotto il mouse
 
 var _tiles := {}                # Vector2i -> MeshInstance3D del terreno
 var _building_nodes := {}       # Vector2i -> Node3D
 var _ghost: MeshInstance3D      # anteprima dell'edificio sotto il mouse
-var _cursor: MeshInstance3D     # riquadro sul lotto sotto il mouse
-var _select_box: MeshInstance3D # riquadro sul lotto selezionato
-var _hover := Vector2i(-1, -1)
+var _ghost_label: Label3D
+var _cursor: MeshInstance3D
+var _select_box: MeshInstance3D
 var _mat_cache := {}
+var _painting := false
+var _last_paint := Vector2i(-1, -1)
+var _heat_queue: Array = []
+var _heat_values := {}          # Vector2i -> valore stimato
+var _cars: Array = []           # {"node", "from", "to", "t"}
+var _car_root: Node3D
+var _rng := RandomNumberGenerator.new()
+
+
+func _eco() -> Economy:
+	return Game.eco
 
 
 func _ready() -> void:
+	_rng.randomize()
 	_build_ground()
-	_cursor = _make_frame(Color(1, 1, 1, 0.8))
-	_select_box = _make_frame(Color(1, 0.9, 0.2, 1))
+	_cursor = _make_frame()
+	_select_box = _make_frame()
+	_select_box.material_override = _material(Color(1, 0.9, 0.2, 0.45), true)
 	_select_box.visible = false
 	_ghost = MeshInstance3D.new()
 	_ghost.mesh = BoxMesh.new()
 	_ghost.visible = false
 	add_child(_ghost)
+	_ghost_label = Label3D.new()
+	_ghost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_ghost_label.no_depth_test = true
+	_ghost_label.font_size = 40
+	_ghost_label.outline_size = 10
+	_ghost_label.pixel_size = 0.006
+	_ghost_label.visible = false
+	add_child(_ghost_label)
+	_car_root = Node3D.new()
+	add_child(_car_root)
 	Game.city_changed.connect(refresh)
 	refresh()
 
@@ -59,24 +93,44 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Game.minigame_active:
 		return
 	if event is InputEventMouseMotion:
-		_hover = _mouse_cell((event as InputEventMouseMotion).position)
-		_update_cursor()
+		var cell := _mouse_cell((event as InputEventMouseMotion).position)
+		if cell != hover:
+			hover = cell
+			_on_hover_changed()
+		if _painting and cell != _last_paint and _eco().in_grid(cell):
+			_paint(cell)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var cell := _mouse_cell(mb.position)
-			if Game.eco.in_grid(cell):
-				_on_click(cell)
-	elif event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
-		set_mode(Mode.SELECT)
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if not mb.pressed:
+			_painting = false
+			return
+		var cell := _mouse_cell(mb.position)
+		if _eco().in_grid(cell):
+			_on_click(cell)
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if not ke.pressed or ke.echo:
+			return
+		var key := ke.physical_keycode
+		if key == KEY_ESCAPE:
+			set_mode(Mode.SELECT)
+		elif key == KEY_V:
+			cycle_overlay()
 
 
 func _on_click(cell: Vector2i) -> void:
 	match mode:
 		Mode.BUILD:
-			if Game.build(build_type, cell):
-				# resta in modalità costruzione per piazzarne altri
-				_update_cursor()
+			if build_type == "strada":
+				_painting = true
+				_paint(cell)
+			else:
+				Game.build(build_type, cell)
+		Mode.BULLDOZE:
+			_painting = true
+			_paint(cell)
 		Mode.MOVE:
 			if Game.move(selected, cell):
 				selected = cell
@@ -87,12 +141,71 @@ func _on_click(cell: Vector2i) -> void:
 			cell_clicked.emit(cell)
 
 
+func _paint(cell: Vector2i) -> void:
+	# costruire strade o toglierle tenendo premuto e trascinando
+	_last_paint = cell
+	if mode == Mode.BUILD and not _eco().buildings.has(cell):
+		Game.build(build_type, cell)
+	elif mode == Mode.BULLDOZE and _eco().type_at(cell) == "strada":
+		Game.remove_road(cell)
+
+
 func set_mode(m: Mode, type: String = "") -> void:
 	mode = m
 	build_type = type
-	_update_cursor()
+	_painting = false
+	_restart_heatmap()
+	_on_hover_changed()
 	_update_selection()
 	cell_clicked.emit(selected)
+
+
+func cycle_overlay() -> void:
+	overlay = ((overlay + 1) % OVERLAY_NAMES.size()) as Overlay
+	_paint_tiles()
+	overlay_changed.emit()
+
+
+func overlay_name() -> String:
+	return OVERLAY_NAMES[overlay]
+
+
+# ---------------------------------------------------------------- stima mentre si costruisce
+func _restart_heatmap() -> void:
+	_heat_values = {}
+	_heat_queue = []
+	if mode == Mode.BUILD and build_type != "" and build_type != "strada":
+		var e := _eco()
+		for x in B.GRID_SIZE:
+			for y in B.GRID_SIZE:
+				var p := Vector2i(x, y)
+				if e.cell_unlocked(p) and not e.buildings.has(p):
+					# senza strada collegata il valore è zero: non serve stimarlo
+					if e._touches_connected_road(p):
+						_heat_queue.append(p)
+					else:
+						_heat_values[p] = 0.0
+	_paint_tiles()
+
+
+func _process(delta: float) -> void:
+	if not _heat_queue.is_empty():
+		var batch: Array = _heat_queue.slice(0, HEAT_PER_FRAME)
+		_heat_queue = _heat_queue.slice(HEAT_PER_FRAME)
+		var res: Dictionary = _eco().preview(build_type, batch)
+		for p in res:
+			_heat_values[p] = res[p]["value"]
+		_paint_tiles()
+	_update_cars(delta)
+
+
+func _on_hover_changed() -> void:
+	hover_preview = {}
+	if mode == Mode.BUILD and build_type != "" and _eco().cell_unlocked(hover) and not _eco().buildings.has(hover):
+		var res: Dictionary = _eco().preview(build_type, [hover])
+		hover_preview = res.get(hover, {})
+	_update_cursor()
+	hover_changed.emit()
 
 
 # ---------------------------------------------------------------- disegno
@@ -110,6 +223,16 @@ func _material(color: Color, transparent := false) -> StandardMaterial3D:
 	return m
 
 
+func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = size
+	mi.mesh = m
+	mi.position = pos
+	mi.material_override = _material(color)
+	return mi
+
+
 func _build_ground() -> void:
 	var tile_mesh := BoxMesh.new()
 	tile_mesh.size = Vector3(0.96, 0.1, 0.96)
@@ -120,45 +243,106 @@ func _build_ground() -> void:
 			t.position = cell_center(Vector2i(x, y)) + Vector3(0, -0.05, 0)
 			add_child(t)
 			_tiles[Vector2i(x, y)] = t
-	# base sotto la griglia
-	var base := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(B.GRID_SIZE + 1, 0.3, B.GRID_SIZE + 1)
-	base.mesh = bm
-	base.position = Vector3(0, -0.26, 0)
-	base.material_override = _material(Color(0.35, 0.32, 0.28))
-	add_child(base)
+	add_child(_box(Vector3(B.GRID_SIZE + 1, 0.3, B.GRID_SIZE + 1), Vector3(0, -0.26, 0), Color(0.35, 0.32, 0.28)))
+	# la strada che arriva da fuori fino all'ingresso
+	var c := cell_center(B.ENTRANCE)
+	for i in range(1, 6):
+		add_child(_box(Vector3(1.0, 0.04, 0.9), c + Vector3(-i, -0.03, 0), Color(0.32, 0.32, 0.35)))
+	var entrance_sign := Label3D.new()
+	entrance_sign.text = "Ingresso"
+	entrance_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	entrance_sign.font_size = 48
+	entrance_sign.outline_size = 12
+	entrance_sign.pixel_size = 0.006
+	entrance_sign.position = c + Vector3(-1.5, 0.6, 0)
+	add_child(entrance_sign)
 
 
-func _make_frame(color: Color) -> MeshInstance3D:
+func _make_frame() -> MeshInstance3D:
 	var f := MeshInstance3D.new()
 	var m := BoxMesh.new()
-	m.size = Vector3(1.0, 0.04, 1.0)
+	m.size = Vector3(1.0, 0.06, 1.0)
 	f.mesh = m
-	f.material_override = _material(Color(color.r, color.g, color.b, 0.35), true)
+	f.material_override = _material(Color(1, 1, 1, 0.35), true)
 	add_child(f)
 	return f
 
 
 func refresh() -> void:
-	# terreno: verde se il quartiere è tuo, grigio se da comprare
-	for pos in _tiles:
-		var owned: bool = Game.eco.cell_unlocked(pos)
-		var checker := 0.03 if (pos.x + pos.y) % 2 == 0 else 0.0
-		var col := Color(0.50 + checker, 0.72 + checker, 0.40) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
-		_tiles[pos].material_override = _material(col)
-
-	# edifici: rifà tutto (va bene per un prototipo con poche centinaia di lotti)
 	for pos in _building_nodes:
 		_building_nodes[pos].queue_free()
 	_building_nodes = {}
-	for pos in Game.eco.buildings:
-		var b: Dictionary = Game.eco.buildings[pos]
-		var node := _make_building(b["type"], b["level"])
+	var e := _eco()
+	for pos in e.buildings:
+		var b: Dictionary = e.buildings[pos]
+		var node := _make_road(pos, b["level"]) if b["type"] == "strada" else _make_building(b["type"], b["level"])
 		node.position = cell_center(pos)
+		if b["type"] != "strada" and not e.active.has(pos):
+			node.add_child(_warning_marker())
 		add_child(node)
 		_building_nodes[pos] = node
+	_restart_heatmap()
+	_on_hover_changed()
 	_update_selection()
+
+
+func _paint_tiles() -> void:
+	var e := _eco()
+	var heat_max := 0.0
+	for p in _heat_values:
+		heat_max = maxf(heat_max, _heat_values[p])
+	for pos in _tiles:
+		var owned: bool = e.cell_unlocked(pos)
+		var checker := 0.03 if (pos.x + pos.y) % 2 == 0 else 0.0
+		var col := Color(0.50 + checker, 0.72 + checker, 0.40) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
+		if mode == Mode.BUILD and _heat_values.has(pos):
+			# stima: rosso = rende poco o niente, verde = il lotto migliore
+			var v: float = _heat_values[pos]
+			col = Color(0.75, 0.3, 0.3) if v <= 0.0 else Color(0.9, 0.85, 0.3).lerp(Color(0.2, 0.85, 0.3), v / maxf(heat_max, 0.0001))
+		elif owned and overlay != Overlay.NONE:
+			col = _overlay_color(pos, col)
+		_tiles[pos].material_override = _material(col)
+
+
+func _overlay_color(pos: Vector2i, base: Color) -> Color:
+	var e := _eco()
+	match overlay:
+		Overlay.HAPPINESS:
+			if e.house_happiness.has(pos):
+				return Color(0.85, 0.2, 0.2).lerp(Color(0.2, 0.85, 0.3), e.house_happiness[pos] / 100.0)
+			return base.darkened(0.3)
+		Overlay.ENERGY:
+			for s in e.energy_sources:
+				if Economy._dist(pos, s[0]) <= s[1]:
+					return Color(0.95, 0.9, 0.35)
+			return base.darkened(0.4)
+		Overlay.ROADS:
+			if e.connected_roads.has(pos) or e.active.has(pos):
+				return Color(0.3, 0.6, 0.95)
+			if e.buildings.has(pos):
+				return Color(0.85, 0.25, 0.25)
+			return base.darkened(0.3)
+	return base
+
+
+func _make_road(pos: Vector2i, level: int) -> Node3D:
+	var root := Node3D.new()
+	var viale := level >= 2
+	root.add_child(_box(Vector3(1.0, 0.04, 1.0), Vector3(0, 0.02, 0), Color(0.45, 0.45, 0.48) if viale else Color(0.32, 0.32, 0.35)))
+	# segnaletica centrale nella direzione delle strade vicine
+	var e := _eco()
+	var horiz := e.type_at(pos + Vector2i(1, 0)) == "strada" or e.type_at(pos + Vector2i(-1, 0)) == "strada" or pos == B.ENTRANCE
+	var vert := e.type_at(pos + Vector2i(0, 1)) == "strada" or e.type_at(pos + Vector2i(0, -1)) == "strada"
+	var line_col := Color(0.95, 0.95, 0.95)
+	if horiz:
+		root.add_child(_box(Vector3(0.5, 0.01, 0.05), Vector3(0, 0.045, 0), line_col))
+	if vert:
+		root.add_child(_box(Vector3(0.05, 0.01, 0.5), Vector3(0, 0.045, 0), line_col))
+	if viale:
+		# alberelli ai bordi
+		for corner in [Vector3(-0.4, 0, -0.4), Vector3(0.4, 0, 0.4)]:
+			root.add_child(_box(Vector3(0.12, 0.25, 0.12), corner + Vector3(0, 0.15, 0), Color(0.15, 0.55, 0.2)))
+	return root
 
 
 func _make_building(type: String, level: int) -> Node3D:
@@ -170,27 +354,12 @@ func _make_building(type: String, level: int) -> Node3D:
 		if level >= ms:
 			milestones += 1
 	var h: float = d["height"] * (1.0 + 0.04 * minf(level - 1, 20)) * (1.0 + 0.35 * milestones)
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	if type == "parco":
-		bm.size = Vector3(0.9, h, 0.9)
-	else:
-		bm.size = Vector3(0.7, h, 0.7)
-	body.mesh = bm
-	body.position.y = h / 2.0
-	body.material_override = _material(d["color"])
-	root.add_child(body)
-	# tetto più scuro, per leggere meglio la forma dall'alto
+	var w := 0.9 if type == "parco" else 0.7
+	root.add_child(_box(Vector3(w, h, w), Vector3(0, h / 2.0, 0), d["color"]))
 	if type != "parco":
-		var roof := MeshInstance3D.new()
-		var rm := BoxMesh.new()
-		rm.size = Vector3(0.76, 0.08, 0.76)
-		roof.mesh = rm
-		roof.position.y = h + 0.04
-		roof.material_override = _material((d["color"] as Color).darkened(0.35))
-		root.add_child(roof)
+		# tetto più scuro, per leggere meglio la forma dall'alto
+		root.add_child(_box(Vector3(0.76, 0.08, 0.76), Vector3(0, h + 0.04, 0), (d["color"] as Color).darkened(0.35)))
 	else:
-		# qualche "albero" segnaposto
 		for i in 3:
 			var tree := MeshInstance3D.new()
 			var sm := SphereMesh.new()
@@ -203,30 +372,108 @@ func _make_building(type: String, level: int) -> Node3D:
 	return root
 
 
+func _warning_marker() -> Label3D:
+	# punto esclamativo rosso sopra gli edifici che non toccano una strada collegata
+	var l := Label3D.new()
+	l.text = "!"
+	l.modulate = Color(1, 0.2, 0.2)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = 96
+	l.outline_size = 16
+	l.pixel_size = 0.006
+	l.position = Vector3(0, 1.8, 0)
+	return l
+
+
 func _update_cursor() -> void:
-	var vis: bool = Game.eco.in_grid(_hover)
+	var e := _eco()
+	var vis: bool = e.in_grid(hover)
 	_cursor.visible = vis
 	_ghost.visible = false
+	_ghost_label.visible = false
 	if not vis:
 		return
-	_cursor.position = cell_center(_hover) + Vector3(0, 0.02, 0)
+	_cursor.position = cell_center(hover) + Vector3(0, 0.03, 0)
+	var cursor_col := Color(1, 1, 1, 0.35)
 	if mode == Mode.BUILD and build_type != "":
-		var ok: bool = Game.eco.can_build(build_type, _hover) == ""
+		var ok: bool = e.can_build(build_type, hover) == ""
 		var d: Dictionary = B.BUILDINGS[build_type]
-		(_ghost.mesh as BoxMesh).size = Vector3(0.7, d["height"], 0.7)
-		_ghost.position = cell_center(_hover) + Vector3(0, d["height"] / 2.0, 0)
+		var gh: float = maxf(d["height"], 0.05)
+		(_ghost.mesh as BoxMesh).size = Vector3(0.7 if build_type != "strada" else 1.0, gh, 0.7 if build_type != "strada" else 1.0)
+		_ghost.position = cell_center(hover) + Vector3(0, gh / 2.0, 0)
 		var c: Color = d["color"] if ok else Color(1, 0.2, 0.2)
 		_ghost.material_override = _material(Color(c.r, c.g, c.b, 0.5), true)
 		_ghost.visible = true
+		if not hover_preview.is_empty():
+			_ghost_label.text = Economy.value_text(build_type, hover_preview["value"])
+			_ghost_label.modulate = Color(0.6, 1, 0.6) if hover_preview["value"] > 0.0 else Color(1, 0.5, 0.5)
+			_ghost_label.position = cell_center(hover) + Vector3(0, gh + 0.5, 0)
+			_ghost_label.visible = true
 	elif mode == Mode.MOVE:
-		var ok: bool = Game.eco.cell_unlocked(_hover) and not Game.eco.buildings.has(_hover)
-		_cursor.material_override = _material(Color(0.3, 1, 0.3, 0.35) if ok else Color(1, 0.3, 0.3, 0.35), true)
-		return
-	_cursor.material_override = _material(Color(1, 1, 1, 0.35), true)
+		var ok: bool = e.cell_unlocked(hover) and not e.buildings.has(hover)
+		cursor_col = Color(0.3, 1, 0.3, 0.35) if ok else Color(1, 0.3, 0.3, 0.35)
+	elif mode == Mode.BULLDOZE:
+		cursor_col = Color(1, 0.5, 0.1, 0.5)
+	_cursor.material_override = _material(cursor_col, true)
 
 
 func _update_selection() -> void:
-	var vis: bool = mode != Mode.BUILD and Game.eco.in_grid(selected)
+	var vis: bool = mode == Mode.SELECT and _eco().in_grid(selected)
 	_select_box.visible = vis
 	if vis:
-		_select_box.position = cell_center(selected) + Vector3(0, 0.03, 0)
+		_select_box.position = cell_center(selected) + Vector3(0, 0.04, 0)
+
+
+# ---------------------------------------------------------------- macchine (solo grafica)
+func _update_cars(delta: float) -> void:
+	var roads: Dictionary = _eco().connected_roads
+	var wanted := mini(B.CARS_MAX, int(roads.size() * B.CARS_PER_ROAD))
+	# togli le macchine in eccesso o finite su strade che non esistono più
+	for car in _cars.duplicate():
+		if _cars.size() > wanted or not roads.has(car["from"]) or not roads.has(car["to"]):
+			car["node"].queue_free()
+			_cars.erase(car)
+	while _cars.size() < wanted and roads.size() > 1:
+		var keys := roads.keys()
+		var start: Vector2i = keys[_rng.randi_range(0, keys.size() - 1)]
+		var car := {"node": _make_car(), "from": start, "to": _next_cell(start, start), "t": _rng.randf()}
+		_car_root.add_child(car["node"])
+		_cars.append(car)
+	for car in _cars:
+		car["t"] += delta * B.CAR_SPEED
+		if car["t"] >= 1.0:
+			car["t"] -= 1.0
+			var prev: Vector2i = car["from"]
+			car["from"] = car["to"]
+			car["to"] = _next_cell(car["to"], prev)
+		var a := cell_center(car["from"])
+		var b := cell_center(car["to"])
+		var dir := b - a
+		var node: Node3D = car["node"]
+		if dir.length() > 0.01:
+			# guida a destra: spostata di lato rispetto al centro della strada
+			var side := Vector3(-dir.z, 0, dir.x).normalized() * 0.18
+			node.position = a.lerp(b, car["t"]) + side + Vector3(0, 0.1, 0)
+			node.rotation.y = atan2(dir.x, dir.z)
+		else:
+			node.position = a + Vector3(0, 0.1, 0)
+
+
+func _next_cell(cell: Vector2i, came_from: Vector2i) -> Vector2i:
+	var roads: Dictionary = _eco().connected_roads
+	var options: Array = []
+	for n in Economy.N4:
+		var p: Vector2i = cell + n
+		if roads.has(p) and p != came_from:
+			options.append(p)
+	if options.is_empty():
+		return came_from if roads.has(came_from) else cell  # vicolo cieco: torna indietro
+	return options[_rng.randi_range(0, options.size() - 1)]
+
+
+func _make_car() -> Node3D:
+	var root := Node3D.new()
+	var col := Color.from_hsv(_rng.randf(), 0.7, 0.95)
+	root.add_child(_box(Vector3(0.2, 0.12, 0.36), Vector3.ZERO, col))
+	root.add_child(_box(Vector3(0.16, 0.08, 0.18), Vector3(0, 0.1, -0.02), col.darkened(0.3)))
+	return root

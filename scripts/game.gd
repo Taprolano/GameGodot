@@ -47,7 +47,8 @@ func _notification(what: int) -> void:
 
 # ---------------------------------------------------------------- azioni (chiamate dall'interfaccia)
 func build(type: String, pos: Vector2i) -> bool:
-	return _result(eco.build(type, pos), "Costruito: " + B.BUILDINGS[type]["name"])
+	var ok_text: String = "" if type == "strada" else "Costruito: " + B.BUILDINGS[type]["name"]
+	return _result(eco.build(type, pos), ok_text)
 
 
 func upgrade(pos: Vector2i) -> bool:
@@ -56,6 +57,10 @@ func upgrade(pos: Vector2i) -> bool:
 
 func move(from: Vector2i, to: Vector2i) -> bool:
 	return _result(eco.move(from, to), "")
+
+
+func remove_road(pos: Vector2i) -> bool:
+	return _result(eco.remove_road(pos), "")
 
 
 func buy_district(d: Vector2i) -> bool:
@@ -127,7 +132,9 @@ func load_game() -> void:
 		push_warning("Salvataggio illeggibile, si riparte da zero")
 		eco.reset()
 		return
-	eco.from_dict(data)
+	if not eco.from_dict(data):
+		pending_message = "Il salvataggio era di una versione vecchia del prototipo: si riparte da zero"
+		return
 	tokens = float(data.get("tokens", B.TOKENS_MAX))
 	minigame_best = int(data.get("minigame_best", 0))
 	# produzione offline, con un limite di ore

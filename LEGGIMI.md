@@ -20,19 +20,29 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 | Ruotare la telecamera | Q / E, oppure tasto destro tenuto premuto e trascinare |
 | Zoom | rotellina |
 | Spostare la vista | WASD o frecce |
+| Costruire strade | scegli Strada, poi tieni premuto e trascina |
+| Togliere strade | pulsante Ruspa, poi clic o trascina (rimborso completo) |
+| Vista a colori (felicità, energia, collegamenti) | V o pulsante Vista |
 | Annullare costruzione o spostamento | Esc |
 | Mostrare/nascondere il pannello debug | F1 |
 
 ## Cosa c'è dentro
 
-- Mappa 16x16 lotti divisa in 4 quartieri; si parte con uno, gli altri si comprano con i materiali.
+- Mappa 20x20 lotti divisa in 4 quartieri da 10x10; si parte con uno, gli altri si comprano con i materiali.
+- **Strade**: la città ha un ingresso sul bordo sinistro. Un edificio funziona solo se tocca (lato con lato) una strada collegata all'ingresso; altrimenti si ferma e mostra un punto esclamativo rosso. Una strada si può trasformare in **viale**.
 - 5 edifici: Casa, Negozio, Segheria, Centrale, Parco. Ogni edificio ha livelli; ai livelli 10, 25, 50 e 100 la produzione raddoppia e l'edificio diventa più alto.
-- Risorse: monete, materiali, abitanti, energia, felicità.
-- Regole di disposizione: un negozio rende +25% per ogni casa accanto; segherie e centrali rendono infelici le case vicine; i parchi le rendono felici.
+- **Bonus di disposizione** (numeri in `scripts/balance.gd`):
+  - Negozio: +20% per ogni casa raggiungibile entro 4 lotti di strada; -15% per ogni altro negozio entro 2 lotti; +30% se tocca un viale.
+  - Segheria: +15% per ogni altra segheria accanto (zona industriale).
+  - Case: più felici vicino ai parchi, meno vicino a segherie e centrali.
+  - Centrale: dà energia solo agli edifici entro 5 lotti. Anche l'ingresso dà un po' di energia intorno a sé. Fuori dal raggio gli edifici che usano energia rendono il 25%.
+  - Isolato: 4 o più edifici uguali attaccati lato con lato rendono +20%.
+- **Si vede tutto**: mentre costruisci, i lotti si colorano dal rosso (rende poco o niente) al verde (il lotto migliore) e sopra l'edificio fantasma compare la stima. Selezionando un edificio, il pannello a destra elenca i bonus e i malus attivi. Il tasto V cambia vista: felicità, energia, collegamenti.
+- Macchine che girano sulle strade collegate (solo grafica).
 - Vincoli senza game over: se mancano lavoratori, energia o felicità la produzione scende in proporzione, mai a zero.
-- Spostare un edificio è gratis.
+- Spostare un edificio è gratis; togliere una strada restituisce quello che è costata.
 - Minigioco di prova "Raccolta veloce" (30 secondi, prendi i pacchi che cadono). Costa un gettone; i gettoni si ricaricano col tempo. Premio = minuti della produzione attuale, in proporzione a quanti pacchi prendi.
-- Salvataggio automatico ogni 10 secondi e alla chiusura. Produzione offline fino a 8 ore.
+- Salvataggio automatico ogni 10 secondi e alla chiusura. Produzione offline fino a 8 ore. Un salvataggio della versione precedente non è compatibile: si riparte da zero.
 
 Non ci sono ancora: prestige, altri minigiochi, obiettivi, abitanti che camminano, suoni, modelli 3D veri.
 
