@@ -123,6 +123,8 @@ func can_build(type: String, pos: Vector2i) -> String:
 		return "Quartiere non comprato"
 	if buildings.has(pos):
 		return "Lotto occupato"
+	if type == "strada" and not _touches_connected_road(pos):
+		return "La strada deve partire da una strada già collegata"
 	if not can_afford(next_build_cost(type)):
 		return "Risorse insufficienti"
 	return ""

@@ -98,7 +98,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			hover = cell
 			_on_hover_changed()
 		if _painting and cell != _last_paint and _eco().in_grid(cell):
-			_paint(cell)
+			# il mouse può saltare dei lotti se si muove veloce: riempie i buchi
+			for c in _cells_between(_last_paint, cell):
+				_paint(c)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT:
@@ -139,6 +141,23 @@ func _on_click(cell: Vector2i) -> void:
 			selected = cell
 			_update_selection()
 			cell_clicked.emit(cell)
+
+
+func _cells_between(from: Vector2i, to: Vector2i) -> Array:
+	# lotti da "from" (escluso) a "to" (incluso), sempre lato con lato,
+	# muovendosi un passo alla volta verso la destinazione
+	var out: Array = []
+	if not _eco().in_grid(from):
+		return [to]
+	var c := from
+	while c != to:
+		var d := to - c
+		if absi(d.x) >= absi(d.y):
+			c.x += signi(d.x)
+		else:
+			c.y += signi(d.y)
+		out.append(c)
+	return out
 
 
 func _paint(cell: Vector2i) -> void:

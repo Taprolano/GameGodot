@@ -2,7 +2,7 @@ extends Control
 ## Minigioco di prova: "Raccolta veloce".
 ## Dai camion cadono pacchi: cliccali (o toccali) prima che tocchino terra.
 ## Il premio dipende da quanti ne prendi: anche una partita mediocre dà qualcosa.
-## Funziona con mouse e tocco (i pacchi sono pulsanti).
+## Funziona con mouse e tocco; il clic vale anche un po' fuori dal pacco (MINIGAME_HIT_MARGIN).
 
 const B = preload("res://scripts/balance.gd")
 
@@ -13,7 +13,7 @@ var _missed := 0
 var _running := true
 var _area: Control
 var _status: Label
-var _packages: Array[Button] = []
+var _packages: Array[ColorRect] = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -81,28 +81,47 @@ func _process(delta: float) -> void:
 
 
 func _spawn_package() -> void:
-	var p := Button.new()
-	p.text = "PACCO"
-	p.custom_minimum_size = Vector2(80, 60)
+	# il pacco è solo un disegno: i clic li controlla _gui_input con un margine in più
+	var p := ColorRect.new()
 	p.size = Vector2(80, 60)
-	p.focus_mode = Control.FOCUS_NONE
-	p.modulate = Color.from_hsv(_rng.randf_range(0.05, 0.15), 0.6, 1.0)
+	p.color = Color.from_hsv(_rng.randf_range(0.05, 0.12), 0.65, 0.85)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.position = Vector2(_rng.randf_range(0.0, maxf(_area.size.x - 80.0, 0.0)), -60.0)
 	p.set_meta("speed", B.MINIGAME_FALL_SPEED * _rng.randf_range(0.8, 1.4))
-	# button_down invece di pressed: reagisce subito al clic/tocco
-	p.button_down.connect(_on_catch.bind(p))
+	var tape := ColorRect.new()
+	tape.color = Color(0.95, 0.85, 0.6)
+	tape.position = Vector2(34, 0)
+	tape.size = Vector2(12, 60)
+	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(tape)
 	_area.add_child(p)
 	_packages.append(p)
 
 
-func _on_catch(p: Button) -> void:
-	if not _running:
+func _gui_input(event: InputEvent) -> void:
+	# clic del mouse o tocco sullo schermo (Godot trasforma il tocco in clic)
+	if not _running or not (event is InputEventMouseButton):
 		return
-	_score += 1
-	_remove(p)
+	var mb := event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	# prende il pacco più vicino al punto cliccato, contando un margine intorno
+	var best: ColorRect = null
+	var best_d := INF
+	for p in _packages:
+		var r := Rect2(p.global_position, p.size).grow(B.MINIGAME_HIT_MARGIN)
+		if r.has_point(mb.global_position):
+			var d := (p.global_position + p.size / 2.0).distance_to(mb.global_position)
+			if d < best_d:
+				best_d = d
+				best = p
+	if best != null:
+		_score += 1
+		_remove(best)
+	accept_event()
 
 
-func _remove(p: Button) -> void:
+func _remove(p: ColorRect) -> void:
 	_packages.erase(p)
 	p.queue_free()
 

@@ -132,6 +132,7 @@ const MINIGAME_TARGET_SCORE := 25      # pacchi presi per avere il premio massim
 const MINIGAME_MAX_MINUTES := 5.0      # premio massimo = 5 minuti di produzione attuale
 const MINIGAME_SPAWN_EVERY := 0.7      # secondi tra un pacco e l'altro
 const MINIGAME_FALL_SPEED := 220.0     # pixel al secondo
+const MINIGAME_HIT_MARGIN := 20.0      # pixel intorno al pacco che contano ancora come presa
 
 # --- Grafica -------------------------------------------------------------
 const CARS_PER_ROAD := 0.3     # macchine per lotto di strada collegato
