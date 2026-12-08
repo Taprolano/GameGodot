@@ -28,7 +28,7 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	margin.add_child(v)
 	var title := Label.new()
-	title.text = "Minigiochi"
+	title.text = tr("Minigiochi")
 	title.add_theme_font_size_override("font_size", 28)
 	v.add_child(title)
 	_tokens_label = Label.new()
@@ -41,28 +41,28 @@ func _ready() -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var rec := ""
 		if Game.minigame_records.has(id):
-			rec = "   (record %d%%)" % roundi(Game.minigame_records[id] * 100)
+			rec = tr("   (record %d%%)") % roundi(Game.minigame_records[id] * 100)
 		if Game.minigame_unlocked(id):
-			l.text = "%s  [%s]  %s%s" % [d["name"], d["kind"], d["desc"], rec]
+			l.text = tr("%s  [%s]  %s%s") % [tr(d["name"]), tr(d["kind"]), tr(d["desc"]), rec]
 		else:
-			l.text = "%s  [%s]  si sblocca a %s monete guadagnate" % [d["name"], d["kind"], Game.fmt(d["unlock"])]
+			l.text = tr("%s  [%s]  si sblocca a %s monete guadagnate") % [tr(d["name"]), tr(d["kind"]), Game.fmt(d["unlock"])]
 			l.modulate = Color(1, 1, 1, 0.5)
 		row.add_child(l)
 		var b := Button.new()
-		b.text = "Gioca"
+		b.text = tr("Gioca")
 		b.custom_minimum_size = Vector2(120, 40)
 		b.pressed.connect(_on_play.bind(id))
 		row.add_child(b)
 		_buttons[id] = b
 	var close := Button.new()
-	close.text = "Chiudi (Esc)"
+	close.text = tr("Chiudi (Esc)")
 	close.custom_minimum_size = Vector2(0, 48)
 	close.pressed.connect(queue_free)
 	v.add_child(close)
 
 
 func _process(_delta: float) -> void:
-	_tokens_label.text = "Gettoni: %d/%d  (ogni partita ne usa uno, si ricaricano col tempo)" % [floori(Game.tokens), Game.tokens_max()]
+	_tokens_label.text = tr("Gettoni: %d/%d  (ogni partita ne usa uno, si ricaricano col tempo)") % [floori(Game.tokens), Game.tokens_max()]
 	for id in _buttons:
 		_buttons[id].disabled = not Game.can_start_minigame(id)
 

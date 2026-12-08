@@ -145,7 +145,7 @@ func _draw_game() -> void:
 
 
 func _status_text() -> String:
-	return "Case con l'acqua %d/%d" % [_connected(), _targets.size()]
+	return tr("Case con l'acqua %d/%d") % [_connected(), _targets.size()]
 
 
 func _result() -> float:
@@ -157,4 +157,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Case collegate: %d su %d" % [_connected(), _targets.size()]
+	return tr("Case collegate: %d su %d") % [_connected(), _targets.size()]

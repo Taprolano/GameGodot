@@ -95,12 +95,12 @@ func district_cost(d: Vector2i) -> float:
 
 func buy_district(d: Vector2i) -> String:
 	if districts.has(d):
-		return "Quartiere già tuo"
+		return tr("Quartiere già tuo")
 	if not district_exists(d):
-		return "In questa regione quel quartiere non esiste"
+		return tr("In questa regione quel quartiere non esiste")
 	var c := district_cost(d)
 	if materials < c:
-		return "Servono %d materiali" % ceili(c)
+		return tr("Servono %d materiali") % ceili(c)
 	materials -= c
 	districts[d] = true
 	recompute()
@@ -141,15 +141,15 @@ func can_afford(cost: Vector2) -> bool:
 
 func can_build(type: String, pos: Vector2i) -> String:
 	if not is_unlocked(type):
-		return "Non ancora sbloccato"
+		return tr("Non ancora sbloccato")
 	if not cell_unlocked(pos):
-		return "Quartiere non comprato"
+		return tr("Quartiere non comprato")
 	if buildings.has(pos):
-		return "Lotto occupato"
+		return tr("Lotto occupato")
 	if type == "strada" and not _touches_connected_road(pos):
-		return "La strada deve partire da una strada già collegata"
+		return tr("La strada deve partire da una strada già collegata")
 	if not can_afford(next_build_cost(type)):
-		return "Risorse insufficienti"
+		return tr("Risorse insufficienti")
 	return ""
 
 
@@ -171,13 +171,13 @@ func can_upgrade(pos: Vector2i) -> bool:
 
 func upgrade(pos: Vector2i) -> String:
 	if not buildings.has(pos):
-		return "Nessun edificio"
+		return tr("Nessun edificio")
 	if not can_upgrade(pos):
-		return "Livello massimo"
+		return tr("Livello massimo")
 	var b: Dictionary = buildings[pos]
 	var c := upgrade_cost_at(pos)
 	if not can_afford(c):
-		return "Risorse insufficienti"
+		return tr("Risorse insufficienti")
 	coins -= c.x
 	materials -= c.y
 	b["level"] += 1
@@ -188,13 +188,13 @@ func upgrade(pos: Vector2i) -> String:
 func move(from: Vector2i, to: Vector2i) -> String:
 	# spostare è gratis: sbagliare la disposizione non punisce
 	if not buildings.has(from):
-		return "Nessun edificio"
+		return tr("Nessun edificio")
 	if buildings[from]["type"] == "strada":
-		return "Le strade non si spostano: usa la ruspa"
+		return tr("Le strade non si spostano: usa la ruspa")
 	if not cell_unlocked(to):
-		return "Quartiere non comprato"
+		return tr("Quartiere non comprato")
 	if buildings.has(to):
-		return "Lotto occupato"
+		return tr("Lotto occupato")
 	buildings[to] = buildings[from]
 	buildings.erase(from)
 	recompute()
@@ -204,9 +204,9 @@ func move(from: Vector2i, to: Vector2i) -> String:
 func remove_road(pos: Vector2i) -> String:
 	# togliere una strada restituisce tutto quello che è costato
 	if type_at(pos) != "strada":
-		return "Qui non c'è una strada"
+		return tr("Qui non c'è una strada")
 	if pos == B.ENTRANCE:
-		return "L'ingresso della città non si può togliere"
+		return tr("L'ingresso della città non si può togliere")
 	var refund: Vector2 = B.build_cost("strada", 0) * mods["cost"]
 	if buildings[pos]["level"] >= 2:
 		refund += B.upgrade_cost("strada", 1) * mods["cost"]
@@ -345,7 +345,7 @@ func recompute() -> void:
 		var gm := _group_mult(pos)
 		var notes: Array = []
 		if gm > 1.0:
-			notes.append("%s: isolato di %d edifici uguali" % [_pct(gm), group_size[pos]])
+			notes.append(tr("%s: isolato di %d edifici uguali") % [_pct(gm), group_size[pos]])
 		building_notes[pos] = notes
 		workers_needed += d.get("workers", 0.0) * b["level"]
 		if d.has("citizens"):
@@ -357,7 +357,7 @@ func recompute() -> void:
 			energy_prod += v
 			energy_sources.append([pos, d["energy_radius"]])
 			building_value[pos] = v
-			building_output[pos] = "+%d energia entro %d lotti" % [roundi(v), d["energy_radius"]]
+			building_output[pos] = tr("+%d energia entro %d lotti") % [roundi(v), d["energy_radius"]]
 
 	# 2) chi usa energia è coperto da una fonte?
 	for pos in active:
@@ -374,7 +374,7 @@ func recompute() -> void:
 		if covered:
 			energy_use += d["energy_use"] * b["level"]
 		else:
-			building_notes[pos].append("%s: fuori dal raggio di ogni centrale" % _pct(B.UNPOWERED_MULT))
+			building_notes[pos].append(tr("%s: fuori dal raggio di ogni centrale") % _pct(B.UNPOWERED_MULT))
 
 	# 3) felicità di ogni casa (parchi vicini +, industrie e centrali vicine -)
 	var total_h := 0.0
@@ -400,10 +400,10 @@ func recompute() -> void:
 		house_happiness[pos] = h
 		total_h += h
 		if plus > 0.0:
-			building_notes[pos].append("+%d felicità: parchi vicini" % roundi(plus))
+			building_notes[pos].append(tr("+%d felicità: parchi vicini") % roundi(plus))
 		if minus > 0.0:
-			building_notes[pos].append("-%d felicità: industrie o centrali vicine" % roundi(minus))
-		building_output[pos] = "%d abitanti, felicità %d" % [roundi(building_value[pos]), roundi(h)]
+			building_notes[pos].append(tr("-%d felicità: industrie o centrali vicine") % roundi(minus))
+		building_output[pos] = tr("%d abitanti, felicità %d") % [roundi(building_value[pos]), roundi(h)]
 	happiness = total_h / house_happiness.size() if house_happiness.size() > 0 else B.BASE_HAPPINESS
 
 	# 4) moltiplicatori globali
@@ -430,7 +430,7 @@ func recompute() -> void:
 			if cust > 0:
 				var cf: float = 1.0 + d["customer_bonus"] * cust
 				f *= cf
-				notes.append("%s: %d case raggiungibili per strada" % [_pct(cf), cust])
+				notes.append(tr("%s: %d case raggiungibili per strada") % [_pct(cf), cust])
 			var rivals := 0
 			var r: int = d["competition_radius"]
 			for dx in range(-r, r + 1):
@@ -441,14 +441,14 @@ func recompute() -> void:
 			if rivals > 0:
 				var rf: float = maxf(d["competition_min"], 1.0 - d["competition_malus"] * rivals)
 				f *= rf
-				notes.append("%s: %d negozi concorrenti vicini" % [_pct(rf), rivals])
+				notes.append(tr("%s: %d negozi concorrenti vicini") % [_pct(rf), rivals])
 			if _touches_viale(pos):
 				f *= 1.0 + B.VIALE_SHOP_BONUS
-				notes.append("%s: tocca un viale" % _pct(1.0 + B.VIALE_SHOP_BONUS))
+				notes.append(tr("%s: tocca un viale") % _pct(1.0 + B.VIALE_SHOP_BONUS))
 			var v: float = d["coins"] * lm * gm * f * wm * pm * hm * prod * mods["shop"]
 			coins_rate += v
 			building_value[pos] = v
-			building_output[pos] = "%.2f monete/s" % v
+			building_output[pos] = tr("%.2f monete/s") % v
 		if d.has("materials"):
 			var f := 1.0
 			var mates := 0
@@ -460,28 +460,28 @@ func recompute() -> void:
 			if mates > 0:
 				var mf: float = 1.0 + d["cluster_bonus"] * mates
 				f *= mf
-				notes.append("%s: zona industriale (%d vicine)" % [_pct(mf), mates])
+				notes.append(tr("%s: zona industriale (%d vicine)") % [_pct(mf), mates])
 			var v: float = d["materials"] * lm * gm * f * wm * pm * hm * prod * mods["materials"]
 			materials_rate += v
 			building_value[pos] = v
-			building_output[pos] = "%.2f materiali/s" % v
+			building_output[pos] = tr("%.2f materiali/s") % v
 		if d.has("happiness"):
 			var v: float = d["happiness"] * (1.0 + 0.1 * (b["level"] - 1)) * gm
 			building_value[pos] = v
-			building_output[pos] = "+%.1f felicità alle case entro %d lotti" % [v, d["happiness_radius"]]
+			building_output[pos] = tr("+%.1f felicità alle case entro %d lotti") % [v, d["happiness_radius"]]
 
 	# 6) edifici non collegati
 	for pos in buildings:
 		var t: String = buildings[pos]["type"]
 		if t == "strada":
 			if connected_roads.has(pos):
-				building_output[pos] = "Collegata all'ingresso"
+				building_output[pos] = tr("Collegata all'ingresso")
 			else:
-				building_output[pos] = "Non collegata all'ingresso"
+				building_output[pos] = tr("Non collegata all'ingresso")
 		elif not active.has(pos):
 			building_value[pos] = 0.0
-			building_output[pos] = "Fermo"
-			building_notes[pos] = ["Non tocca una strada collegata all'ingresso: non produce"]
+			building_output[pos] = tr("Fermo")
+			building_notes[pos] = [tr("Non tocca una strada collegata all'ingresso: non produce")]
 
 
 func multipliers() -> Dictionary:
@@ -506,7 +506,7 @@ func preview(type: String, cells: Array) -> Dictionary:
 		if type == "strada":
 			var ok := connected_roads.has(pos)
 			out[pos] = {"value": 1.0 if ok else 0.0,
-				"notes": ["Collegata all'ingresso"] if ok else ["Non collegata: allungala fino a una strada collegata"]}
+				"notes": [tr("Collegata all'ingresso")] if ok else [tr("Non collegata: allungala fino a una strada collegata")]}
 		else:
 			out[pos] = {"value": building_value.get(pos, 0.0), "notes": building_notes.get(pos, []).duplicate()}
 		buildings.erase(pos)
@@ -514,14 +514,14 @@ func preview(type: String, cells: Array) -> Dictionary:
 	return out
 
 
-static func value_text(type: String, v: float) -> String:
+func value_text(type: String, v: float) -> String:
 	match type:
-		"casa": return "%d abitanti" % roundi(v)
-		"negozio": return "%.2f monete/s" % v
-		"segheria": return "%.2f materiali/s" % v
-		"centrale": return "+%d energia" % roundi(v)
-		"parco": return "+%.1f felicità" % v
-		"strada": return "collegata" if v > 0.0 else "non collegata"
+		"casa": return tr("%d abitanti") % roundi(v)
+		"negozio": return tr("%.2f monete/s") % v
+		"segheria": return tr("%.2f materiali/s") % v
+		"centrale": return tr("+%d energia") % roundi(v)
+		"parco": return tr("+%.1f felicità") % v
+		"strada": return tr("collegata") if v > 0.0 else tr("non collegata")
 	return ""
 
 

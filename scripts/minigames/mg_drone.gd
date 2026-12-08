@@ -112,7 +112,7 @@ func _draw_game() -> void:
 
 
 func _status_text() -> String:
-	return "Differenze trovate %d/%d" % [_found.size(), _diffs.size()]
+	return tr("Differenze trovate %d/%d") % [_found.size(), _diffs.size()]
 
 
 func _result() -> float:
@@ -120,4 +120,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Differenze trovate: %d su %d" % [_found.size(), _diffs.size()]
+	return tr("Differenze trovate: %d su %d") % [_found.size(), _diffs.size()]

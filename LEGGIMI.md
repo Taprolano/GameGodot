@@ -85,6 +85,9 @@ Per provarli velocemente:
 | `scripts/prestige_panel.gd` | Finestra del prestige: nuova città e bonus permanenti |
 | `scripts/models.gd` | Sceglie e sistema i modelli 3D Kenney |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
+| `scripts/main_menu.gd` | Menu principale (scena `scenes/menu.tscn`, quella che parte per prima) con lo skyline animato; il titolo provvisorio è in `GAME_TITLE` |
+| `scripts/settings.gd` | Opzioni (lingua, schermo intero, qualità grafica) salvate in `user://settings.cfg` (caricato sempre, nome `Settings`) |
+| `scripts/lang_en.gd` | Traduzioni in inglese |
 | `tools/simulate.gd` | Simulatore per le curve |
 
 GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito: così il simulatore usa esattamente le stesse regole del gioco.
@@ -92,3 +95,11 @@ GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito:
 ## Tutorial
 
 Al primo avvio compare un riquadro in alto al centro che spiega il gioco passo per passo (strade, case, negozi, bonus, potenziamenti, obiettivi, vista V, minigiochi, prestige). Alcuni passi vanno avanti da soli quando fai la cosa richiesta. Si può saltare; per rifarlo: F1 → "Rifai il tutorial". Codice: `scripts/tutorial.gd`.
+
+## Menu e lingue
+
+Il gioco parte dal menu principale: Continua, Nuova partita (chiede conferma se c'è una partita salvata, e azzera anche prestige e tutorial), Opzioni, Esci. In partita il pulsante **Menu** in alto a destra salva e torna al menu.
+
+Opzioni: lingua (italiano o inglese; al primo avvio quella del sistema se è l'italiano, altrimenti inglese), schermo intero, qualità grafica (Bassa = senza ombre, Media = ombre, Alta = ombre più ombreggiatura negli angoli e bordi più lisci).
+
+Come funzionano le lingue: nel codice i testi sono scritti in italiano dentro `tr("...")`. `scripts/lang_en.gd` contiene la versione inglese di ogni testo, usando l'italiano come chiave. Se aggiungi o cambi un testo italiano devi aggiungere o cambiare la riga anche lì, altrimenti in inglese resta in italiano.

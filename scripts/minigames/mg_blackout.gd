@@ -80,7 +80,7 @@ func _draw_game() -> void:
 
 
 func _status_text() -> String:
-	return "Ricollegati %d  -  Al buio %d" % [_fixed, _failed]
+	return tr("Ricollegati %d  -  Al buio %d") % [_fixed, _failed]
 
 
 func _result() -> float:
@@ -89,4 +89,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Cavi ricollegati: %d, case rimaste al buio: %d" % [_fixed, _failed]
+	return tr("Cavi ricollegati: %d, case rimaste al buio: %d") % [_fixed, _failed]

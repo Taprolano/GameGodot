@@ -54,11 +54,11 @@ func _draw_game() -> void:
 	# freccia in alto
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-18, -r - 30), c + Vector2(18, -r - 30), c + Vector2(0, -r + 10)]), Color.WHITE)
 	if not _spun:
-		draw_text_center(c + Vector2(0, r + 40), "Clicca (o Spazio) per girare", 24)
+		draw_text_center(c + Vector2(0, r + 40), tr("Clicca (o Spazio) per girare"), 24)
 
 
 func _status_text() -> String:
-	return "Premio: %d%%" % roundi(B.WHEEL_PRIZES[_segment()] * 100) if _spun and _speed <= 0.0 else ""
+	return tr("Premio: %d%%") % roundi(B.WHEEL_PRIZES[_segment()] * 100) if _spun and _speed <= 0.0 else ""
 
 
 func _result() -> float:
@@ -66,4 +66,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "La ruota si è fermata sul %d%%" % roundi(_result() * 100)
+	return tr("La ruota si è fermata sul %d%%") % roundi(_result() * 100)

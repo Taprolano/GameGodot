@@ -37,7 +37,7 @@ func _ready() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(left)
 	var t1 := Label.new()
-	t1.text = "Fonda una nuova città"
+	t1.text = tr("Fonda una nuova città")
 	t1.add_theme_font_size_override("font_size", 28)
 	left.add_child(t1)
 	_found_label = Label.new()
@@ -45,11 +45,11 @@ func _ready() -> void:
 	left.add_child(_found_label)
 	var keep := Label.new()
 	keep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keep.text = "Si perdono: edifici, livelli, monete, materiali, quartieri.\nRestano: punti prestigio, bonus comprati, minigiochi sbloccati e record.\n\nScegli la regione della nuova città:"
+	keep.text = tr("Si perdono: edifici, livelli, monete, materiali, quartieri.\nRestano: punti prestigio, bonus comprati, minigiochi sbloccati e record.\n\nScegli la regione della nuova città:")
 	left.add_child(keep)
 	for r in B.REGION_ORDER:
 		var b := Button.new()
-		b.text = "%s - %s" % [B.REGIONS[r]["name"], B.REGIONS[r]["desc"]]
+		b.text = tr("%s - %s") % [tr(B.REGIONS[r]["name"]), tr(B.REGIONS[r]["desc"])]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 48)
 		b.pressed.connect(_on_region.bind(r))
@@ -61,7 +61,7 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
 	var t2 := Label.new()
-	t2.text = "Bonus permanenti"
+	t2.text = tr("Bonus permanenti")
 	t2.add_theme_font_size_override("font_size", 28)
 	right.add_child(t2)
 	_points_label = Label.new()
@@ -79,7 +79,7 @@ func _ready() -> void:
 		_tree_rows[node] = {"label": l, "button": b}
 
 	var close := Button.new()
-	close.text = "Chiudi (Esc)"
+	close.text = tr("Chiudi (Esc)")
 	close.custom_minimum_size = Vector2(0, 48)
 	close.pressed.connect(queue_free)
 	right.add_child(close)
@@ -97,28 +97,28 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh() -> void:
 	var gain := Game.prestige_gain()
 	if Game.prestige_available():
-		_found_label.text = "Fondando ora guadagni %d punti prestigio.\n(I punti crescono con le monete guadagnate in questa città: %s)" % [gain, Game.fmt(Game.eco.coins_total)]
+		_found_label.text = tr("Fondando ora guadagni %d punti prestigio.\n(I punti crescono con le monete guadagnate in questa città: %s)") % [gain, Game.fmt(Game.eco.coins_total)]
 	else:
-		_found_label.text = "Disponibile quando hai comprato %d quartieri (ora ne hai %d).\nPunti che guadagneresti adesso: %d" % [
+		_found_label.text = tr("Disponibile quando hai comprato %d quartieri (ora ne hai %d).\nPunti che guadagneresti adesso: %d") % [
 			B.PRESTIGE_UNLOCK_DISTRICTS, Game.eco.districts.size(), gain]
 	for r in _region_buttons:
 		_region_buttons[r].disabled = not Game.prestige_available()
-	_points_label.text = "Punti prestigio: %d     Città fondate: %d     Regione attuale: %s" % [
-		Game.prestige_points, Game.city_number, B.REGIONS[Game.region]["name"]]
+	_points_label.text = tr("Punti prestigio: %d     Città fondate: %d     Regione attuale: %s") % [
+		Game.prestige_points, Game.city_number, tr(B.REGIONS[Game.region]["name"])]
 	for node in _tree_rows:
 		var d: Dictionary = B.PRESTIGE_TREE[node]
 		var lvl := Game.tree_level(node)
-		var effect: String = d["desc"] % roundi(Game.tree_value(node))
-		var next: String = d["desc"] % roundi(d["value"])
+		var effect: String = tr(d["desc"]) % roundi(Game.tree_value(node))
+		var next: String = tr(d["desc"]) % roundi(d["value"])
 		var row: Dictionary = _tree_rows[node]
-		(row["label"] as Label).text = "%s  (liv. %d/%d)\n  ora: %s   |   ogni livello: %s" % [d["name"], lvl, d["max"], effect, next]
+		(row["label"] as Label).text = tr("%s  (liv. %d/%d)\n  ora: %s   |   ogni livello: %s") % [tr(d["name"]), lvl, d["max"], effect, next]
 		var btn: Button = row["button"]
 		if lvl >= d["max"]:
-			btn.text = "Massimo"
+			btn.text = tr("Massimo")
 			btn.disabled = true
 		else:
 			var c := B.tree_cost(node, lvl)
-			btn.text = "Compra: %d punti" % c
+			btn.text = tr("Compra: %d punti") % c
 			btn.disabled = Game.prestige_points < c
 
 

@@ -129,11 +129,11 @@ func _draw_game() -> void:
 		draw_rect(Rect2(p - sz / 2.0, sz), Color(0.3, 0.6, 0.95) if car["h"] else Color(0.95, 0.75, 0.3))
 	if _flash > 0.0:
 		draw_rect(Rect2(c - Vector2(80, 80), Vector2(160, 160)), Color(1, 0.3, 0.2, _flash))
-	draw_text_center(Vector2(c.x, area.end.y - 10), "Clic o Spazio: cambia semaforo", 20)
+	draw_text_center(Vector2(c.x, area.end.y - 10), tr("Clic o Spazio: cambia semaforo"), 20)
 
 
 func _status_text() -> String:
-	return "Passate %d  -  Scontri %d" % [_passed, _crashes]
+	return tr("Passate %d  -  Scontri %d") % [_passed, _crashes]
 
 
 func _result() -> float:
@@ -141,4 +141,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Auto passate: %d, scontri: %d" % [_passed, _crashes]
+	return tr("Auto passate: %d, scontri: %d") % [_passed, _crashes]

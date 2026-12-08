@@ -74,7 +74,7 @@ func _update(delta: float) -> void:
 		_end_wait += delta
 		if _end_wait > 1.2:
 			var prize: Array = B.LOTTERY_PRIZES[_win]
-			finish_boost(prize[0], prize[1], "Tre volte %s!" % _win)
+			finish_boost(prize[0], prize[1], tr("Tre volte %s!") % tr(_win))
 
 
 func _draw_game() -> void:
@@ -83,7 +83,7 @@ func _draw_game() -> void:
 		if _shown[i]:
 			var hit: bool = _cells[i] == _win and not _shown.has(false)
 			draw_rect(r, Color(0.95, 0.9, 0.7) if not hit else Color(0.6, 0.95, 0.6))
-			draw_text_center(r.get_center(), _cells[i], 30, Color.BLACK)
+			draw_text_center(r.get_center(), tr(_cells[i]), 30, Color.BLACK)
 		else:
 			draw_rect(r, Color(0.65, 0.65, 0.7))
 			draw_text_center(r.get_center(), "?", 40, Color(0.4, 0.4, 0.45))
@@ -94,4 +94,4 @@ func _status_text() -> String:
 	for s in _shown:
 		if s:
 			n += 1
-	return "Caselle grattate %d/9" % n
+	return tr("Caselle grattate %d/9") % n

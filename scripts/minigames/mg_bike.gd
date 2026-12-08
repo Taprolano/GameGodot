@@ -179,11 +179,11 @@ func _draw_game() -> void:
 	var br := _cell_rect(_bike)
 	draw_circle(br.get_center(), br.size.x * 0.3, Color.WHITE)
 	if _demo:
-		draw_text_center(Vector2(area.get_center().x, area.position.y - 10), "Quartiere di prova: la tua città ha ancora poche strade", 18)
+		draw_text_center(Vector2(area.get_center().x, area.position.y - 10), tr("Quartiere di prova: la tua città ha ancora poche strade"), 18)
 
 
 func _status_text() -> String:
-	return "Consegne %d/%d  -  Passi %d (minimo possibile %d)" % [_done.size(), _stops.size(), _steps, _best]
+	return tr("Consegne %d/%d  -  Passi %d (minimo possibile %d)") % [_done.size(), _stops.size(), _steps, _best]
 
 
 func _result() -> float:
@@ -193,4 +193,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Consegne: %d su %d in %d passi (il giro più corto era di %d)" % [_done.size(), _stops.size(), _steps, _best]
+	return tr("Consegne: %d su %d in %d passi (il giro più corto era di %d)") % [_done.size(), _stops.size(), _steps, _best]

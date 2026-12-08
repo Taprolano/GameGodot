@@ -162,11 +162,11 @@ func _draw_game() -> void:
 			draw_rect(Rect2(r.position + Vector2(10, 10) + Vector2(c) * small, Vector2(small, small)).grow(-1), _offer[i]["color"])
 	var rr := _rotate_rect()
 	draw_rect(rr, Color(0.3, 0.35, 0.45))
-	draw_text_center(rr.get_center(), "Ruota (R)", 22)
+	draw_text_center(rr.get_center(), tr("Ruota (R)"), 22)
 
 
 func _status_text() -> String:
-	return "Lotti riempiti %d/%d" % [_filled.size(), _n * _n]
+	return tr("Lotti riempiti %d/%d") % [_filled.size(), _n * _n]
 
 
 func _result() -> float:
@@ -174,4 +174,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Lotti riempiti: %d su %d" % [_filled.size(), _n * _n]
+	return tr("Lotti riempiti: %d su %d") % [_filled.size(), _n * _n]

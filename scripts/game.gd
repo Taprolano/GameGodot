@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 			boost_left = 0.0
 			boost_mult = 1.0
 			apply_mods()
-			notify.emit("Il bonus della lotteria è finito")
+			notify.emit(tr("Il bonus della lotteria è finito"))
 	_objective_timer += delta
 	if _objective_timer >= 1.0:
 		_objective_timer = 0.0
@@ -79,7 +79,7 @@ func _notification(what: int) -> void:
 
 # ---------------------------------------------------------------- azioni (chiamate dall'interfaccia)
 func build(type: String, pos: Vector2i) -> bool:
-	var ok_text: String = "" if type == "strada" else "Costruito: " + B.BUILDINGS[type]["name"]
+	var ok_text: String = "" if type == "strada" else tr("Costruito: ") + tr(B.BUILDINGS[type]["name"])
 	return _result(eco.build(type, pos), ok_text)
 
 
@@ -96,7 +96,7 @@ func remove_road(pos: Vector2i) -> bool:
 
 
 func buy_district(d: Vector2i) -> bool:
-	return _result(eco.buy_district(d), "Nuovo quartiere comprato")
+	return _result(eco.buy_district(d), tr("Nuovo quartiere comprato"))
 
 
 func _result(err: String, ok_text: String) -> bool:
@@ -121,7 +121,7 @@ func _check_minigame_unlocks() -> void:
 	for id in B.MINIGAME_ORDER:
 		if not minigames_unlocked.has(id) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
 			minigames_unlocked.append(id)
-			notify.emit("Nuovo minigioco: " + B.MINIGAMES[id]["name"])
+			notify.emit(tr("Nuovo minigioco: ") + tr(B.MINIGAMES[id]["name"]))
 
 
 func next_minigame_unlock() -> String:
@@ -151,7 +151,7 @@ func _record(id: String, result: float) -> String:
 	var old: float = minigame_records.get(id, 0.0)
 	if result > old:
 		minigame_records[id] = result
-		return "\nNuovo record!"
+		return tr("\nNuovo record!")
 	return ""
 
 
@@ -166,7 +166,7 @@ func finish_minigame(id: String, result: float, line: String) -> String:
 	eco.materials += m
 	var record := _record(id, result)
 	save_game()
-	return "%s\nRisultato: %d%%\nPremio: %.1f minuti di produzione\n+%s monete  +%s materiali%s" % [
+	return tr("%s\nRisultato: %d%%\nPremio: %.1f minuti di produzione\n+%s monete  +%s materiali%s") % [
 		line, roundi(result * 100), minutes, fmt(c), fmt(m), record]
 
 
@@ -181,7 +181,7 @@ func finish_minigame_boost(id: String, mult: float, minutes: float, line: String
 	apply_mods()
 	_record(id, mult / 3.0)
 	save_game()
-	return "%s\nProduzione x%.1f per %.0f minuti" % [line, mult, minutes]
+	return tr("%s\nProduzione x%.1f per %.0f minuti") % [line, mult, minutes]
 
 
 # ---------------------------------------------------------------- salvataggio e offline
@@ -208,7 +208,7 @@ func load_game() -> void:
 	var text := FileAccess.get_file_as_string(SAVE_PATH)
 	var data = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:
-		push_warning("Salvataggio illeggibile, si riparte da zero")
+		push_warning(tr("Salvataggio illeggibile, si riparte da zero"))
 		eco.reset()
 		return
 	var meta: Dictionary = data.get("meta", {})
@@ -222,6 +222,7 @@ func load_game() -> void:
 	region = meta.get("region", "pianura")
 	if not B.REGIONS.has(region):
 		region = "pianura"
+	tutorial_step = 0
 	minigames_unlocked = []
 	for id in meta.get("minigames_unlocked", []):
 		if B.MINIGAMES.has(id):
@@ -237,7 +238,7 @@ func load_game() -> void:
 	boost_left = float(bo[1])
 	apply_mods()
 	if not eco.from_dict(data):
-		pending_message = "Il salvataggio era di una versione vecchia del prototipo: si riparte da zero"
+		pending_message = tr("Il salvataggio era di una versione vecchia del prototipo: si riparte da zero")
 		return
 	tokens = float(data.get("tokens", tokens_max()))
 	# produzione offline, con un limite di ore
@@ -249,7 +250,7 @@ func load_game() -> void:
 		eco.tick(away * B.OFFLINE_EFFICIENCY)
 		if minigame_unlocked():
 			tokens = minf(tokens_max(), tokens + away / B.TOKEN_RECHARGE_SEC)
-		var msg := "Bentornato! In %s la città ha prodotto %s monete e %s materiali" % [
+		var msg := tr("Bentornato! In %s la città ha prodotto %s monete e %s materiali") % [
 			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m)]
 		# lo mostra l'interfaccia appena è pronta
 		pending_message = msg
@@ -273,7 +274,7 @@ func reset_game() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_PATH))
 	save_game()
 	city_changed.emit()
-	notify.emit("Partita azzerata")
+	notify.emit(tr("Partita azzerata"))
 
 
 # ---------------------------------------------------------------- prestige
@@ -322,18 +323,18 @@ func do_prestige(new_region: String) -> bool:
 	tokens = float(tokens_max())
 	save_game()
 	city_changed.emit()
-	notify.emit("Fondata la città n. %d in %s: +%d punti prestigio" % [city_number, B.REGIONS[region]["name"], gain])
+	notify.emit(tr("Fondata la città n. %d in %s: +%d punti prestigio") % [city_number, tr(B.REGIONS[region]["name"]), gain])
 	return true
 
 
 func buy_tree(node: String) -> bool:
 	var lvl := tree_level(node)
 	if lvl >= B.PRESTIGE_TREE[node]["max"]:
-		notify.emit("Livello massimo")
+		notify.emit(tr("Livello massimo"))
 		return false
 	var c := B.tree_cost(node, lvl)
 	if prestige_points < c:
-		notify.emit("Servono %d punti prestigio" % c)
+		notify.emit(tr("Servono %d punti prestigio") % c)
 		return false
 	prestige_points -= c
 	prestige_levels[node] = lvl + 1
@@ -378,10 +379,10 @@ static func fmt(v: float) -> String:
 	return "%.2f%s" % [v, units[i]]
 
 
-static func fmt_time(sec: float) -> String:
+func fmt_time(sec: float) -> String:
 	var s := int(sec)
 	if s < 60:
-		return "%d s" % s
+		return tr("%d s") % s
 	if s < 3600:
-		return "%d min" % (s / 60)
-	return "%d h %d min" % [s / 3600, (s % 3600) / 60]
+		return tr("%d min") % (s / 60)
+	return tr("%d h %d min") % [s / 3600, (s % 3600) / 60]

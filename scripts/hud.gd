@@ -62,7 +62,7 @@ func _ready() -> void:
 	hb.add_theme_constant_override("separation", 8)
 	bottom.add_child(hb)
 	var sel_btn := Button.new()
-	sel_btn.text = "Seleziona\n(Esc)"
+	sel_btn.text = tr("Seleziona\n(Esc)")
 	sel_btn.custom_minimum_size = Vector2(110, 64)
 	sel_btn.pressed.connect(func(): city.set_mode(CityView.Mode.SELECT))
 	hb.add_child(sel_btn)
@@ -74,7 +74,7 @@ func _ready() -> void:
 		hb.add_child(b)
 		_build_buttons[type] = b
 	_bulldoze_btn = Button.new()
-	_bulldoze_btn.text = "Ruspa\n(togli strade)"
+	_bulldoze_btn.text = tr("Ruspa\n(togli strade)")
 	_bulldoze_btn.toggle_mode = true
 	_bulldoze_btn.custom_minimum_size = Vector2(120, 64)
 	_bulldoze_btn.pressed.connect(func(): city.set_mode(CityView.Mode.BULLDOZE))
@@ -108,11 +108,11 @@ func _ready() -> void:
 	_upgrade_btn.pressed.connect(func(): Game.upgrade(city.selected))
 	iv.add_child(_upgrade_btn)
 	_move_btn = Button.new()
-	_move_btn.text = "Sposta (gratis)"
+	_move_btn.text = tr("Sposta (gratis)")
 	_move_btn.pressed.connect(func(): city.set_mode(CityView.Mode.MOVE))
 	iv.add_child(_move_btn)
 	_remove_btn = Button.new()
-	_remove_btn.text = "Togli strada (rimborso completo)"
+	_remove_btn.text = tr("Togli strada (rimborso completo)")
 	_remove_btn.pressed.connect(func(): Game.remove_road(city.selected))
 	iv.add_child(_remove_btn)
 	_district_btn = Button.new()
@@ -126,7 +126,7 @@ func _ready() -> void:
 	var dv := VBoxContainer.new()
 	_debug_box.add_child(dv)
 	var dt := Label.new()
-	dt.text = "DEBUG (F1 nasconde)"
+	dt.text = tr("DEBUG (F1 nasconde)")
 	dv.add_child(dt)
 	var speed_row := HBoxContainer.new()
 	dv.add_child(speed_row)
@@ -138,27 +138,27 @@ func _ready() -> void:
 	var row2 := HBoxContainer.new()
 	dv.add_child(row2)
 	var add_c := Button.new()
-	add_c.text = "+1000 monete"
+	add_c.text = tr("+1000 monete")
 	add_c.pressed.connect(func(): Game.eco.add_coins(1000.0))
 	row2.add_child(add_c)
 	var add_m := Button.new()
-	add_m.text = "+100 materiali"
+	add_m.text = tr("+100 materiali")
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
 	var tut := Button.new()
-	tut.text = "Rifai il tutorial"
+	tut.text = tr("Rifai il tutorial")
 	tut.pressed.connect(func(): _tutorial.restart())
 	dv.add_child(tut)
 	var mg_all := Button.new()
-	mg_all.text = "Sblocca minigiochi + gettoni"
+	mg_all.text = tr("Sblocca minigiochi + gettoni")
 	mg_all.pressed.connect(_on_debug_minigames)
 	dv.add_child(mg_all)
 	var rich := Button.new()
-	rich.text = "x100 tutto (prova prestige)"
+	rich.text = tr("x100 tutto (prova prestige)")
 	rich.pressed.connect(_on_debug_rich)
 	dv.add_child(rich)
 	var reset := Button.new()
-	reset.text = "Azzera partita"
+	reset.text = tr("Azzera partita")
 	reset.pressed.connect(_on_reset_pressed)
 	dv.add_child(reset)
 	_debug_label = Label.new()
@@ -173,7 +173,7 @@ func _ready() -> void:
 	var ov := VBoxContainer.new()
 	ob.add_child(ov)
 	var ot := Label.new()
-	ot.text = "Obiettivi"
+	ot.text = tr("Obiettivi")
 	ot.add_theme_font_size_override("font_size", 20)
 	ov.add_child(ot)
 	for i in B.OBJECTIVES_ACTIVE:
@@ -192,6 +192,19 @@ func _ready() -> void:
 	_ach_btn = Button.new()
 	_ach_btn.pressed.connect(_open_achievements)
 	ov.add_child(_ach_btn)
+
+	# --- menu principale, in alto a destra ---
+	var menu_btn := Button.new()
+	menu_btn.text = tr("Menu")
+	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	menu_btn.offset_left = -340
+	menu_btn.offset_right = -240
+	menu_btn.offset_top = 50
+	menu_btn.offset_bottom = 110
+	menu_btn.pressed.connect(func():
+		Game.save_game()
+		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	root.add_child(menu_btn)
 
 	# --- prestige, in alto a destra ---
 	_prestige_btn = Button.new()
@@ -287,17 +300,17 @@ func _open_achievements() -> void:
 	v.position = Vector2(60, 40)
 	overlay.add_child(v)
 	var t := Label.new()
-	t.text = "Traguardi permanenti: ognuno dà +%d%% a tutta la produzione, anche dopo il prestige" % roundi(B.ACHIEVEMENT_BONUS * 100)
+	t.text = tr("Traguardi permanenti: ognuno dà +%d%% a tutta la produzione, anche dopo il prestige") % roundi(B.ACHIEVEMENT_BONUS * 100)
 	t.add_theme_font_size_override("font_size", 22)
 	v.add_child(t)
 	for id in Objectives.ACHIEVEMENTS:
 		var l := Label.new()
 		var got: bool = Game.obj.achievements.has(id)
-		l.text = "%s  %s - %s" % ["[fatto]" if got else "[  ]", Objectives.ACHIEVEMENTS[id][0], Objectives.ACHIEVEMENTS[id][1]]
+		l.text = tr("%s  %s - %s") % [tr("[fatto]") if got else "[  ]", tr(Objectives.ACHIEVEMENTS[id][0]), tr(Objectives.ACHIEVEMENTS[id][1])]
 		l.modulate = Color(0.6, 1, 0.6) if got else Color(1, 1, 1, 0.6)
 		v.add_child(l)
 	var close := Button.new()
-	close.text = "Chiudi"
+	close.text = tr("Chiudi")
 	close.custom_minimum_size = Vector2(200, 44)
 	close.pressed.connect(overlay.queue_free)
 	v.add_child(close)
@@ -328,10 +341,10 @@ func _start_minigame(id: String) -> void:
 	add_child(mg)
 
 
-static func _cost_text(c: Vector2) -> String:
-	var t := "%s monete" % Game.fmt(c.x)
+func _cost_text(c: Vector2) -> String:
+	var t := tr("%s monete") % Game.fmt(c.x)
 	if c.y > 0.0:
-		t += " + %s mat." % Game.fmt(c.y)
+		t += tr(" + %s mat.") % Game.fmt(c.y)
 	return t
 
 
@@ -340,10 +353,10 @@ func _refresh() -> void:
 		return
 	var e: Economy = Game.eco
 	if Game.prestige_available():
-		_prestige_btn.text = "Nuova città pronta!\n+%d punti prestigio" % Game.prestige_gain()
+		_prestige_btn.text = tr("Nuova città pronta!\n+%d punti prestigio") % Game.prestige_gain()
 	else:
-		_prestige_btn.text = "Prestigio\n%d punti" % Game.prestige_points
-	_res_label.text = "%s, città n. %d    " % [B.REGIONS[Game.region]["name"], Game.city_number] + "Monete %s (+%s/s)    Materiali %s (+%s/s)    Abitanti %d (lavoratori richiesti %d)    Energia %d/%d    Felicità %d" % [
+		_prestige_btn.text = tr("Prestigio\n%d punti") % Game.prestige_points
+	_res_label.text = tr("%s, città n. %d    ") % [tr(B.REGIONS[Game.region]["name"]), Game.city_number] + tr("Monete %s (+%s/s)    Materiali %s (+%s/s)    Abitanti %d (lavoratori richiesti %d)    Energia %d/%d    Felicità %d") % [
 		Game.fmt(e.coins), _rate(e.coins_rate), Game.fmt(e.materials), _rate(e.materials_rate),
 		roundi(e.citizens), roundi(e.workers_needed), roundi(e.energy_use), roundi(e.energy_prod), roundi(e.happiness)]
 
@@ -352,27 +365,27 @@ func _refresh() -> void:
 		var d: Dictionary = B.BUILDINGS[type]
 		if e.is_unlocked(type):
 			var c := e.next_build_cost(type)
-			b.text = "%s\n%s" % [d["name"], _cost_text(c)]
+			b.text = "%s\n%s" % [tr(d["name"]), _cost_text(c)]
 			b.disabled = not e.can_afford(c)
 		else:
-			b.text = "%s\nsblocco a %s tot." % [d["name"], Game.fmt(d["unlock_total"])]
+			b.text = tr("%s\nsblocco a %s tot.") % [tr(d["name"]), Game.fmt(d["unlock_total"])]
 			b.disabled = true
 		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
 
 	if Game.minigame_unlocked():
-		_minigame_btn.text = "Minigiochi\nGettoni %d/%d" % [floori(Game.tokens), Game.tokens_max()]
+		_minigame_btn.text = tr("Minigiochi\nGettoni %d/%d") % [floori(Game.tokens), Game.tokens_max()]
 		_minigame_btn.disabled = Game.minigame_active
 	else:
-		_minigame_btn.text = "Minigiochi\nsblocco a %s tot." % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
+		_minigame_btn.text = tr("Minigiochi\nsblocco a %s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
 		_minigame_btn.disabled = true
 	if Game.boost_left > 0.0:
-		_res_label.text += "    Bonus lotteria x%.1f (%s)" % [Game.boost_mult, Game.fmt_time(Game.boost_left)]
+		_res_label.text += tr("    Bonus lotteria x%.1f (%s)") % [Game.boost_mult, Game.fmt_time(Game.boost_left)]
 
 	for i in _obj_labels.size():
 		if i < Game.obj.active.size():
-			_obj_labels[i].text = Game.obj.active[i]["text"]
+			_obj_labels[i].text = Game.obj.text_of(Game.obj.active[i], Game)
 			_obj_bars[i].value = Game.obj.progress_of(Game, i)
-	_ach_btn.text = "Traguardi %d/%d" % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()]
+	_ach_btn.text = tr("Traguardi %d/%d") % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()]
 
 	_refresh_info()
 
@@ -381,7 +394,7 @@ func _refresh() -> void:
 		var next_tok := ""
 		if Game.minigame_unlocked() and Game.tokens < Game.tokens_max():
 			next_tok = Game.fmt_time((1.0 - fmod(Game.tokens, 1.0)) * B.TOKEN_RECHARGE_SEC / Game.speed)
-		_debug_label.text = "Velocità tempo: x%d\nTempo di gioco: %s\nMonete totali: %s\nMoltiplicatori:\n  felicità x%.2f\n  energia x%.2f\n  lavoratori x%.2f\nProssimo gettone: %s\nMinigiochi sbloccati: %d/%d\nCurva salvata in:\n%s" % [
+		_debug_label.text = tr("Velocità tempo: x%d\nTempo di gioco: %s\nMonete totali: %s\nMoltiplicatori:\n  felicità x%.2f\n  energia x%.2f\n  lavoratori x%.2f\nProssimo gettone: %s\nMinigiochi sbloccati: %d/%d\nCurva salvata in:\n%s") % [
 			int(Game.speed), Game.fmt_time(e.play_time), Game.fmt(e.coins_total),
 			m["felicità"], m["energia"], m["lavoratori"], next_tok, Game.minigames_unlocked.size(), B.MINIGAME_ORDER.size(),
 			ProjectSettings.globalize_path(Game.LOG_PATH)]
@@ -399,107 +412,107 @@ func _refresh_info() -> void:
 	_remove_btn.visible = false
 	_district_btn.visible = false
 	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
-	_overlay_btn.text = "Vista (V)\n%s" % city.overlay_name()
+	_overlay_btn.text = tr("Vista (V)\n%s") % tr(city.overlay_name())
 	if city.mode == CityView.Mode.BUILD:
 		var d: Dictionary = B.BUILDINGS[city.build_type]
-		_info_title.text = "Costruisci: " + d["name"]
-		var how := "Clicca su un lotto libero del tuo quartiere."
+		_info_title.text = tr("Costruisci: ") + tr(d["name"])
+		var how := tr("Clicca su un lotto libero del tuo quartiere.")
 		if city.build_type == "strada":
-			how = "Tieni premuto e trascina per costruire più lotti di strada."
+			how = tr("Tieni premuto e trascina per costruire più lotti di strada.")
 		else:
-			how += "\nVerde = lotto migliore, rosso = rende poco o niente."
+			how += tr("\nVerde = lotto migliore, rosso = rende poco o niente.")
 		var est := ""
 		if not city.hover_preview.is_empty():
-			est = "\n\nQui: %s" % Economy.value_text(city.build_type, city.hover_preview["value"])
+			est = tr("\n\nQui: %s") % Game.eco.value_text(city.build_type, city.hover_preview["value"])
 			for n in city.hover_preview["notes"]:
-				est += "\n  " + n
-		_info_text.text = "%s\nEsc per smettere.\n\n%s%s" % [how, _describe(city.build_type), est]
+				est += tr("\n  ") + n
+		_info_text.text = tr("%s\nEsc per smettere.\n\n%s%s") % [how, _describe(city.build_type), est]
 		return
 	if city.mode == CityView.Mode.MOVE:
-		_info_title.text = "Sposta edificio"
-		_info_text.text = "Clicca il lotto di destinazione.\nEsc per annullare."
+		_info_title.text = tr("Sposta edificio")
+		_info_text.text = tr("Clicca il lotto di destinazione.\nEsc per annullare.")
 		return
 	if city.mode == CityView.Mode.BULLDOZE:
-		_info_title.text = "Ruspa"
-		_info_text.text = "Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere."
+		_info_title.text = tr("Ruspa")
+		_info_text.text = tr("Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere.")
 		return
 	if not e.in_grid(pos):
-		_info_title.text = "Benvenuto"
-		_info_text.text = "Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori"
+		_info_title.text = tr("Benvenuto")
+		_info_text.text = tr("Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori")
 		return
 	if not e.district_exists(e.district_of(pos)):
-		_info_title.text = "Fuori dalla città"
-		_info_text.text = "In questa regione c'è meno spazio: questo quartiere non esiste."
+		_info_title.text = tr("Fuori dalla città")
+		_info_text.text = tr("In questa regione c'è meno spazio: questo quartiere non esiste.")
 		return
 	if not e.cell_unlocked(pos):
 		var dist := e.district_of(pos)
-		_info_title.text = "Quartiere da comprare"
-		_info_text.text = "Allarga la città con un nuovo quartiere da %dx%d lotti." % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
-		_district_btn.text = "Compra: %s materiali" % Game.fmt(e.district_cost(dist))
+		_info_title.text = tr("Quartiere da comprare")
+		_info_text.text = tr("Allarga la città con un nuovo quartiere da %dx%d lotti.") % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
+		_district_btn.text = tr("Compra: %s materiali") % Game.fmt(e.district_cost(dist))
 		_district_btn.disabled = e.materials < e.district_cost(dist)
 		_district_btn.visible = true
 		return
 	if not e.buildings.has(pos):
-		_info_title.text = "Lotto libero"
-		_info_text.text = "Scegli un edificio dalla barra in basso."
+		_info_title.text = tr("Lotto libero")
+		_info_text.text = tr("Scegli un edificio dalla barra in basso.")
 		return
 	var b: Dictionary = e.buildings[pos]
 	var bd: Dictionary = B.BUILDINGS[b["type"]]
 	if b["type"] == "strada":
 		var viale: bool = b["level"] >= 2
-		_info_title.text = "Viale" if viale else "Strada"
+		_info_title.text = tr("Viale") if viale else tr("Strada")
 		if pos == B.ENTRANCE:
-			_info_title.text += " (ingresso)"
+			_info_title.text += tr(" (ingresso)")
 		_info_text.text = "%s\n%s" % [e.building_output.get(pos, ""),
-			"I negozi che toccano un viale rendono +%d%%." % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
+			tr("I negozi che toccano un viale rendono +%d%%.") % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
 		if e.can_upgrade(pos):
 			var vc := e.upgrade_cost_at(pos)
-			_upgrade_btn.text = "Trasforma in viale: " + _cost_text(vc)
+			_upgrade_btn.text = tr("Trasforma in viale: ") + _cost_text(vc)
 			_upgrade_btn.disabled = not e.can_afford(vc)
 			_upgrade_btn.visible = true
 		_remove_btn.visible = pos != B.ENTRANCE
 		return
-	_info_title.text = "%s - livello %d" % [bd["name"], b["level"]]
+	_info_title.text = tr("%s - livello %d") % [tr(bd["name"]), b["level"]]
 	var next_ms := ""
 	for ms in B.MILESTONES:
 		if b["level"] < ms:
-			next_ms = "\nAl livello %d la produzione raddoppia." % ms
+			next_ms = tr("\nAl livello %d la produzione raddoppia.") % ms
 			break
 	var notes_text := ""
 	for n in e.building_notes.get(pos, []):
-		notes_text += "\n  " + n
+		notes_text += tr("\n  ") + n
 	if notes_text != "":
-		notes_text = "\n\nBonus e malus:" + notes_text
-	_info_text.text = "%s\n%s%s%s" % [bd["category"], e.building_output.get(pos, ""), next_ms, notes_text]
+		notes_text = tr("\n\nBonus e malus:") + notes_text
+	_info_text.text = "%s\n%s%s%s" % [tr(bd["category"]), e.building_output.get(pos, ""), next_ms, notes_text]
 	var uc := e.upgrade_cost_at(pos)
-	_upgrade_btn.text = "Potenzia: " + _cost_text(uc)
+	_upgrade_btn.text = tr("Potenzia: ") + _cost_text(uc)
 	_upgrade_btn.disabled = not e.can_afford(uc)
 	_upgrade_btn.visible = true
 	_move_btn.visible = true
 
 
-static func _describe(type: String) -> String:
+func _describe(type: String) -> String:
 	var d: Dictionary = B.BUILDINGS[type]
 	var t := ""
 	if type == "strada":
-		t += "Collega gli edifici all'ingresso. Si può trasformare in viale. "
+		t += tr("Collega gli edifici all'ingresso. Si può trasformare in viale. ")
 	if d.has("citizens"):
-		t += "Dà %d abitanti: pagano tasse e lavorano in negozi e industrie. " % int(d["citizens"])
+		t += tr("Dà %d abitanti: pagano tasse e lavorano in negozi e industrie. ") % int(d["citizens"])
 	if d.has("coins"):
-		t += "Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada, -%d%% per ogni altro negozio entro %d lotti. " % [
+		t += tr("Produce monete. +%d%% per ogni casa raggiungibile entro %d lotti di strada, -%d%% per ogni altro negozio entro %d lotti. ") % [
 			roundi(d["customer_bonus"] * 100), d["customer_range"], roundi(d["competition_malus"] * 100), d["competition_radius"]]
 	if d.has("materials"):
-		t += "Produce materiali. +%d%% per ogni altra segheria accanto. " % roundi(d["cluster_bonus"] * 100)
+		t += tr("Produce materiali. +%d%% per ogni altra segheria accanto. ") % roundi(d["cluster_bonus"] * 100)
 	if d.has("energy"):
-		t += "Produce %d energia per gli edifici entro %d lotti. " % [int(d["energy"]), d["energy_radius"]]
+		t += tr("Produce %d energia per gli edifici entro %d lotti. ") % [int(d["energy"]), d["energy_radius"]]
 	if d.has("happiness"):
-		t += "+%d felicità alle case entro %d lotti. " % [int(d["happiness"]), d["happiness_radius"]]
+		t += tr("+%d felicità alle case entro %d lotti. ") % [int(d["happiness"]), d["happiness_radius"]]
 	if d.has("unhappiness"):
-		t += "-%d felicità alle case entro %d lotti. " % [int(d["unhappiness"]), d["unhappiness_radius"]]
+		t += tr("-%d felicità alle case entro %d lotti. ") % [int(d["unhappiness"]), d["unhappiness_radius"]]
 	if d["workers"] > 0.0:
-		t += "Servono %d lavoratori. " % int(d["workers"])
+		t += tr("Servono %d lavoratori. ") % int(d["workers"])
 	if d["energy_use"] > 0.0:
-		t += "Usa %d energia. " % int(d["energy_use"])
+		t += tr("Usa %d energia. ") % int(d["energy_use"])
 	if type != "strada":
-		t += "%d o più uguali attaccati: +%d%%." % [B.GROUP_SIZE, roundi(B.GROUP_BONUS * 100)]
+		t += tr("%d o più uguali attaccati: +%d%%.") % [B.GROUP_SIZE, roundi(B.GROUP_BONUS * 100)]
 	return t

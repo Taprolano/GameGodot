@@ -59,34 +59,25 @@ func _new_objective(game) -> Dictionary:
 			o["type"] = t
 			o["start"] = e.count_of(t)
 			o["target"] = o["start"] + n
-			if n == 1:
-				o["text"] = "Costruisci un edificio: %s" % B.BUILDINGS[t]["name"]
-			else:
-				o["text"] = "Costruisci %d edifici: %s" % [n, B.BUILDINGS[t]["name"]]
 		"level":
 			var lvl := 5 * step
 			o["target"] = lvl
-			o["text"] = "Porta un edificio al livello %d" % lvl
 		"rate":
 			var r := maxf(10.0, e.coins_rate * 2.0)
 			o["target"] = r
-			o["text"] = "Arriva a %s monete al secondo" % game.fmt(r)
 		"earn":
 			var amount := maxf(500.0, e.coins_rate * 300.0)
 			o["start"] = e.coins_total
 			o["target"] = e.coins_total + amount
-			o["text"] = "Guadagna %s monete" % game.fmt(amount)
 		"materials":
 			var amount := maxf(50.0, e.materials_rate * 300.0)
 			o["target"] = e.materials + amount
-			o["text"] = "Accumula %s materiali" % game.fmt(o["target"])
 		"minigame":
 			o["start"] = minigames_played
 			o["target"] = minigames_played + 1
-			o["text"] = "Gioca un minigioco"
 		"viale":
-			o["text"] = "Trasforma una strada in viale"
-	o["text"] += "  (premio: %s)" % ("%d minuti di produzione" % int(B.OBJECTIVE_REWARD_MINUTES) if o["reward"] == "min" else "%d gettone" % B.OBJECTIVE_REWARD_TOKENS)
+			pass
+	o["text"] = ""   # il testo si scrive al momento (nella lingua scelta): text_of()
 	return o
 
 
@@ -133,10 +124,10 @@ func update(game) -> Array:
 			if o["reward"] == "min":
 				var c: float = game.eco.coins_rate * 60.0 * B.OBJECTIVE_REWARD_MINUTES
 				game.eco.add_coins(c)
-				messages.append("Obiettivo completato! +%s monete" % game.fmt(c))
+				messages.append(tr("Obiettivo completato! +%s monete") % game.fmt(c))
 			else:
 				game.tokens += B.OBJECTIVE_REWARD_TOKENS
-				messages.append("Obiettivo completato! +%d gettone" % B.OBJECTIVE_REWARD_TOKENS)
+				messages.append(tr("Obiettivo completato! +%d gettone") % B.OBJECTIVE_REWARD_TOKENS)
 			active[i] = _new_objective(game)
 	messages.append_array(_check_achievements(game))
 	return messages
@@ -168,7 +159,7 @@ func _check_achievements(game) -> Array:
 	for id in checks:
 		if checks[id] and not achievements.has(id):
 			achievements[id] = true
-			got.append("Traguardo: %s (+%d%% produzione per sempre)" % [ACHIEVEMENTS[id][0], roundi(B.ACHIEVEMENT_BONUS * 100)])
+			got.append(tr("Traguardo: %s (+%d%% produzione per sempre)") % [tr(ACHIEVEMENTS[id][0]), roundi(B.ACHIEVEMENT_BONUS * 100)])
 	return got
 
 
@@ -188,6 +179,30 @@ static func _has_perfect(game) -> bool:
 
 func achievement_mult() -> float:
 	return 1.0 + B.ACHIEVEMENT_BONUS * achievements.size()
+
+
+## Testo dell'obiettivo nella lingua attuale
+func text_of(o: Dictionary, game) -> String:
+	var t := ""
+	match o["kind"]:
+		"build":
+			var n: int = int(o["target"]) - int(o["start"])
+			var name: String = tr(B.BUILDINGS[o["type"]]["name"])
+			t = tr("Costruisci un edificio: %s") % name if n == 1 else tr("Costruisci %d edifici: %s") % [n, name]
+		"level":
+			t = tr("Porta un edificio al livello %d") % int(o["target"])
+		"rate":
+			t = tr("Arriva a %s monete al secondo") % game.fmt(o["target"])
+		"earn":
+			t = tr("Guadagna %s monete") % game.fmt(float(o["target"]) - float(o["start"]))
+		"materials":
+			t = tr("Accumula %s materiali") % game.fmt(o["target"])
+		"minigame":
+			t = tr("Gioca un minigioco")
+		"viale":
+			t = tr("Trasforma una strada in viale")
+	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES) if o["reward"] == "min" else tr("%d gettone") % B.OBJECTIVE_REWARD_TOKENS
+	return t + tr("  (premio: %s)") % prize
 
 
 # ---------------------------------------------------------------- salvataggio

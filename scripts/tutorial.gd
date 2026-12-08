@@ -50,11 +50,11 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
 	var skip := Button.new()
-	skip.text = "Salta il tutorial"
+	skip.text = tr("Salta il tutorial")
 	skip.pressed.connect(_skip)
 	row.add_child(skip)
 	_next = Button.new()
-	_next.text = "Avanti"
+	_next.text = tr("Avanti")
 	_next.custom_minimum_size = Vector2(120, 0)
 	_next.pressed.connect(_advance)
 	row.add_child(_next)
@@ -67,11 +67,11 @@ func _show() -> void:
 		return
 	visible = true
 	var s: Array = STEPS[Game.tutorial_step]
-	_title.text = s[0]
-	_text.text = s[1]
+	_title.text = tr(s[0])
+	_text.text = tr(s[1])
 	_step_label.text = "%d/%d" % [Game.tutorial_step + 1, STEPS.size()]
 	_next.visible = s[2] == ""
-	_next.text = "Fine" if Game.tutorial_step == STEPS.size() - 1 else "Avanti"
+	_next.text = tr("Fine") if Game.tutorial_step == STEPS.size() - 1 else tr("Avanti")
 	# centrato sotto la barra in alto
 	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 46)
 

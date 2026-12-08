@@ -274,7 +274,7 @@ func _build_ground() -> void:
 	for i in range(1, 6):
 		add_child(_box(Vector3(1.0, 0.04, 0.9), c + Vector3(-i, -0.03, 0), Color(0.32, 0.32, 0.35)))
 	var entrance_sign := Label3D.new()
-	entrance_sign.text = "Ingresso"
+	entrance_sign.text = tr("Ingresso")
 	entrance_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	entrance_sign.font_size = 48
 	entrance_sign.outline_size = 12
@@ -480,7 +480,7 @@ func _update_cursor() -> void:
 		_ghost.material_override = _material(Color(c.r, c.g, c.b, 0.5), true)
 		_ghost.visible = true
 		if not hover_preview.is_empty():
-			_ghost_label.text = Economy.value_text(build_type, hover_preview["value"])
+			_ghost_label.text = Game.eco.value_text(build_type, hover_preview["value"])
 			_ghost_label.modulate = Color(0.6, 1, 0.6) if hover_preview["value"] > 0.0 else Color(1, 0.5, 0.5)
 			_ghost_label.position = cell_center(hover) + Vector3(0, gh + 0.5, 0)
 			_ghost_label.visible = true

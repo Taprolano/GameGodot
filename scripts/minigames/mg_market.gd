@@ -129,13 +129,13 @@ func _draw_game() -> void:
 		var k: int = _board[p]
 		if k >= 0:
 			draw_circle(r.get_center(), cell * 0.38, COLORS[k])
-			draw_text_center(r.get_center(), NAMES[k].substr(0, 1), int(cell * 0.4), Color.BLACK)
+			draw_text_center(r.get_center(), tr(NAMES[k]).substr(0, 1), int(cell * 0.4), Color.BLACK)
 		if p == _sel:
 			draw_rect(r.grow(-2), Color.WHITE, false, 4.0)
 
 
 func _status_text() -> String:
-	return "Mosse %d  -  Merci vendute %d" % [_moves, _cleared]
+	return tr("Mosse %d  -  Merci vendute %d") % [_moves, _cleared]
 
 
 func _result() -> float:
@@ -143,4 +143,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Merci vendute: %d" % _cleared
+	return tr("Merci vendute: %d") % _cleared

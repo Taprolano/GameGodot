@@ -71,7 +71,7 @@ func _ready() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -40
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = (B.MINIGAMES[game_id]["desc"] if B.MINIGAMES.has(game_id) else "") + "   (Esc: termina subito)"
+	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) if B.MINIGAMES.has(game_id) else "") + tr("   (Esc: termina subito)")
 	add_child(_hint)
 	resized.connect(_layout)
 	_layout()
@@ -93,10 +93,10 @@ func _process(delta: float) -> void:
 				finish()
 		if running:
 			_update(delta)
-	var title: String = B.MINIGAMES[game_id]["name"] if B.MINIGAMES.has(game_id) else ""
+	var title: String = tr(B.MINIGAMES[game_id]["name"]) if B.MINIGAMES.has(game_id) else ""
 	var t := title
 	if time_limit > 0.0:
-		t += "  -  Tempo %d" % ceili(time_left)
+		t += tr("  -  Tempo %d") % ceili(time_left)
 	var extra := _status_text()
 	if extra != "":
 		t += "  -  " + extra
@@ -168,7 +168,7 @@ func _show_result(text: String) -> void:
 	l.add_theme_font_size_override("font_size", 24)
 	v.add_child(l)
 	var close := Button.new()
-	close.text = "Torna alla città"
+	close.text = tr("Torna alla città")
 	close.custom_minimum_size = Vector2(0, 50)
 	close.pressed.connect(queue_free)
 	v.add_child(close)

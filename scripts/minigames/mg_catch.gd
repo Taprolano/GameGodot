@@ -55,7 +55,7 @@ func _draw_game() -> void:
 
 
 func _status_text() -> String:
-	return "Presi %d  -  Persi %d" % [_score, _missed]
+	return tr("Presi %d  -  Persi %d") % [_score, _missed]
 
 
 func _result() -> float:
@@ -63,4 +63,4 @@ func _result() -> float:
 
 
 func _result_text() -> String:
-	return "Pacchi presi: %d" % _score
+	return tr("Pacchi presi: %d") % _score

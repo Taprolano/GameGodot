@@ -31,6 +31,7 @@ func _ready() -> void:
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	add_child(sun)
+	Settings.apply_3d(env, sun)
 
 	var rig := CameraRig.new()
 	add_child(rig)
