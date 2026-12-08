@@ -63,7 +63,10 @@ static func fit(node: Node3D, target: float) -> void:
 	if side > 0.001:
 		var k := target / side
 		node.scale = Vector3.ONE * k
-		node.position.y = -box.position.y * k   # appoggia la base a terra
+		# centra il modello sul lotto (alcuni modelli Kenney non hanno l'origine al centro)
+		# e appoggia la base a terra
+		var c := box.get_center()
+		node.position = Vector3(-c.x * k, -box.position.y * k, -c.z * k)
 
 
 static func _aabb(node: Node, xf: Transform3D) -> AABB:
@@ -106,7 +109,12 @@ static func building(type: String, level: int, pos: Vector2i, milestones: int) -
 			return _unique(type)
 	if model == null:
 		return null
-	fit(model, 0.85 * (1.0 + 0.08 * milestones))
+	# più traguardi = edificio più grande, ma senza uscire dal lotto: oltre 0.92 cresce solo in altezza
+	var size := 0.85 * (1.0 + 0.08 * milestones)
+	fit(model, minf(size, 0.92))
+	if size > 0.92:
+		model.scale.y *= size / 0.92
+		model.position.y *= size / 0.92
 	root.add_child(model)
 	return root
 
@@ -256,7 +264,7 @@ static func walker(rng: RandomNumberGenerator) -> Node3D:
 	var n := instance(ROOT + "characters/character-%s.glb" % who)
 	if n == null:
 		return null
-	n.scale = Vector3.ONE * 0.35
+	n.scale = Vector3.ONE * 0.2   # un po' più piccoli delle auto, come nella realtà
 	var players := n.find_children("*", "AnimationPlayer", true, false)
 	if not players.is_empty():
 		var ap := players[0] as AnimationPlayer
@@ -283,6 +291,10 @@ static func car(rng: RandomNumberGenerator, length: float, extra: Array = []) ->
 	var root := Node3D.new()
 	root.add_child(n)
 	return root
+
+
+static func traffic_light() -> Node3D:
+	return instance(ROOT + "roads/traffic-light.glb")
 
 
 static func street_light() -> Node3D:

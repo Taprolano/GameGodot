@@ -42,6 +42,8 @@ var _car_root: Node3D
 var _walkers: Array = []        # {"node", "from", "to", "t", "side", "phase"}
 var _walker_root: Node3D
 var _rng := RandomNumberGenerator.new()
+var _time := 0.0                # secondi passati (per i semafori)
+const LIGHT_CYCLE := 8.0        # semaforo: metà verde per le strade est-ovest, metà per nord-sud
 
 
 func _eco() -> Economy:
@@ -221,6 +223,7 @@ func _process(delta: float) -> void:
 		for p in res:
 			_heat_values[p] = res[p]["value"]
 		_paint_tiles()
+	_time += delta
 	_update_cars(delta)
 	_update_walkers(delta)
 
@@ -389,6 +392,8 @@ func _make_road_model(pos: Vector2i, level: int) -> Node3D:
 		return null
 	var root := Node3D.new()
 	root.add_child(piece)
+	if open.size() >= 3:
+		_add_crossing(root, open)
 	if level >= 2:
 		# viale: alberi e lampioni sui marciapiedi
 		var corners := [Vector3(-0.42, 0, -0.42), Vector3(0.42, 0, 0.42)]
@@ -410,6 +415,47 @@ func _make_road_model(pos: Vector2i, level: int) -> Node3D:
 				sd.position = Vector3(0.42, 0, -0.42)
 				root.add_child(sd)
 	return root
+
+
+## Incrocio = strada con almeno 3 strade accanto: ha strisce pedonali e semafori
+func _is_intersection(pos: Vector2i) -> bool:
+	var e := _eco()
+	if e.type_at(pos) != "strada":
+		return false
+	var n := 0
+	for side in SIDE_DIRS:
+		if e.type_at(pos + SIDE_DIRS[side]) == "strada":
+			n += 1
+	return n >= 3
+
+
+## Verde per chi va est-ovest (true) o nord-sud (false); ogni incrocio ha il suo ritmo
+func _light_ew(pos: Vector2i) -> bool:
+	var offset := float(absi(pos.x * 3 + pos.y * 5) % 4) * 1.0
+	return fmod(_time + offset, LIGHT_CYCLE) < LIGHT_CYCLE / 2.0
+
+
+func _add_crossing(root: Node3D, open: Array) -> void:
+	# strisce pedonali su ogni lato aperto dell'incrocio (righe bianche parallele alle auto)
+	var white := _material(Color(0.95, 0.95, 0.95))
+	for side in open:
+		var d: Vector2i = SIDE_DIRS[side]
+		for i in 5:
+			var off := -0.24 + i * 0.12
+			var stripe := MeshInstance3D.new()
+			var m := BoxMesh.new()
+			m.size = Vector3(0.12, 0.006, 0.05) if d.x != 0 else Vector3(0.05, 0.006, 0.12)
+			stripe.mesh = m
+			stripe.material_override = white
+			stripe.position = Vector3(d.x * WALK_CORNER, 0.025, off) if d.x != 0 else Vector3(off, 0.025, d.y * WALK_CORNER)
+			root.add_child(stripe)
+	# due semafori agli angoli opposti
+	for c in [Vector3(0.46, 0, 0.46), Vector3(-0.46, 0, -0.46)]:
+		var tl := Models.traffic_light()
+		if tl != null:
+			tl.position = c
+			tl.scale = Vector3.ONE * 0.8
+			root.add_child(tl)
 
 
 ## Specializzazioni con un look attivo: [[albero, livello 1-3], ...]
@@ -563,7 +609,15 @@ func _update_cars(delta: float) -> void:
 		_car_root.add_child(car["node"])
 		_cars.append(car)
 	for car in _cars:
-		car["t"] += delta * B.CAR_SPEED
+		# semaforo rosso all'incrocio davanti: l'auto si ferma prima delle strisce
+		var to_cell: Vector2i = car["to"]
+		var from_cell: Vector2i = car["from"]
+		var going_ew := from_cell.y == to_cell.y
+		var red := _is_intersection(to_cell) and _light_ew(to_cell) != going_ew
+		var step: float = delta * B.CAR_SPEED
+		if red and car["t"] <= 0.4 and car["t"] + step > 0.4:
+			continue
+		car["t"] += step
 		if car["t"] >= 1.0:
 			car["t"] -= 1.0
 			var prev: Vector2i = car["from"]
@@ -612,43 +666,88 @@ func _make_car() -> Node3D:
 
 # ---------------------------------------------------------------- abitanti (solo grafica)
 # Segnaposto in stile "testa grande, corpo piccolo": verranno sostituiti dai modelli veri.
+# Gli abitanti camminano sui marciapiedi: ogni lotto di strada ha 4 "angoli" di marciapiede
+# (corner = segni x/z). Si spostano da un angolo all'altro restando sul marciapiede e
+# attraversano la strada solo agli incroci, dove ci sono le strisce pedonali.
+const WALK_CORNER := 0.40
+
+
+func _corner_pos(cell: Vector2i, corner: Vector2i) -> Vector3:
+	return cell_center(cell) + Vector3(corner.x * WALK_CORNER, 0, corner.y * WALK_CORNER)
+
+
+## Mosse possibili da un angolo: [cella, angolo]
+func _walk_options(cell: Vector2i, corner: Vector2i) -> Array:
+	var roads: Dictionary = _eco().connected_roads
+	var out: Array = []
+	var cross_ok := _is_intersection(cell)
+	var east := cell + Vector2i(corner.x, 0)    # la strada da quel lato (se c'è)
+	var south := cell + Vector2i(0, corner.y)
+	# 1) al lotto accanto lungo la strada, restando sullo stesso marciapiede
+	if roads.has(east):
+		out.append([east, Vector2i(-corner.x, corner.y)])
+	if roads.has(south):
+		out.append([south, Vector2i(corner.x, -corner.y)])
+	# 2) all'altro angolo dello stesso lotto: se il lato è aperto su una strada è un attraversamento
+	if not roads.has(south) or cross_ok:
+		out.append([cell, Vector2i(-corner.x, corner.y)])
+	if not roads.has(east) or cross_ok:
+		out.append([cell, Vector2i(corner.x, -corner.y)])
+	return out
+
+
 func _update_walkers(delta: float) -> void:
 	var e := _eco()
 	var roads: Dictionary = e.connected_roads
 	var wanted := mini(B.WALKERS_MAX, int(e.citizens / B.WALKERS_PER_CITIZENS))
 	for w in _walkers.duplicate():
-		if _walkers.size() > wanted or not roads.has(w["from"]) or not roads.has(w["to"]):
+		if _walkers.size() > wanted or not roads.has(w["cell"]) or not roads.has(w["to_cell"]):
 			w["node"].queue_free()
 			_walkers.erase(w)
 	while _walkers.size() < wanted and roads.size() > 1:
 		var keys := roads.keys()
 		var start: Vector2i = keys[_rng.randi_range(0, keys.size() - 1)]
+		var corner := Vector2i(1 if _rng.randf() < 0.5 else -1, 1 if _rng.randf() < 0.5 else -1)
 		var model := Models.walker(_rng)
-		var w := {"node": model if model != null else _make_walker(), "from": start, "to": _next_cell(start, start),
-			"t": _rng.randf(), "side": 1.0 if _rng.randf() < 0.5 else -1.0, "phase": _rng.randf() * TAU}
+		var w := {"node": model if model != null else _make_walker(), "cell": start, "corner": corner,
+			"to_cell": start, "to_corner": corner, "t": 1.0, "phase": _rng.randf() * TAU,
+			"prev_cell": start, "prev_corner": corner}
 		_walker_root.add_child(w["node"])
 		_walkers.append(w)
 	for w in _walkers:
-		w["t"] += delta * B.WALKER_SPEED
+		var a := _corner_pos(w["cell"], w["corner"])
+		var b := _corner_pos(w["to_cell"], w["to_corner"])
+		var dist := maxf(a.distance_to(b), 0.05)
+		w["t"] += delta * B.WALKER_SPEED / dist
 		w["phase"] += delta * 10.0
 		if w["t"] >= 1.0:
-			w["t"] -= 1.0
-			var prev: Vector2i = w["from"]
-			w["from"] = w["to"]
-			w["to"] = _next_cell(w["to"], prev)
-		var a := cell_center(w["from"])
-		var b := cell_center(w["to"])
-		var dir := b - a
+			# arrivato: sceglie la prossima mossa (senza tornare indietro, se può)
+			w["prev_cell"] = w["cell"]
+			w["prev_corner"] = w["corner"]
+			w["cell"] = w["to_cell"]
+			w["corner"] = w["to_corner"]
+			var opts := _walk_options(w["cell"], w["corner"])
+			var forward: Array = []
+			for o in opts:
+				if not (o[0] == w["prev_cell"] and o[1] == w["prev_corner"]):
+					forward.append(o)
+			if forward.is_empty():
+				forward = opts
+			if forward.is_empty():
+				w["t"] = 1.0
+				continue
+			var pick: Array = forward[_rng.randi_range(0, forward.size() - 1)]
+			w["to_cell"] = pick[0]
+			w["to_corner"] = pick[1]
+			w["t"] = 0.0
+			a = _corner_pos(w["cell"], w["corner"])
+			b = _corner_pos(w["to_cell"], w["to_corner"])
 		var node: Node3D = w["node"]
-		var bob := absf(sin(w["phase"])) * 0.03
+		var bob := absf(sin(w["phase"])) * 0.015
+		node.position = a.lerp(b, clampf(w["t"], 0.0, 1.0)) + Vector3(0, bob, 0)
+		var dir := b - a
 		if dir.length() > 0.01:
-			# sul marciapiede: a lato della strada
-			var side_sign: float = w["side"]
-			var side := Vector3(-dir.z, 0, dir.x).normalized() * 0.42 * side_sign
-			node.position = a.lerp(b, w["t"]) + side + Vector3(0, bob, 0)
 			node.rotation.y = atan2(dir.x, dir.z)
-		else:
-			node.position = a + Vector3(0, bob, 0)
 
 
 func _make_walker() -> Node3D:

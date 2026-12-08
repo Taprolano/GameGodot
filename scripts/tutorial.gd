@@ -109,6 +109,43 @@ func _done(cond: String) -> bool:
 	return false
 
 
+## Durante i primi passi si può costruire solo quello che il tutorial chiede
+## (così non si riempie la città di case prima di aver visto i negozi).
+const ALLOWED := {
+	"": [],
+	"roads": ["strada"],
+	"house": ["casa", "strada"],
+	"shop": ["negozio", "strada"],
+	"select_shop": [],
+	"upgrade": [],
+}
+
+
+func restricting() -> bool:
+	if Game.tutorial_step >= STEPS.size():
+		return false
+	for i in range(Game.tutorial_step, STEPS.size()):
+		if STEPS[i][2] == "upgrade":
+			return true   # finché non si arriva oltre il passo "Potenzia"
+	return false
+
+
+func build_allowed(type: String) -> bool:
+	if not restricting():
+		return true
+	var cond: String = STEPS[Game.tutorial_step][2]
+	return ALLOWED.get(cond, []).has(type)
+
+
+## Il pulsante che il tutorial chiede di usare (per evidenziarlo)
+func highlighted(type: String) -> bool:
+	if not restricting():
+		return false
+	var cond: String = STEPS[Game.tutorial_step][2]
+	var list: Array = ALLOWED.get(cond, [])
+	return not list.is_empty() and list[0] == type
+
+
 func _advance() -> void:
 	Game.tutorial_step += 1
 	Game.save_game()

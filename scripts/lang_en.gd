@@ -393,4 +393,6 @@ const EN := {
 	"Città da cartolina": "Postcard city",
 	"+10% a tutta la produzione": "+10% to all production",
 	"Sblocca il Grattacielo panoramico: moltissime monete": "Unlocks the Panoramic skyscraper: tons of coins",
+	"Potenzia (U): ": "Upgrade (U): ",
+	"Trasforma in viale (U): ": "Turn into avenue (U): ",
 }

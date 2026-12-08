@@ -18,8 +18,8 @@ const DISTRICT_SIZE := 10      # divisa in 4 quartieri da 10x10
 const DISTRICT_COSTS := {
 	Vector2i(0, 0): 0.0,
 	Vector2i(1, 0): 1000.0,
-	Vector2i(0, 1): 20000.0,
-	Vector2i(1, 1): 400000.0,
+	Vector2i(0, 1): 5000.0,
+	Vector2i(1, 1): 50000.0,
 }
 # Ingresso della città: la strada che arriva da fuori. Gli edifici funzionano
 # solo se toccano una strada collegata a questo lotto.

@@ -29,6 +29,7 @@ var _obj_bars: Array = []
 var _ach_btn: Button
 var _tutorial: Tutorial
 var _spec_btn: Button
+var _vis := {}   # pulsanti del pannello a destra che devono essere visibili
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -92,9 +93,11 @@ func _ready() -> void:
 
 	# --- pannello informazioni a destra ---
 	var info := PanelContainer.new()
-	info.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	info.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	info.grow_vertical = Control.GROW_DIRECTION_BOTH
+	info.grow_vertical = Control.GROW_DIRECTION_END
+	info.offset_top = 190
+	info.offset_right = -10
 	info.custom_minimum_size = Vector2(330, 0)
 	root.add_child(info)
 	var iv := VBoxContainer.new()
@@ -102,11 +105,10 @@ func _ready() -> void:
 	_info_title = Label.new()
 	_info_title.add_theme_font_size_override("font_size", 22)
 	iv.add_child(_info_title)
-	_info_text = Label.new()
-	_info_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_text.custom_minimum_size = Vector2(310, 0)
-	iv.add_child(_info_text)
+	# i pulsanti stanno sopra il testo, così non si spostano quando il testo cambia lunghezza
 	_upgrade_btn = Button.new()
+	_upgrade_btn.custom_minimum_size = Vector2(0, 52)
+	_upgrade_btn.add_theme_font_size_override("font_size", 18)
 	_upgrade_btn.pressed.connect(func(): Game.upgrade(city.selected))
 	iv.add_child(_upgrade_btn)
 	_move_btn = Button.new()
@@ -120,6 +122,10 @@ func _ready() -> void:
 	_district_btn = Button.new()
 	_district_btn.pressed.connect(func(): Game.buy_district(Game.eco.district_of(city.selected)))
 	iv.add_child(_district_btn)
+	_info_text = Label.new()
+	_info_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_text.custom_minimum_size = Vector2(310, 0)
+	iv.add_child(_info_text)
 
 	# --- pannello debug a sinistra (F1 per nasconderlo) ---
 	_debug_box = PanelContainer.new()
@@ -258,8 +264,13 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_F1:
-		_debug_box.visible = not _debug_box.visible
+	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
+		var key := (event as InputEventKey).physical_keycode
+		if key == KEY_F1:
+			_debug_box.visible = not _debug_box.visible
+		elif key == KEY_U and city.mode == CityView.Mode.SELECT and Game.eco.buildings.has(city.selected):
+			# U = potenzia l'edificio selezionato (più comodo del pulsante)
+			Game.upgrade(city.selected)
 
 
 func _process(delta: float) -> void:
@@ -393,6 +404,13 @@ func _refresh() -> void:
 			b.text = tr("%s\nsblocco a %s tot.") % [tr(d["name"]), Game.fmt(d["unlock_total"])]
 			b.disabled = true
 		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
+		# tutorial: solo quello che chiede il passo attuale, e il pulsante giusto lampeggia
+		if not _tutorial.build_allowed(type):
+			b.disabled = true
+		var glow := _tutorial.highlighted(type) and not b.disabled
+		b.modulate = Color(1.0, 1.0, 0.55).lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)) if glow else Color.WHITE
+	if city.mode == CityView.Mode.BUILD and not _tutorial.build_allowed(city.build_type):
+		city.set_mode(CityView.Mode.SELECT)
 
 	if e.spec_open():
 		_spec_btn.text = tr("Specializzazioni\n%d punti") % e.spec_points_left()
@@ -432,13 +450,20 @@ static func _rate(r: float) -> String:
 	return "%.1f" % r if r < 100.0 else Game.fmt(r)
 
 
+## Aggiorna il pannello a destra. La visibilità dei pulsanti si cambia solo se serve davvero:
+## nasconderli anche per un istante (questo succede 10 volte al secondo) annulla il clic in corso.
 func _refresh_info() -> void:
+	_vis = {"upgrade": false, "move": false, "remove": false, "district": false}
+	_fill_info()
+	for pair in [[_upgrade_btn, "upgrade"], [_move_btn, "move"], [_remove_btn, "remove"], [_district_btn, "district"]]:
+		var btn: Button = pair[0]
+		if btn.visible != _vis[pair[1]]:
+			btn.visible = _vis[pair[1]]
+
+
+func _fill_info() -> void:
 	var e: Economy = Game.eco
 	var pos := city.selected
-	_upgrade_btn.visible = false
-	_move_btn.visible = false
-	_remove_btn.visible = false
-	_district_btn.visible = false
 	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
 	_overlay_btn.text = tr("Vista (V)\n%s") % tr(city.overlay_name())
 	if city.mode == CityView.Mode.BUILD:
@@ -478,7 +503,7 @@ func _refresh_info() -> void:
 		_info_text.text = tr("Allarga la città con un nuovo quartiere da %dx%d lotti.") % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
 		_district_btn.text = tr("Compra: %s materiali") % Game.fmt(e.district_cost(dist))
 		_district_btn.disabled = e.materials < e.district_cost(dist)
-		_district_btn.visible = true
+		_vis["district"] = true
 		return
 	if not e.buildings.has(pos):
 		_info_title.text = tr("Lotto libero")
@@ -495,10 +520,10 @@ func _refresh_info() -> void:
 			tr("I negozi che toccano un viale rendono +%d%%.") % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
 		if e.can_upgrade(pos):
 			var vc := e.upgrade_cost_at(pos)
-			_upgrade_btn.text = tr("Trasforma in viale: ") + _cost_text(vc)
+			_upgrade_btn.text = tr("Trasforma in viale (U): ") + _cost_text(vc)
 			_upgrade_btn.disabled = not e.can_afford(vc)
-			_upgrade_btn.visible = true
-		_remove_btn.visible = pos != B.ENTRANCE
+			_vis["upgrade"] = true
+		_vis["remove"] = pos != B.ENTRANCE
 		return
 	_info_title.text = tr("%s - livello %d") % [tr(bd["name"]), b["level"]]
 	var next_ms := ""
@@ -513,10 +538,10 @@ func _refresh_info() -> void:
 		notes_text = tr("\n\nBonus e malus:") + notes_text
 	_info_text.text = "%s\n%s%s%s" % [tr(bd["category"]), e.building_output.get(pos, ""), next_ms, notes_text]
 	var uc := e.upgrade_cost_at(pos)
-	_upgrade_btn.text = tr("Potenzia: ") + _cost_text(uc)
+	_upgrade_btn.text = tr("Potenzia (U): ") + _cost_text(uc)
 	_upgrade_btn.disabled = not e.can_afford(uc)
-	_upgrade_btn.visible = true
-	_move_btn.visible = true
+	_vis["upgrade"] = true
+	_vis["move"] = true
 
 
 func _describe(type: String) -> String:
