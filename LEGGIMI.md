@@ -1,7 +1,7 @@
 # Città incrementale: prototipo 1
 
 Prototipo per provare il loop base e iniziare a fissare numeri e curve di costo.
-La grafica è fatta di blocchi colorati segnaposto: i modelli veri (Kenney, Quaternius) arrivano dopo.
+La grafica usa i modelli 3D di Kenney (CC0); se un modello manca, quel pezzo torna a essere un blocco colorato.
 
 ## Come aprirlo
 
@@ -49,7 +49,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 - **Obiettivi** (in alto a sinistra): 3 compiti alla volta, per esempio "Costruisci 3 edifici: Casa". Il premio è qualche minuto di produzione oppure un gettone. Crescono man mano che ne completi.
 - **Traguardi permanenti** (pulsante Traguardi): 12 traguardi; ognuno dà +2% a tutta la produzione per sempre, anche dopo il prestige.
 
-- **Modelli 3D** di Kenney (licenza CC0, uso commerciale permesso; file in `assets/kenney/` con la licenza di ogni pacchetto): case (City Kit Suburban), negozi che diventano grattacieli dal livello 25 (City Kit Commercial), segherie e centrali eoliche (City Kit Industrial), strade che si collegano da sole e viali con alberi e lampioni (City Kit Roads), abitanti con l'animazione di camminata (Mini Characters). Se un modello manca, quel pezzo torna a essere un blocco colorato.
+- **Modelli 3D** di Kenney (licenza CC0, uso commerciale permesso; file in `assets/kenney/` con la licenza di ogni pacchetto): case (City Kit Suburban), negozi che diventano grattacieli dal livello 25 (City Kit Commercial), segherie e centrali eoliche (City Kit Industrial), strade che si collegano da sole e viali con alberi e lampioni (City Kit Roads), abitanti con l'animazione di camminata (Mini Characters), auto, taxi, furgoni e mezzi di soccorso che girano sulle strade (Car Kit). Se un modello manca, quel pezzo torna a essere un blocco colorato.
 
 Non ci sono ancora: modelli per le auto (il City Kit Roads non ne ha), suoni, monumenti delle regioni.
 

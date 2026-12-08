@@ -171,6 +171,21 @@ static func walker(rng: RandomNumberGenerator) -> Node3D:
 	return root
 
 
+## Auto (Kenney "Car Kit"): nei file originali il davanti guarda verso +Z.
+## Le auto normali escono più spesso, quelle speciali di rado.
+const CARS := ["sedan", "sedan", "sedan-sports", "hatchback-sports", "hatchback-sports", "suv", "suv",
+	"suv-luxury", "van", "taxi", "delivery", "truck", "police", "ambulance", "firetruck", "garbage-truck"]
+
+static func car(rng: RandomNumberGenerator, length: float) -> Node3D:
+	var n := instance(ROOT + "cars/%s.glb" % CARS[rng.randi_range(0, CARS.size() - 1)])
+	if n == null:
+		return null
+	fit(n, length)   # la misura più lunga di un'auto è la lunghezza
+	var root := Node3D.new()
+	root.add_child(n)
+	return root
+
+
 static func street_light() -> Node3D:
 	return instance(ROOT + "roads/light-square.glb")
 

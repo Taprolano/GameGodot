@@ -547,6 +547,10 @@ func _next_cell(cell: Vector2i, came_from: Vector2i) -> Vector2i:
 
 
 func _make_car() -> Node3D:
+	var model := Models.car(_rng, 0.4)
+	if model != null:
+		model.get_child(0).position.y -= 0.08   # la radice sta 0.1 sopra la strada
+		return model
 	var root := Node3D.new()
 	var col := Color.from_hsv(_rng.randf(), 0.7, 0.95)
 	root.add_child(_box(Vector3(0.2, 0.12, 0.36), Vector3.ZERO, col))
