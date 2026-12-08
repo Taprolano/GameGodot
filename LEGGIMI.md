@@ -38,7 +38,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
   - Centrale: dà energia solo agli edifici entro 5 lotti. Anche l'ingresso dà un po' di energia intorno a sé. Fuori dal raggio gli edifici che usano energia rendono il 25%.
   - Isolato: 4 o più edifici uguali attaccati lato con lato rendono +20%.
 - **Si vede tutto**: mentre costruisci, i lotti si colorano dal rosso (rende poco o niente) al verde (il lotto migliore) e sopra l'edificio fantasma compare la stima. Selezionando un edificio, il pannello a destra elenca i bonus e i malus attivi. Il tasto V cambia vista: felicità, energia, collegamenti.
-- Macchine che girano sulle strade collegate (solo grafica).
+- Macchine che girano sulle strade collegate e abitanti che camminano sui marciapiedi (un passante ogni 20 abitanti). Per ora sono forme semplici (testa grande, corpo piccolo), in attesa dei modelli veri.
 - Vincoli senza game over: se mancano lavoratori, energia o felicità la produzione scende in proporzione, mai a zero.
 - Spostare un edificio è gratis; togliere una strada restituisce quello che è costata.
 - **10 minigiochi** (pulsante Minigiochi): Raccolta veloce, Ruota della fiera, Traffico all'incrocio, Collega i tubi, Blackout, Tre in fila al mercato, Piano del quartiere, Lotteria cittadina, Foto dal drone, Consegne in bici. Si sbloccano uno alla volta con le monete guadagnate e restano dopo il prestige. Ogni partita costa un gettone (scorta unica, si ricarica col tempo). Premio = minuti della produzione attuale in proporzione al risultato (0-100%); la Lotteria invece moltiplica la produzione per qualche minuto. Foto dal drone e Consegne in bici usano la tua città. Esc termina subito una partita.
@@ -49,7 +49,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 - **Obiettivi** (in alto a sinistra): 3 compiti alla volta, per esempio "Costruisci 3 edifici: Casa". Il premio è qualche minuto di produzione oppure un gettone. Crescono man mano che ne completi.
 - **Traguardi permanenti** (pulsante Traguardi): 12 traguardi; ognuno dà +2% a tutta la produzione per sempre, anche dopo il prestige.
 
-Non ci sono ancora: modelli 3D veri, abitanti, suoni, monumenti delle regioni.
+Non ci sono ancora: modelli 3D veri (edifici, auto, abitanti), suoni, monumenti delle regioni.
 
 ## Dove cambiare i numeri
 

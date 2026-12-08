@@ -37,6 +37,8 @@ var _heat_queue: Array = []
 var _heat_values := {}          # Vector2i -> valore stimato
 var _cars: Array = []           # {"node", "from", "to", "t"}
 var _car_root: Node3D
+var _walkers: Array = []        # {"node", "from", "to", "t", "side", "phase"}
+var _walker_root: Node3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -65,6 +67,8 @@ func _ready() -> void:
 	add_child(_ghost_label)
 	_car_root = Node3D.new()
 	add_child(_car_root)
+	_walker_root = Node3D.new()
+	add_child(_walker_root)
 	Game.city_changed.connect(refresh)
 	refresh()
 
@@ -216,6 +220,7 @@ func _process(delta: float) -> void:
 			_heat_values[p] = res[p]["value"]
 		_paint_tiles()
 	_update_cars(delta)
+	_update_walkers(delta)
 
 
 func _on_hover_changed() -> void:
@@ -497,4 +502,66 @@ func _make_car() -> Node3D:
 	var col := Color.from_hsv(_rng.randf(), 0.7, 0.95)
 	root.add_child(_box(Vector3(0.2, 0.12, 0.36), Vector3.ZERO, col))
 	root.add_child(_box(Vector3(0.16, 0.08, 0.18), Vector3(0, 0.1, -0.02), col.darkened(0.3)))
+	return root
+
+
+# ---------------------------------------------------------------- abitanti (solo grafica)
+# Segnaposto in stile "testa grande, corpo piccolo": verranno sostituiti dai modelli veri.
+func _update_walkers(delta: float) -> void:
+	var e := _eco()
+	var roads: Dictionary = e.connected_roads
+	var wanted := mini(B.WALKERS_MAX, int(e.citizens / B.WALKERS_PER_CITIZENS))
+	for w in _walkers.duplicate():
+		if _walkers.size() > wanted or not roads.has(w["from"]) or not roads.has(w["to"]):
+			w["node"].queue_free()
+			_walkers.erase(w)
+	while _walkers.size() < wanted and roads.size() > 1:
+		var keys := roads.keys()
+		var start: Vector2i = keys[_rng.randi_range(0, keys.size() - 1)]
+		var w := {"node": _make_walker(), "from": start, "to": _next_cell(start, start),
+			"t": _rng.randf(), "side": 1.0 if _rng.randf() < 0.5 else -1.0, "phase": _rng.randf() * TAU}
+		_walker_root.add_child(w["node"])
+		_walkers.append(w)
+	for w in _walkers:
+		w["t"] += delta * B.WALKER_SPEED
+		w["phase"] += delta * 10.0
+		if w["t"] >= 1.0:
+			w["t"] -= 1.0
+			var prev: Vector2i = w["from"]
+			w["from"] = w["to"]
+			w["to"] = _next_cell(w["to"], prev)
+		var a := cell_center(w["from"])
+		var b := cell_center(w["to"])
+		var dir := b - a
+		var node: Node3D = w["node"]
+		var bob := absf(sin(w["phase"])) * 0.03
+		if dir.length() > 0.01:
+			# sul marciapiede: a lato della strada
+			var side := Vector3(-dir.z, 0, dir.x).normalized() * 0.42 * w["side"]
+			node.position = a.lerp(b, w["t"]) + side + Vector3(0, bob, 0)
+			node.rotation.y = atan2(dir.x, dir.z)
+		else:
+			node.position = a + Vector3(0, bob, 0)
+
+
+func _make_walker() -> Node3D:
+	var root := Node3D.new()
+	var shirt := Color.from_hsv(_rng.randf(), 0.6, 0.9)
+	var skin: Color = [Color(0.98, 0.84, 0.7), Color(0.85, 0.65, 0.5), Color(0.6, 0.42, 0.3)][_rng.randi_range(0, 2)]
+	var body := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.04
+	cm.height = 0.14
+	body.mesh = cm
+	body.position = Vector3(0, 0.07, 0)
+	body.material_override = _material(shirt)
+	root.add_child(body)
+	var head := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	head.mesh = sm
+	head.position = Vector3(0, 0.2, 0)
+	head.material_override = _material(skin)
+	root.add_child(head)
 	return root

@@ -318,3 +318,8 @@ const OBJECTIVE_REWARD_MINUTES := 3.0
 const OBJECTIVE_REWARD_TOKENS := 1
 # Ogni traguardo permanente dà questo bonus a tutta la produzione (resta dopo il prestige).
 const ACHIEVEMENT_BONUS := 0.02   # +2%
+
+# --- Abitanti che camminano (solo grafica) ---
+const WALKERS_PER_CITIZENS := 20.0   # un passante ogni 20 abitanti
+const WALKERS_MAX := 40
+const WALKER_SPEED := 0.5            # lotti al secondo
