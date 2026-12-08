@@ -41,7 +41,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 - Macchine che girano sulle strade collegate (solo grafica).
 - Vincoli senza game over: se mancano lavoratori, energia o felicità la produzione scende in proporzione, mai a zero.
 - Spostare un edificio è gratis; togliere una strada restituisce quello che è costata.
-- Minigioco di prova "Raccolta veloce" (30 secondi, prendi i pacchi che cadono). Costa un gettone; i gettoni si ricaricano col tempo. Premio = minuti della produzione attuale, in proporzione a quanti pacchi prendi.
+- **10 minigiochi** (pulsante Minigiochi): Raccolta veloce, Ruota della fiera, Traffico all'incrocio, Collega i tubi, Blackout, Tre in fila al mercato, Piano del quartiere, Lotteria cittadina, Foto dal drone, Consegne in bici. Si sbloccano uno alla volta con le monete guadagnate e restano dopo il prestige. Ogni partita costa un gettone (scorta unica, si ricarica col tempo). Premio = minuti della produzione attuale in proporzione al risultato (0-100%); la Lotteria invece moltiplica la produzione per qualche minuto. Foto dal drone e Consegne in bici usano la tua città. Esc termina subito una partita.
 - Salvataggio automatico ogni 10 secondi e alla chiusura. Produzione offline fino a 8 ore. Un salvataggio della versione precedente non è compatibile: si riparte da zero.
 
 - **Prestige** (pulsante in alto a destra): dopo aver comprato 3 quartieri puoi fondare una nuova città in un'altra regione. Si riparte da zero, ma si guadagnano punti prestigio (crescono con le monete guadagnate, con rendimenti decrescenti) da spendere in 8 bonus permanenti. 4 regioni: Pianura (normale), Costa (negozi +25%), Montagna (materiali +50%, solo 3 quartieri), Collina (+10 felicità). Restano: punti, bonus, minigiochi sbloccati e record.
@@ -74,7 +74,8 @@ Per provarli velocemente:
 | `scripts/city_view.gd` | Disegno 3D della città e clic sui lotti |
 | `scripts/camera_rig.gd` | Telecamera inclinata che ruota |
 | `scripts/hud.gd` | Interfaccia: barre, pulsanti, pannelli |
-| `scripts/minigame_catch.gd` | Minigioco "Raccolta veloce" |
+| `scripts/minigame_menu.gd` | Elenco dei minigiochi |
+| `scripts/minigames/` | I 10 minigiochi; `mg_base.gd` è la parte comune |
 | `scripts/prestige_panel.gd` | Finestra del prestige: nuova città e bonus permanenti |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
 | `tools/simulate.gd` | Simulatore per le curve |

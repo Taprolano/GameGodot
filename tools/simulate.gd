@@ -61,7 +61,7 @@ func _check_events(t: float) -> void:
 			_event("unlock_" + type, t, "Sbloccato: " + B.BUILDINGS[type]["name"])
 		if eco.count_of(type) > 0:
 			_event("first_" + type, t, "Primo edificio: " + B.BUILDINGS[type]["name"])
-	if eco.coins_total >= B.MINIGAME_UNLOCK_TOTAL:
+	if eco.coins_total >= B.MINIGAMES["pacchi"]["unlock"]:
 		_event("minigame", t, "Sbloccato il primo minigioco")
 	for d in eco.districts:
 		_event("district_%s" % d, t, "Quartiere comprato: %s" % d)

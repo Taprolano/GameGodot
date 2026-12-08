@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const B = preload("res://scripts/balance.gd")
 const CityView = preload("res://scripts/city_view.gd")
-const MinigameCatch = preload("res://scripts/minigame_catch.gd")
+const MinigameMenu = preload("res://scripts/minigame_menu.gd")
 const Economy = preload("res://scripts/economy.gd")
 const PrestigePanel = preload("res://scripts/prestige_panel.gd")
 
@@ -139,6 +139,10 @@ func _ready() -> void:
 	add_m.text = "+100 materiali"
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
+	var mg_all := Button.new()
+	mg_all.text = "Sblocca minigiochi + gettoni"
+	mg_all.pressed.connect(_on_debug_minigames)
+	dv.add_child(mg_all)
 	var rich := Button.new()
 	rich.text = "x100 tutto (prova prestige)"
 	rich.pressed.connect(_on_debug_rich)
@@ -207,6 +211,13 @@ func _set_speed(s: float) -> void:
 	Game.speed = s
 
 
+func _on_debug_minigames() -> void:
+	for id in B.MINIGAME_ORDER:
+		if not Game.minigames_unlocked.has(id):
+			Game.minigames_unlocked.append(id)
+	Game.tokens = 99.0
+
+
 func _on_debug_rich() -> void:
 	# moltiplica per 100 monete e materiali (minimo 1M monete e 50K materiali)
 	var e: Economy = Game.eco
@@ -234,10 +245,17 @@ func _on_build_pressed(type: String) -> void:
 
 
 func _on_minigame_pressed() -> void:
-	if not Game.start_minigame():
-		return
 	city.set_mode(CityView.Mode.SELECT)
-	var mg := MinigameCatch.new()
+	var menu := MinigameMenu.new()
+	menu.play.connect(_start_minigame)
+	add_child(menu)
+
+
+func _start_minigame(id: String) -> void:
+	if not Game.start_minigame(id):
+		return
+	var mg: Control = load(B.MINIGAMES[id]["script"]).new()
+	mg.set("game_id", id)
 	add_child(mg)
 
 
@@ -273,11 +291,13 @@ func _refresh() -> void:
 		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
 
 	if Game.minigame_unlocked():
-		_minigame_btn.text = "Minigioco\nGettoni %d/%d" % [floori(Game.tokens), Game.tokens_max()]
-		_minigame_btn.disabled = not Game.can_start_minigame()
+		_minigame_btn.text = "Minigiochi\nGettoni %d/%d" % [floori(Game.tokens), Game.tokens_max()]
+		_minigame_btn.disabled = Game.minigame_active
 	else:
-		_minigame_btn.text = "Minigioco\nsblocco a %s tot." % Game.fmt(B.MINIGAME_UNLOCK_TOTAL)
+		_minigame_btn.text = "Minigiochi\nsblocco a %s tot." % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
 		_minigame_btn.disabled = true
+	if Game.boost_left > 0.0:
+		_res_label.text += "    Bonus lotteria x%.1f (%s)" % [Game.boost_mult, Game.fmt_time(Game.boost_left)]
 
 	_refresh_info()
 
@@ -286,9 +306,9 @@ func _refresh() -> void:
 		var next_tok := ""
 		if Game.minigame_unlocked() and Game.tokens < Game.tokens_max():
 			next_tok = Game.fmt_time((1.0 - fmod(Game.tokens, 1.0)) * B.TOKEN_RECHARGE_SEC / Game.speed)
-		_debug_label.text = "Velocità tempo: x%d\nTempo di gioco: %s\nMonete totali: %s\nMoltiplicatori:\n  felicità x%.2f\n  energia x%.2f\n  lavoratori x%.2f\nProssimo gettone: %s\nRecord minigioco: %d\nCurva salvata in:\n%s" % [
+		_debug_label.text = "Velocità tempo: x%d\nTempo di gioco: %s\nMonete totali: %s\nMoltiplicatori:\n  felicità x%.2f\n  energia x%.2f\n  lavoratori x%.2f\nProssimo gettone: %s\nMinigiochi sbloccati: %d/%d\nCurva salvata in:\n%s" % [
 			int(Game.speed), Game.fmt_time(e.play_time), Game.fmt(e.coins_total),
-			m["felicità"], m["energia"], m["lavoratori"], next_tok, Game.minigame_best,
+			m["felicità"], m["energia"], m["lavoratori"], next_tok, Game.minigames_unlocked.size(), B.MINIGAME_ORDER.size(),
 			ProjectSettings.globalize_path(Game.LOG_PATH)]
 
 

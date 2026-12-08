@@ -14,8 +14,11 @@ const LOG_PATH := "user://curva.csv"
 var eco: Economy = Economy.new()
 var speed := 1.0              # velocità del tempo (pannello debug)
 var tokens := float(B.TOKENS_MAX)
-var minigame_best := 0
+var minigame_records := {}    # minigioco -> miglior risultato (0-1)
+var minigames_unlocked := []  # minigiochi sbloccati (restano dopo il prestige)
 var minigame_active := false
+var boost_mult := 1.0         # bonus a tempo della Lotteria
+var boost_left := 0.0         # secondi di gioco rimasti del bonus
 var pending_message := ""  # messaggio di bentornato
 
 # --- Meta: resta dopo il prestige ---
@@ -23,7 +26,6 @@ var prestige_points := 0       # punti da spendere nell'albero
 var prestige_levels := {}      # nodo dell'albero -> livello comprato
 var city_number := 1           # quante città hai fondato (1 = la prima)
 var region := "pianura"
-var minigame_ever_unlocked := false
 
 var _autosave_timer := 0.0
 var _log_timer := 0.0
@@ -39,6 +41,14 @@ func _process(delta: float) -> void:
 	eco.tick(dt)
 	if minigame_unlocked() and tokens < tokens_max():
 		tokens = minf(tokens_max(), tokens + dt / B.TOKEN_RECHARGE_SEC)
+	_check_minigame_unlocks()
+	if boost_left > 0.0:
+		boost_left -= dt
+		if boost_left <= 0.0:
+			boost_left = 0.0
+			boost_mult = 1.0
+			apply_mods()
+			notify.emit("Il bonus della lotteria è finito")
 	_autosave_timer += delta
 	if _autosave_timer >= 10.0:
 		_autosave_timer = 0.0
@@ -87,55 +97,87 @@ func _result(err: String, ok_text: String) -> bool:
 
 
 # ---------------------------------------------------------------- minigiochi
-func minigame_unlocked() -> bool:
-	# una volta sbloccati, i minigiochi restano anche dopo il prestige
-	if not minigame_ever_unlocked and eco.coins_total >= B.MINIGAME_UNLOCK_TOTAL:
-		minigame_ever_unlocked = true
-	return minigame_ever_unlocked
+func minigame_unlocked(id: String = "") -> bool:
+	if id == "":
+		return not minigames_unlocked.is_empty()
+	return minigames_unlocked.has(id)
+
+
+func _check_minigame_unlocks() -> void:
+	# si sbloccano in ordine, quando le monete guadagnate superano la soglia
+	for id in B.MINIGAME_ORDER:
+		if not minigames_unlocked.has(id) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
+			minigames_unlocked.append(id)
+			notify.emit("Nuovo minigioco: " + B.MINIGAMES[id]["name"])
+
+
+func next_minigame_unlock() -> String:
+	for id in B.MINIGAME_ORDER:
+		if not minigames_unlocked.has(id):
+			return id
+	return ""
 
 
 func tokens_max() -> int:
 	return B.TOKENS_MAX + int(tree_value("gettoni"))
 
 
-func can_start_minigame() -> bool:
-	return minigame_unlocked() and tokens >= 1.0 and not minigame_active
+func can_start_minigame(id: String) -> bool:
+	return minigame_unlocked(id) and tokens >= 1.0 and not minigame_active
 
 
-func start_minigame() -> bool:
-	if not can_start_minigame():
+func start_minigame(id: String) -> bool:
+	if not can_start_minigame(id):
 		return false
 	tokens -= 1.0
 	minigame_active = true
 	return true
 
 
-func finish_minigame(score: int) -> String:
-	# premio = N minuti della produzione attuale (monete e materiali)
+func _record(id: String, result: float) -> String:
+	var old: float = minigame_records.get(id, 0.0)
+	if result > old:
+		minigame_records[id] = result
+		return "\nNuovo record!"
+	return ""
+
+
+func finish_minigame(id: String, result: float, line: String) -> String:
+	# premio = minuti della produzione attuale (monete e materiali) * risultato
 	minigame_active = false
-	var minutes := B.minigame_reward_minutes(score) * (1.0 + tree_value("minigiochi") / 100.0)
+	var minutes := result * B.MINIGAME_MAX_MINUTES * (1.0 + tree_value("minigiochi") / 100.0)
 	var c := eco.coins_rate * 60.0 * minutes
 	var m := eco.materials_rate * 60.0 * minutes
 	eco.add_coins(c)
 	eco.materials += m
-	var record := ""
-	if score > minigame_best:
-		minigame_best = score
-		record = "\nNuovo record!"
+	var record := _record(id, result)
 	save_game()
-	return "Pacchi presi: %d\nPremio: %.1f minuti di produzione\n+%s monete  +%s materiali%s" % [
-		score, minutes, fmt(c), fmt(m), record]
+	return "%s\nRisultato: %d%%\nPremio: %.1f minuti di produzione\n+%s monete  +%s materiali%s" % [
+		line, roundi(result * 100), minutes, fmt(c), fmt(m), record]
+
+
+func finish_minigame_boost(id: String, mult: float, minutes: float, line: String) -> String:
+	# premio = produzione moltiplicata per un po' (se c'è già un bonus, tiene il più forte)
+	minigame_active = false
+	minutes *= 1.0 + tree_value("minigiochi") / 100.0
+	if mult >= boost_mult:
+		boost_mult = mult
+		boost_left = maxf(boost_left, minutes * 60.0)
+	apply_mods()
+	_record(id, mult / 3.0)
+	save_game()
+	return "%s\nProduzione x%.1f per %.0f minuti" % [line, mult, minutes]
 
 
 # ---------------------------------------------------------------- salvataggio e offline
 func save_game() -> void:
 	var data := eco.to_dict()
 	data["tokens"] = tokens
-	data["minigame_best"] = minigame_best
+	data["boost"] = [boost_mult, boost_left]
 	data["meta"] = {
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
 		"city_number": city_number, "region": region,
-		"minigame_ever_unlocked": minigame_ever_unlocked,
+		"minigames_unlocked": minigames_unlocked, "minigame_records": minigame_records,
 	}
 	data["saved_at"] = Time.get_unix_time_from_system()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -164,13 +206,22 @@ func load_game() -> void:
 	region = meta.get("region", "pianura")
 	if not B.REGIONS.has(region):
 		region = "pianura"
-	minigame_ever_unlocked = bool(meta.get("minigame_ever_unlocked", false))
+	minigames_unlocked = []
+	for id in meta.get("minigames_unlocked", []):
+		if B.MINIGAMES.has(id):
+			minigames_unlocked.append(id)
+	minigame_records = {}
+	var rec: Dictionary = meta.get("minigame_records", {})
+	for id in rec:
+		minigame_records[id] = float(rec[id])
+	var bo: Array = data.get("boost", [1.0, 0.0])
+	boost_mult = float(bo[0])
+	boost_left = float(bo[1])
 	apply_mods()
 	if not eco.from_dict(data):
 		pending_message = "Il salvataggio era di una versione vecchia del prototipo: si riparte da zero"
 		return
 	tokens = float(data.get("tokens", tokens_max()))
-	minigame_best = int(data.get("minigame_best", 0))
 	# produzione offline, con un limite di ore
 	var away: float = Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0))
 	away = clampf(away, 0.0, (B.OFFLINE_MAX_HOURS + tree_value("offline")) * 3600.0)
@@ -192,11 +243,13 @@ func reset_game() -> void:
 	prestige_levels = {}
 	city_number = 1
 	region = "pianura"
-	minigame_ever_unlocked = false
+	minigames_unlocked = []
+	minigame_records = {}
+	boost_mult = 1.0
+	boost_left = 0.0
 	apply_mods()
 	eco.reset()
 	tokens = float(tokens_max())
-	minigame_best = 0
 	if FileAccess.file_exists(LOG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_PATH))
 	save_game()
@@ -217,7 +270,7 @@ func apply_mods() -> void:
 	# traduce albero e regione nei modificatori dell'economia
 	var r: Dictionary = B.REGIONS[region]
 	eco.mods = {
-		"prod": 1.0 + tree_value("produzione") / 100.0,
+		"prod": (1.0 + tree_value("produzione") / 100.0) * boost_mult,
 		"cost": maxf(0.1, 1.0 - tree_value("costi") / 100.0),
 		"materials": r["materials"] * (1.0 + tree_value("materiali") / 100.0),
 		"shop": r["shop"],
