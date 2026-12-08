@@ -7,6 +7,7 @@ const CityView = preload("res://scripts/city_view.gd")
 const MinigameMenu = preload("res://scripts/minigame_menu.gd")
 const Economy = preload("res://scripts/economy.gd")
 const PrestigePanel = preload("res://scripts/prestige_panel.gd")
+const Objectives = preload("res://scripts/objectives.gd")
 
 var city: CityView
 
@@ -21,6 +22,9 @@ var _remove_btn: Button
 var _bulldoze_btn: Button
 var _overlay_btn: Button
 var _prestige_btn: Button
+var _obj_labels: Array = []
+var _obj_bars: Array = []
+var _ach_btn: Button
 var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
@@ -115,7 +119,7 @@ func _ready() -> void:
 
 	# --- pannello debug a sinistra (F1 per nasconderlo) ---
 	_debug_box = PanelContainer.new()
-	_debug_box.position = Vector2(10, 60)
+	_debug_box.position = Vector2(10, 330)
 	root.add_child(_debug_box)
 	var dv := VBoxContainer.new()
 	_debug_box.add_child(dv)
@@ -154,6 +158,34 @@ func _ready() -> void:
 	_debug_label = Label.new()
 	_debug_label.add_theme_font_size_override("font_size", 15)
 	dv.add_child(_debug_label)
+
+	# --- obiettivi, in alto a sinistra ---
+	var ob := PanelContainer.new()
+	ob.position = Vector2(10, 50)
+	ob.custom_minimum_size = Vector2(380, 0)
+	root.add_child(ob)
+	var ov := VBoxContainer.new()
+	ob.add_child(ov)
+	var ot := Label.new()
+	ot.text = "Obiettivi"
+	ot.add_theme_font_size_override("font_size", 20)
+	ov.add_child(ot)
+	for i in B.OBJECTIVES_ACTIVE:
+		var l := Label.new()
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(370, 0)
+		l.add_theme_font_size_override("font_size", 15)
+		ov.add_child(l)
+		var bar := ProgressBar.new()
+		bar.max_value = 1.0
+		bar.custom_minimum_size = Vector2(370, 10)
+		bar.show_percentage = false
+		ov.add_child(bar)
+		_obj_labels.append(l)
+		_obj_bars.append(bar)
+	_ach_btn = Button.new()
+	_ach_btn.pressed.connect(_open_achievements)
+	ov.add_child(_ach_btn)
 
 	# --- prestige, in alto a destra ---
 	_prestige_btn = Button.new()
@@ -235,6 +267,32 @@ func _on_reset_pressed() -> void:
 	city.set_mode(CityView.Mode.SELECT)
 
 
+func _open_achievements() -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.08, 0.1, 0.14, 0.9)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var v := VBoxContainer.new()
+	v.position = Vector2(60, 40)
+	overlay.add_child(v)
+	var t := Label.new()
+	t.text = "Traguardi permanenti: ognuno dà +%d%% a tutta la produzione, anche dopo il prestige" % roundi(B.ACHIEVEMENT_BONUS * 100)
+	t.add_theme_font_size_override("font_size", 22)
+	v.add_child(t)
+	for id in Objectives.ACHIEVEMENTS:
+		var l := Label.new()
+		var got: bool = Game.obj.achievements.has(id)
+		l.text = "%s  %s - %s" % ["[fatto]" if got else "[  ]", Objectives.ACHIEVEMENTS[id][0], Objectives.ACHIEVEMENTS[id][1]]
+		l.modulate = Color(0.6, 1, 0.6) if got else Color(1, 1, 1, 0.6)
+		v.add_child(l)
+	var close := Button.new()
+	close.text = "Chiudi"
+	close.custom_minimum_size = Vector2(200, 44)
+	close.pressed.connect(overlay.queue_free)
+	v.add_child(close)
+	add_child(overlay)
+
+
 func _open_prestige() -> void:
 	city.set_mode(CityView.Mode.SELECT)
 	add_child(PrestigePanel.new())
@@ -298,6 +356,12 @@ func _refresh() -> void:
 		_minigame_btn.disabled = true
 	if Game.boost_left > 0.0:
 		_res_label.text += "    Bonus lotteria x%.1f (%s)" % [Game.boost_mult, Game.fmt_time(Game.boost_left)]
+
+	for i in _obj_labels.size():
+		if i < Game.obj.active.size():
+			_obj_labels[i].text = Game.obj.active[i]["text"]
+			_obj_bars[i].value = Game.obj.progress_of(Game, i)
+	_ach_btn.text = "Traguardi %d/%d" % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()]
 
 	_refresh_info()
 

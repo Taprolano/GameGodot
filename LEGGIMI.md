@@ -46,7 +46,10 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 
 - **Prestige** (pulsante in alto a destra): dopo aver comprato 3 quartieri puoi fondare una nuova città in un'altra regione. Si riparte da zero, ma si guadagnano punti prestigio (crescono con le monete guadagnate, con rendimenti decrescenti) da spendere in 8 bonus permanenti. 4 regioni: Pianura (normale), Costa (negozi +25%), Montagna (materiali +50%, solo 3 quartieri), Collina (+10 felicità). Restano: punti, bonus, minigiochi sbloccati e record.
 
-Non ci sono ancora: altri minigiochi, obiettivi, abitanti che camminano, suoni, modelli 3D veri.
+- **Obiettivi** (in alto a sinistra): 3 compiti alla volta, per esempio "Costruisci 3 edifici: Casa". Il premio è qualche minuto di produzione oppure un gettone. Crescono man mano che ne completi.
+- **Traguardi permanenti** (pulsante Traguardi): 12 traguardi; ognuno dà +2% a tutta la produzione per sempre, anche dopo il prestige.
+
+Non ci sono ancora: modelli 3D veri, abitanti, suoni, monumenti delle regioni.
 
 ## Dove cambiare i numeri
 
@@ -76,6 +79,7 @@ Per provarli velocemente:
 | `scripts/hud.gd` | Interfaccia: barre, pulsanti, pannelli |
 | `scripts/minigame_menu.gd` | Elenco dei minigiochi |
 | `scripts/minigames/` | I 10 minigiochi; `mg_base.gd` è la parte comune |
+| `scripts/objectives.gd` | Obiettivi e traguardi |
 | `scripts/prestige_panel.gd` | Finestra del prestige: nuova città e bonus permanenti |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
 | `tools/simulate.gd` | Simulatore per le curve |

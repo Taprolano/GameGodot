@@ -8,6 +8,7 @@ signal notify(text: String)  # messaggio breve da mostrare a schermo
 
 const Economy = preload("res://scripts/economy.gd")
 const B = preload("res://scripts/balance.gd")
+const Objectives = preload("res://scripts/objectives.gd")
 const SAVE_PATH := "user://save.json"
 const LOG_PATH := "user://curva.csv"
 
@@ -27,6 +28,9 @@ var prestige_levels := {}      # nodo dell'albero -> livello comprato
 var city_number := 1           # quante città hai fondato (1 = la prima)
 var region := "pianura"
 
+var obj: Objectives = Objectives.new()   # obiettivi e traguardi
+
+var _objective_timer := 0.0
 var _autosave_timer := 0.0
 var _log_timer := 0.0
 
@@ -49,6 +53,14 @@ func _process(delta: float) -> void:
 			boost_mult = 1.0
 			apply_mods()
 			notify.emit("Il bonus della lotteria è finito")
+	_objective_timer += delta
+	if _objective_timer >= 1.0:
+		_objective_timer = 0.0
+		var had := obj.achievements.size()
+		for msg in obj.update(self):
+			notify.emit(msg)
+		if obj.achievements.size() != had:
+			apply_mods()
 	_autosave_timer += delta
 	if _autosave_timer >= 10.0:
 		_autosave_timer = 0.0
@@ -145,6 +157,7 @@ func _record(id: String, result: float) -> String:
 func finish_minigame(id: String, result: float, line: String) -> String:
 	# premio = minuti della produzione attuale (monete e materiali) * risultato
 	minigame_active = false
+	obj.minigames_played += 1
 	var minutes := result * B.MINIGAME_MAX_MINUTES * (1.0 + tree_value("minigiochi") / 100.0)
 	var c := eco.coins_rate * 60.0 * minutes
 	var m := eco.materials_rate * 60.0 * minutes
@@ -159,6 +172,7 @@ func finish_minigame(id: String, result: float, line: String) -> String:
 func finish_minigame_boost(id: String, mult: float, minutes: float, line: String) -> String:
 	# premio = produzione moltiplicata per un po' (se c'è già un bonus, tiene il più forte)
 	minigame_active = false
+	obj.minigames_played += 1
 	minutes *= 1.0 + tree_value("minigiochi") / 100.0
 	if mult >= boost_mult:
 		boost_mult = mult
@@ -178,6 +192,7 @@ func save_game() -> void:
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
 		"city_number": city_number, "region": region,
 		"minigames_unlocked": minigames_unlocked, "minigame_records": minigame_records,
+		"objectives": obj.to_dict(),
 	}
 	data["saved_at"] = Time.get_unix_time_from_system()
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -214,6 +229,7 @@ func load_game() -> void:
 	var rec: Dictionary = meta.get("minigame_records", {})
 	for id in rec:
 		minigame_records[id] = float(rec[id])
+	obj.from_dict(meta.get("objectives", {}))
 	var bo: Array = data.get("boost", [1.0, 0.0])
 	boost_mult = float(bo[0])
 	boost_left = float(bo[1])
@@ -245,6 +261,7 @@ func reset_game() -> void:
 	region = "pianura"
 	minigames_unlocked = []
 	minigame_records = {}
+	obj = Objectives.new()
 	boost_mult = 1.0
 	boost_left = 0.0
 	apply_mods()
@@ -270,7 +287,7 @@ func apply_mods() -> void:
 	# traduce albero e regione nei modificatori dell'economia
 	var r: Dictionary = B.REGIONS[region]
 	eco.mods = {
-		"prod": (1.0 + tree_value("produzione") / 100.0) * boost_mult,
+		"prod": (1.0 + tree_value("produzione") / 100.0) * boost_mult * obj.achievement_mult(),
 		"cost": maxf(0.1, 1.0 - tree_value("costi") / 100.0),
 		"materials": r["materials"] * (1.0 + tree_value("materiali") / 100.0),
 		"shop": r["shop"],
@@ -297,6 +314,7 @@ func do_prestige(new_region: String) -> bool:
 	prestige_points += gain
 	city_number += 1
 	region = new_region
+	obj.reset_active()
 	apply_mods()
 	eco.reset()
 	tokens = float(tokens_max())

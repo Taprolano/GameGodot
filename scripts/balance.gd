@@ -309,3 +309,12 @@ const DRONE_DURATION := 45.0
 # Consegne in bici
 const BIKE_DELIVERIES := 4
 const BIKE_DURATION := 60.0
+
+
+# ===== Obiettivi e traguardi ===============================================
+const OBJECTIVES_ACTIVE := 3
+# Premi degli obiettivi: minuti di produzione oppure gettoni minigioco.
+const OBJECTIVE_REWARD_MINUTES := 3.0
+const OBJECTIVE_REWARD_TOKENS := 1
+# Ogni traguardo permanente dà questo bonus a tutta la produzione (resta dopo il prestige).
+const ACHIEVEMENT_BONUS := 0.02   # +2%
