@@ -18,13 +18,16 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Il minigioco entra nella scena prima di questa riga: con set_anchors_preset
+	# Godot manterrebbe la grandezza attuale (zero) e la schermata resterebbe invisibile.
+	# set_anchors_and_offsets_preset invece la allarga a tutto lo schermo.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_rng.randomize()
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.1, 0.12, 0.18, 0.92)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
@@ -46,7 +49,7 @@ func _ready() -> void:
 	_area.add_child(ground)
 
 	_status = Label.new()
-	_status.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_status.offset_top = 15
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_font_size_override("font_size", 26)
