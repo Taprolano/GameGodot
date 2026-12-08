@@ -24,7 +24,8 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 | Togliere strade | pulsante Ruspa, poi clic o trascina (rimborso completo) |
 | Vista a colori (felicità, energia, collegamenti) | V o pulsante Vista |
 | Annullare costruzione o spostamento | Esc |
-| Mostrare/nascondere il pannello debug | F1 |
+| Mostrare/nascondere il pannello debug (nascosto all'avvio) | F1 |
+| Potenziare l'edificio selezionato | U |
 
 ## Cosa c'è dentro
 

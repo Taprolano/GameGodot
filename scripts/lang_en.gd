@@ -395,4 +395,5 @@ const EN := {
 	"Sblocca il Grattacielo panoramico: moltissime monete": "Unlocks the Panoramic skyscraper: tons of coins",
 	"Potenzia (U): ": "Upgrade (U): ",
 	"Trasforma in viale (U): ": "Turn into avenue (U): ",
+	"DEBUG (F1 mostra/nasconde)": "DEBUG (F1 shows/hides)",
 }

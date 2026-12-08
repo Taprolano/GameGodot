@@ -60,9 +60,11 @@ func _ready() -> void:
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(bottom)
-	var hb := HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 8)
+	# va a capo da solo quando i pulsanti non stanno in una riga (con tutto sbloccato sono tanti)
+	var hb := HFlowContainer.new()
+	hb.alignment = FlowContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("h_separation", 8)
+	hb.add_theme_constant_override("v_separation", 6)
 	bottom.add_child(hb)
 	var sel_btn := Button.new()
 	sel_btn.text = tr("Seleziona\n(Esc)")
@@ -130,11 +132,12 @@ func _ready() -> void:
 	# --- pannello debug a sinistra (F1 per nasconderlo) ---
 	_debug_box = PanelContainer.new()
 	_debug_box.position = Vector2(10, 330)
+	_debug_box.visible = false   # F1 per mostrarlo
 	root.add_child(_debug_box)
 	var dv := VBoxContainer.new()
 	_debug_box.add_child(dv)
 	var dt := Label.new()
-	dt.text = tr("DEBUG (F1 nasconde)")
+	dt.text = tr("DEBUG (F1 mostra/nasconde)")
 	dv.add_child(dt)
 	var speed_row := HBoxContainer.new()
 	dv.add_child(speed_row)
