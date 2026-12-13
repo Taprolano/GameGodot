@@ -17,7 +17,7 @@ const STEPS := [
 	["Guarda i bonus", "Premi Esc per smettere di costruire, poi clicca il tuo negozio: a destra vedi quanto produce e tutti i bonus e malus.", "select_shop"],
 	["Potenzia", "Nello stesso pannello ci sono i potenziamenti: 3 rami da 5 gradi. Ogni grado vale per tutti gli edifici di quel tipo, anche quelli che costruirai dopo, e chi completa un ramo cambia aspetto. Compra un grado.", "upgrade"],
 	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere monete. I traguardi danno +2% di produzione per sempre.", ""],
-	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la segheria (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
+	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la fabbrica (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
 	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
 	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto: cliccalo prima che sparisca per giocare un minigioco e avere minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate.", ""],
 	["Il prestige", "Quando hai comprato 3 quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],

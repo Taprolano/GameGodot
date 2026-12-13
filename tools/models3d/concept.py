@@ -4,8 +4,8 @@ Parte da un'immagine bianca, quindi il disegno e' nuovo (non copia nessun modell
 Le immagini finiscono in output\\incremetropolis_3d\\<nome>_sNNNN_00001_.png.
 
 Uso (da K:\\GameGodot, con ComfyUI aperto):
-  python tools\\models3d\\concept.py segheria_base            -> 4 varianti (semi diversi)
-  python tools\\models3d\\concept.py segheria_base --seeds 7,8
+  python tools\\models3d\\concept.py fabbrica_base            -> 4 varianti (semi diversi)
+  python tools\\models3d\\concept.py fabbrica_base --seeds 7,8
 
 Serve solo Python 3.
 """
@@ -32,10 +32,10 @@ STYLE = (
 )
 
 CONCEPTS = {
-    "segheria_base": "A modern industrial sawmill: a steel-clad warehouse with a low pitched "
-                     "metal roof and a large roll-up door, a conveyor belt carrying logs into the "
-                     "building, a yard with stacked logs and wrapped packages of sawn lumber on "
-                     "pallets, a small yellow forklift.",
+    "fabbrica_base": "A modern factory: a long industrial hall with a sawtooth roof with "
+                     "glass skylights, light grey metal walls, a loading dock with two roll-up "
+                     "doors, one short chimney, stacked crates and pallets in the yard and a "
+                     "small yellow forklift.",
 }
 
 NEGATIVE = ("photo, realistic, text, letters, watermark, blurry, people, cars, "

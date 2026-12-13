@@ -1045,7 +1045,7 @@ func _describe(type: String) -> String:
 				roundi(d["customer_bonus"] * 100), d["customer_range"]]
 	if d.has("materials"):
 		if d["cluster_bonus"] > 0.0:
-			t += tr("Produce materiali. +%d%% per ogni altra segheria accanto. ") % roundi(d["cluster_bonus"] * 100)
+			t += tr("Produce materiali. +%d%% per ogni altra fabbrica accanto. ") % roundi(d["cluster_bonus"] * 100)
 		else:
 			t += tr("Produce materiali. ")
 	if d.has("energy"):

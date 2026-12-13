@@ -93,14 +93,14 @@ const BUILDINGS := {
 		"competition_malus": 0.15, "competition_radius": 2, "competition_min": 0.4,
 	},
 	"segheria": {
-		"name": "Segheria", "category": "Produttivo",
+		"name": "Fabbrica", "category": "Produttivo",
 		"color": Color(0.70, 0.50, 0.32), "height": 1.0,
 		"cost_coins": 1000.0, "cost_materials": 0.0, "build_growth": 1.25,
 		"upgrade_coins": 600.0, "upgrade_materials": 10.0, "upgrade_growth": 1.2,
 		"branch_coins": 800.0, "branch_materials": 10.0,
 		"unlock_total": 5000.0,
 		"materials": 0.5, "workers": 4.0, "energy_use": 3.0,
-		# zona industriale: +15% per ogni altra segheria nei lotti accanto
+		# zona industriale: +15% per ogni altra fabbrica nei lotti accanto
 		"cluster_bonus": 0.15,
 		# abbassa la felicità delle case entro 2 lotti
 		"unhappiness": 15.0, "unhappiness_radius": 2,
@@ -209,7 +209,7 @@ const BRANCHES := {
 	],
 	"segheria": [
 		{"name": "Più materiali", "desc": "+%s%% materiali", "stat": "materials", "step": 0.25, "pct": true},
-		{"name": "Zona industriale", "desc": "+%s%% bonus per segheria vicina", "stat": "cluster", "step": 0.05, "pct": true},
+		{"name": "Zona industriale", "desc": "+%s%% bonus per fabbrica vicina", "stat": "cluster", "step": 0.05, "pct": true},
 		{"name": "Meno rumore", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 3.0},
 	],
 	"centrale": [
