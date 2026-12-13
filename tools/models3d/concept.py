@@ -1,11 +1,11 @@
 """Crea con Qwen-Image-Edit (ComfyUI aperto sul PC) le immagini di partenza dei modelli 3D.
 
 Parte da un'immagine bianca, quindi il disegno e' nuovo (non copia nessun modello).
-Le immagini finiscono in output\\incremetropolis_3d\\<nome>_sNNNN_00001_.png.
+Le immagini finiscono in output\\incremetropolis_3d_v2\\<nome>_sNNNN_00001_.png.
 
 Uso (da K:\\GameGodot, con ComfyUI aperto):
-  python tools\\models3d\\concept.py fabbrica_base            -> 4 varianti (semi diversi)
-  python tools\\models3d\\concept.py fabbrica_base --seeds 7,8
+  python tools\\models3d\\concept.py all                -> tutti gli edifici, 3 varianti
+  python tools\\models3d\\concept.py casa_base negozio_base --seeds 7,8
 
 Serve solo Python 3.
 """
@@ -21,21 +21,42 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "ui", "comfy"))
 import run_icons as ri  # noqa: E402
 
-ri.SUBFOLDER = "incremetropolis_3d"
+ri.SUBFOLDER = "incremetropolis_3d_v2"
 SIZE = 1024
 
 STYLE = (
-    "A single stylized 3D game building on its own square lot, isometric three-quarter "
-    "view from above, the whole building visible and centered, soft even studio light, "
-    "bright cheerful colors, clean simple shapes with some small details, plain pure "
-    "white background, no ground plane, no shadow on the background, no text, no people."
+    "A single stylized 3D game building on its own square lot, modern and realistic in "
+    "shape, isometric three-quarter view from above, the whole lot visible and centered, "
+    "soft even studio light. Vivid saturated colors, the main color is {color}, with a "
+    "subtle cyberpunk touch: a few thin glowing neon accent strips and small screens. "
+    "Clean shapes with some small details, plain pure white background, no shadow on "
+    "the background, no text, no letters, no people."
 )
 
+# descrizioni confermate da Mauro il 13 dic; colore principale diverso per tipo
 CONCEPTS = {
-    "fabbrica_base": "A modern factory: a long industrial hall with a sawtooth roof with "
-                     "glass skylights, light grey metal walls, a loading dock with two roll-up "
-                     "doors, one short chimney, stacked crates and pallets in the yard and a "
-                     "small yellow forklift.",
+    "casa_base": ("A modern two-storey family house with a small garden and a hedge.",
+                  "warm orange"),
+    "negozio_base": ("A modern shop with a large glass shop window, an awning and a blank sign.",
+                     "hot pink"),
+    "fabbrica_base": ("A modern factory: a long industrial hall with a glass skylight roof, "
+                      "a loading dock with two roll-up doors, one short chimney, stacked "
+                      "crates and pallets in the yard and a small forklift.", "golden yellow"),
+    "centrale_base": ("A modern power plant: a compact turbine building with two cooling "
+                      "towers releasing white steam and a small electrical substation.",
+                      "electric purple"),
+    "parco_base": ("A city park: lawn, trees, winding paths and benches.", "fresh green"),
+    "campo_solare_base": ("A solar farm: neat rows of solar panels on a lawn with a small "
+                          "inverter cabin.", "bright blue"),
+    "torre_acqua_base": ("A modern concrete water tower with a large tank on top.", "cyan"),
+    "porto_base": ("A container port quay: a ship-to-shore crane and stacks of shipping "
+                   "containers by the water's edge.", "red"),
+    "raffineria_base": ("A refinery: round storage tanks, pipes and one tall "
+                        "distillation column.", "bright orange and white"),
+    "piazza_base": ("A market square with market stalls with colorful awnings and a "
+                    "fountain in the middle.", "sunny yellow and teal"),
+    "belvedere_base": ("A glass skyscraper with an observation terrace at the top.",
+                       "deep violet and blue"),
 }
 
 NEGATIVE = ("photo, realistic, text, letters, watermark, blurry, people, cars, "
@@ -53,8 +74,8 @@ def white_png(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("name", choices=sorted(CONCEPTS))
-    ap.add_argument("--seeds", default="11,22,33,44")
+    ap.add_argument("names", nargs="+", help="nomi da CONCEPTS oppure all")
+    ap.add_argument("--seeds", default="11,22,33")
     a = ap.parse_args()
     try:
         urllib.request.urlopen(ri.SERVER + "/system_stats", timeout=5)
@@ -64,14 +85,20 @@ def main():
     if not os.path.exists(blank):
         white_png(blank)
     img = ri.upload(blank)
-    ri.PROMPT = CONCEPTS[a.name] + " " + STYLE
+    names = list(CONCEPTS) if a.names == ["all"] else a.names
+    for n in names:
+        if n not in CONCEPTS:
+            sys.exit("Nome sconosciuto: " + n)
     ri.NEGATIVE = NEGATIVE
     seeds = [int(s) for s in a.seeds.split(",")]
+    jobs = [(s, n) for s in seeds for n in names]  # prima un'immagine per edificio, poi le altre
     t0 = time.time()
-    for i, s in enumerate(seeds, 1):
-        pid = ri.queue(ri.graph(img, "%s_s%04d" % (a.name, s), False, s))
+    for i, (s, n) in enumerate(jobs, 1):
+        desc, color = CONCEPTS[n]
+        ri.PROMPT = desc + " " + STYLE.format(color=color)
+        pid = ri.queue(ri.graph(img, "%s_s%04d" % (n, s), False, s))
         st = ri.wait(pid)
-        print("[%d/%d] seme %d: %s (%.0f s)" % (i, len(seeds), s, st, time.time() - t0), flush=True)
+        print("[%d/%d] %s seme %d: %s (%.0f s)" % (i, len(jobs), n, s, st, time.time() - t0), flush=True)
     print("Fatto. Immagini in output\\" + ri.SUBFOLDER)
 
 
