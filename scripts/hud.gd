@@ -13,247 +13,80 @@ const SpecPanel = preload("res://scripts/spec_panel.gd")
 
 var city: CityView
 
-var _res_label: Label
-var _build_buttons := {}   # tipo -> Button
+# barra delle risorse
+var _res := {}             # chiave -> Label (valore) ; chiave_rate -> Label (al secondo)
+var _region_label: Label
+var _boost_chip: PanelContainer
+var _boost_sep: Control
+# barra di costruzione
+var _build_buttons := {}   # tipo -> Button (con meta "icon", "name", "cost", "lock")
 var _minigame_btn: Button
-var _info_title: Label
-var _info_text: Label
-var _upgrade_btn: Button
-var _move_btn: Button
-var _remove_btn: Button
 var _bulldoze_btn: Button
 var _overlay_btn: Button
+# pannello a destra
+var _info_icon: TextureRect
+var _info_title: Label
+var _info_text: Label
+var _info_sections: VBoxContainer
+var _upgrade_btn: Button
+var _upgrade_cost: Label
+var _upgrade_title: Label
+var _move_btn: Button
+var _remove_btn: Button
+var _district_btn: Button
+var _actions_row: HBoxContainer
+var _vis := {}   # pulsanti del pannello a destra che devono essere visibili
+# in alto a destra
 var _prestige_btn: Button
+var _prestige_badge: PanelContainer
+var _prestige_ready_btn: Button
+var _spec_btn: Button
+var _spec_badge: PanelContainer
+var _spec_lock: PanelContainer
+# obiettivi
 var _obj_labels: Array = []
 var _obj_bars: Array = []
 var _ach_btn: Button
 var _tutorial: Tutorial
-var _spec_btn: Button
-var _vis := {}   # pulsanti del pannello a destra che devono essere visibili
-var _district_btn: Button
 var _debug_box: PanelContainer
 var _debug_label: Label
-var _notice: Label
+var _notice: PanelContainer
+var _notice_label: Label
+var _ach_overlay: Control
 var _notice_time := 0.0
 var _refresh_timer := 0.0
 
 
+## Disposizione e stile dal mockup "HUD di gioco" del canvas di design (1600x900):
+## barra risorse in alto a sinistra, pulsanti icona in alto a destra, obiettivi a sinistra,
+## tutorial al centro, pannello edificio a destra, barra di costruzione in basso.
 func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var theme := Theme.new()
-	theme.default_font_size = 18
-	root.theme = theme
 	add_child(root)
 
-	# --- barra risorse in alto ---
-	var top := PanelContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	root.add_child(top)
-	_res_label = Label.new()
-	_res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_res_label)
-
-	# --- barra costruzione in basso ---
-	var bottom := PanelContainer.new()
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	root.add_child(bottom)
-	# va a capo da solo quando i pulsanti non stanno in una riga (con tutto sbloccato sono tanti)
-	var hb := HFlowContainer.new()
-	hb.alignment = FlowContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("h_separation", 8)
-	hb.add_theme_constant_override("v_separation", 6)
-	bottom.add_child(hb)
-	var sel_btn := Button.new()
-	sel_btn.text = tr("Seleziona\n(Esc)")
-	sel_btn.custom_minimum_size = Vector2(110, 64)
-	sel_btn.pressed.connect(func(): city.set_mode(CityView.Mode.SELECT))
-	hb.add_child(sel_btn)
-	for type in B.BUILD_ORDER:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(130, 64)
-		b.toggle_mode = true
-		b.pressed.connect(_on_build_pressed.bind(type))
-		hb.add_child(b)
-		_build_buttons[type] = b
-	_bulldoze_btn = Button.new()
-	_bulldoze_btn.text = tr("Ruspa\n(togli strade)")
-	_bulldoze_btn.toggle_mode = true
-	_bulldoze_btn.custom_minimum_size = Vector2(120, 64)
-	_bulldoze_btn.pressed.connect(func(): city.set_mode(CityView.Mode.BULLDOZE))
-	hb.add_child(_bulldoze_btn)
-	_overlay_btn = Button.new()
-	_overlay_btn.custom_minimum_size = Vector2(140, 64)
-	_overlay_btn.pressed.connect(func(): city.cycle_overlay())
-	hb.add_child(_overlay_btn)
-	_minigame_btn = Button.new()
-	_minigame_btn.custom_minimum_size = Vector2(170, 64)
-	_minigame_btn.pressed.connect(_on_minigame_pressed)
-	hb.add_child(_minigame_btn)
-
-	# --- pannello informazioni a destra ---
-	var info := PanelContainer.new()
-	info.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	info.grow_vertical = Control.GROW_DIRECTION_END
-	info.offset_top = 190
-	info.offset_right = -10
-	info.custom_minimum_size = Vector2(330, 0)
-	root.add_child(info)
-	var iv := VBoxContainer.new()
-	info.add_child(iv)
-	_info_title = Label.new()
-	_info_title.add_theme_font_size_override("font_size", 22)
-	iv.add_child(_info_title)
-	# i pulsanti stanno sopra il testo, così non si spostano quando il testo cambia lunghezza
-	_upgrade_btn = Button.new()
-	_upgrade_btn.custom_minimum_size = Vector2(0, 52)
-	_upgrade_btn.add_theme_font_size_override("font_size", 18)
-	_upgrade_btn.pressed.connect(func(): Game.upgrade(city.selected))
-	iv.add_child(_upgrade_btn)
-	_move_btn = Button.new()
-	_move_btn.text = tr("Sposta (gratis)")
-	_move_btn.pressed.connect(func(): city.set_mode(CityView.Mode.MOVE))
-	iv.add_child(_move_btn)
-	_remove_btn = Button.new()
-	_remove_btn.text = tr("Togli strada (rimborso completo)")
-	_remove_btn.pressed.connect(func(): Game.remove_road(city.selected))
-	iv.add_child(_remove_btn)
-	_district_btn = Button.new()
-	_district_btn.pressed.connect(func(): Game.buy_district(Game.eco.district_of(city.selected)))
-	iv.add_child(_district_btn)
-	_info_text = Label.new()
-	_info_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_text.custom_minimum_size = Vector2(310, 0)
-	iv.add_child(_info_text)
-
-	# --- pannello debug a sinistra (F1 per nasconderlo) ---
-	_debug_box = PanelContainer.new()
-	_debug_box.position = Vector2(10, 330)
-	_debug_box.visible = false   # F1 per mostrarlo
-	root.add_child(_debug_box)
-	var dv := VBoxContainer.new()
-	_debug_box.add_child(dv)
-	var dt := Label.new()
-	dt.text = tr("DEBUG (F1 mostra/nasconde)")
-	dv.add_child(dt)
-	var speed_row := HBoxContainer.new()
-	dv.add_child(speed_row)
-	for s in [1.0, 10.0, 100.0]:
-		var sb := Button.new()
-		sb.text = "x%d" % int(s)
-		sb.pressed.connect(_set_speed.bind(s))
-		speed_row.add_child(sb)
-	var row2 := HBoxContainer.new()
-	dv.add_child(row2)
-	var add_c := Button.new()
-	add_c.text = tr("+1000 monete")
-	add_c.pressed.connect(func(): Game.eco.add_coins(1000.0))
-	row2.add_child(add_c)
-	var add_m := Button.new()
-	add_m.text = tr("+100 materiali")
-	add_m.pressed.connect(_on_add_materials)
-	row2.add_child(add_m)
-	var tut := Button.new()
-	tut.text = tr("Rifai il tutorial")
-	tut.pressed.connect(func(): _tutorial.restart())
-	dv.add_child(tut)
-	var mg_all := Button.new()
-	mg_all.text = tr("Sblocca minigiochi + gettoni")
-	mg_all.pressed.connect(_on_debug_minigames)
-	dv.add_child(mg_all)
-	var rich := Button.new()
-	rich.text = tr("x100 tutto (prova prestige)")
-	rich.pressed.connect(_on_debug_rich)
-	dv.add_child(rich)
-	var reset := Button.new()
-	reset.text = tr("Azzera partita")
-	reset.pressed.connect(_on_reset_pressed)
-	dv.add_child(reset)
-	_debug_label = Label.new()
-	_debug_label.add_theme_font_size_override("font_size", 15)
-	dv.add_child(_debug_label)
-
-	# --- obiettivi, in alto a sinistra ---
-	var ob := PanelContainer.new()
-	ob.position = Vector2(10, 50)
-	ob.custom_minimum_size = Vector2(380, 0)
-	root.add_child(ob)
-	var ov := VBoxContainer.new()
-	ob.add_child(ov)
-	var ot := Label.new()
-	ot.text = tr("Obiettivi")
-	ot.add_theme_font_size_override("font_size", 20)
-	ov.add_child(ot)
-	for i in B.OBJECTIVES_ACTIVE:
-		var l := Label.new()
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(370, 0)
-		l.add_theme_font_size_override("font_size", 15)
-		ov.add_child(l)
-		var bar := ProgressBar.new()
-		bar.max_value = 1.0
-		bar.custom_minimum_size = Vector2(370, 10)
-		bar.show_percentage = false
-		ov.add_child(bar)
-		_obj_labels.append(l)
-		_obj_bars.append(bar)
-	_ach_btn = Button.new()
-	_ach_btn.pressed.connect(_open_achievements)
-	ov.add_child(_ach_btn)
-
-	# --- menu principale, in alto a destra ---
-	var menu_btn := Button.new()
-	menu_btn.text = tr("Menu")
-	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	menu_btn.offset_left = -340
-	menu_btn.offset_right = -240
-	menu_btn.offset_top = 50
-	menu_btn.offset_bottom = 110
-	menu_btn.pressed.connect(func():
-		Game.save_game()
-		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
-	root.add_child(menu_btn)
-
-	# --- prestige, in alto a destra ---
-	_prestige_btn = Button.new()
-	_prestige_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_prestige_btn.offset_left = -230
-	_prestige_btn.offset_right = -10
-	_prestige_btn.offset_top = 50
-	_prestige_btn.offset_bottom = 110
-	_prestige_btn.pressed.connect(_open_prestige)
-	root.add_child(_prestige_btn)
-
-	# --- specializzazioni, sotto il prestige ---
-	_spec_btn = Button.new()
-	_spec_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_spec_btn.offset_left = -230
-	_spec_btn.offset_right = -10
-	_spec_btn.offset_top = 120
-	_spec_btn.offset_bottom = 180
-	_spec_btn.pressed.connect(func():
-		city.set_mode(CityView.Mode.SELECT)
-		add_child(SpecPanel.new()))
-	root.add_child(_spec_btn)
+	_build_resource_bar(root)
+	_build_top_right(root)
+	_build_objectives(root)
+	_build_info_panel(root)
+	_build_build_bar(root)
+	_build_debug(root)
 
 	# --- tutorial ---
 	_tutorial = Tutorial.new()
 	_tutorial.city = city
 	root.add_child(_tutorial)
 
-	# --- avvisi ---
-	_notice = Label.new()
-	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice.position.y = 60
-	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_theme_font_size_override("font_size", 22)
-	_notice.add_theme_color_override("font_outline_color", Color.BLACK)
-	_notice.add_theme_constant_override("outline_size", 6)
+	# --- avvisi: pillola scura sopra la barra di costruzione ---
+	_notice = PanelContainer.new()
+	_notice.theme_type_variation = "ToastPanel"
 	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice.modulate.a = 0.0
+	_notice_label = Ui.label("", "ToastLabel")
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice.add_child(_notice_label)
 	root.add_child(_notice)
 
 	Game.notify.connect(_show_notice)
@@ -266,10 +99,384 @@ func _ready() -> void:
 	_refresh()
 
 
+# ---------------------------------------------------------------- costruzione dell'interfaccia
+func _build_resource_bar(root: Control) -> void:
+	var bar := PanelContainer.new()
+	bar.theme_type_variation = "HudBar"
+	bar.position = Vector2(16, 16)
+	bar.custom_minimum_size = Vector2(0, 60)
+	root.add_child(bar)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	bar.add_child(h)
+	var region := Ui.icon_row(Ui.REGION_ICON.get(Game.region, "plains"), "", "", 28, 8)
+	_region_label = region.get_child(1)
+	_region_label.add_theme_font_override("font", Ui.font("Fredoka", 600))
+	_region_label.add_theme_font_size_override("font_size", 18)
+	h.add_child(region)
+	for item in [["coins", "coins", tr("Monete")], ["materials", "materials", tr("Materiali")],
+			["citizens", "residents", tr("Abitanti")], ["energy", "energy", tr("Energia")],
+			["happiness", "happiness", tr("Felicità")]]:
+		var sep := VSeparator.new()
+		sep.custom_minimum_size = Vector2(2, 32)
+		h.add_child(sep)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.tooltip_text = item[2]
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		h.add_child(row)
+		var ic := TextureRect.new()
+		ic.texture = Ui.icon(item[1], 28)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ic)
+		var val := Ui.label("", "HudNumber")
+		val.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(val)
+		_res[item[0]] = val
+		if item[0] in ["coins", "materials", "citizens"]:
+			var sub := Ui.label("", "SmallPositive" if item[0] != "citizens" else "SmallLabel")
+			sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(sub)
+			_res[item[0] + "_rate"] = sub
+	_boost_chip = Ui.chip("", "warn", "clock")
+	h.add_child(_boost_chip)
+
+
+func _icon_button(root: Control, icon_name: String, x_from_right: float) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = "IconButton"
+	b.icon = Ui.icon(icon_name, 32)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(56, 56)
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_left = -x_from_right - 56
+	b.offset_right = -x_from_right
+	b.offset_top = 18
+	b.offset_bottom = 74
+	root.add_child(b)
+	return b
+
+
+func _build_top_right(root: Control) -> void:
+	var menu_btn := _icon_button(root, "menu", 16 + 66 * 2)
+	menu_btn.tooltip_text = tr("Menu")
+	menu_btn.pressed.connect(func():
+		Game.save_game()
+		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	_prestige_btn = _icon_button(root, "prestige", 16 + 66)
+	_prestige_btn.pressed.connect(_open_prestige)
+	_prestige_badge = Ui.badge(_prestige_btn)
+	# stato speciale "Nuova città pronta!": pulsante viola largo, con alone giallo
+	_prestige_ready_btn = Ui.button("", "PrestigeButton", "prestige", 56, 28)
+	_prestige_ready_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_prestige_ready_btn.add_theme_font_size_override("font_size", 16)
+	var glow: StyleBoxFlat = _prestige_ready_btn.get_theme_stylebox("normal").duplicate()
+	glow.shadow_color = Color(Ui.HIGHLIGHT, 0.85)
+	glow.shadow_size = 10
+	_prestige_ready_btn.add_theme_stylebox_override("normal", glow)
+	_prestige_ready_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_prestige_ready_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_prestige_ready_btn.offset_right = -16 - 66
+	_prestige_ready_btn.offset_left = -16 - 66 - 260
+	_prestige_ready_btn.offset_top = 18
+	_prestige_ready_btn.pressed.connect(_open_prestige)
+	root.add_child(_prestige_ready_btn)
+	_spec_btn = _icon_button(root, "specpoints", 16)
+	_spec_btn.pressed.connect(func():
+		city.set_mode(CityView.Mode.SELECT)
+		add_child(SpecPanel.new()))
+	_spec_badge = Ui.badge(_spec_btn)
+	_spec_lock = Ui.badge(_spec_btn, "lock")
+
+
+func _build_objectives(root: Control) -> void:
+	var ob := PanelContainer.new()
+	ob.position = Vector2(16, 92)
+	ob.custom_minimum_size = Vector2(340, 0)
+	root.add_child(ob)
+	var ov := VBoxContainer.new()
+	ov.add_theme_constant_override("separation", 14)
+	ob.add_child(ov)
+	ov.add_child(Ui.icon_row("objectives", tr("Obiettivi"), "SubtitleLabel", 28))
+	for i in B.OBJECTIVES_ACTIVE:
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 6)
+		ov.add_child(box)
+		var l := Ui.label("", "StrongLabel", true)
+		l.custom_minimum_size = Vector2(296, 0)
+		box.add_child(l)
+		var bar := ProgressBar.new()
+		bar.max_value = 1.0
+		bar.custom_minimum_size = Vector2(296, 12)
+		bar.show_percentage = false
+		box.add_child(bar)
+		_obj_labels.append(l)
+		_obj_bars.append(bar)
+	_ach_btn = Ui.button("", "", "achievements", 40, 22)
+	_ach_btn.pressed.connect(_open_achievements)
+	ov.add_child(_ach_btn)
+
+
+func _build_info_panel(root: Control) -> void:
+	var info := PanelContainer.new()
+	info.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	info.grow_vertical = Control.GROW_DIRECTION_END
+	info.offset_top = 92
+	info.offset_right = -16
+	info.custom_minimum_size = Vector2(340, 0)
+	root.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 14)
+	info.add_child(iv)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 10)
+	iv.add_child(title_row)
+	_info_icon = TextureRect.new()
+	_info_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(_info_icon)
+	_info_title = Ui.label("", "SectionLabel", true)
+	_info_title.custom_minimum_size = Vector2(250, 0)
+	_info_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(_info_title)
+	# i pulsanti stanno sopra il testo, così non si spostano quando il testo cambia lunghezza
+	# pulsante Potenzia grande (72 px): icona, nome e costo su due righe, tasto U a destra (come nel mockup)
+	_upgrade_btn = Button.new()
+	_upgrade_btn.theme_type_variation = "UpgradeButton"
+	_upgrade_btn.custom_minimum_size = Vector2(0, 72)
+	_upgrade_btn.pressed.connect(func(): Game.upgrade(city.selected))
+	iv.add_child(_upgrade_btn)
+	var uh := HBoxContainer.new()
+	uh.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	uh.offset_left = 18
+	uh.offset_right = -18
+	uh.offset_bottom = -4
+	uh.add_theme_constant_override("separation", 12)
+	uh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_btn.add_child(uh)
+	var uic := TextureRect.new()
+	uic.texture = Ui.icon("upgrade", 32)
+	uic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	uic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	uic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	uh.add_child(uic)
+	var uv := VBoxContainer.new()
+	uv.add_theme_constant_override("separation", 0)
+	uv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	uv.alignment = BoxContainer.ALIGNMENT_CENTER
+	uv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	uh.add_child(uv)
+	_upgrade_title = Ui.label("", "SubtitleLabel")
+	_upgrade_title.add_theme_font_size_override("font_size", 22)
+	uv.add_child(_upgrade_title)
+	_upgrade_cost = Ui.label("", "StrongLabel")
+	_upgrade_cost.add_theme_font_override("font", Ui.font("Nunito", 800))
+	uv.add_child(_upgrade_cost)
+	var key := PanelContainer.new()
+	var ks := Ui.box(Ui.WHITE, 8, Ui.POS_TEXT, 2)
+	ks.content_margin_left = 8
+	ks.content_margin_right = 8
+	ks.content_margin_top = 2
+	ks.content_margin_bottom = 2
+	key.add_theme_stylebox_override("panel", ks)
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var kl := Ui.label("U", "SubtitleLabel")
+	kl.add_theme_font_size_override("font_size", 16)
+	key.add_child(kl)
+	uh.add_child(key)
+	_actions_row = HBoxContainer.new()
+	_actions_row.add_theme_constant_override("separation", 10)
+	iv.add_child(_actions_row)
+	_move_btn = Ui.button(tr("Sposta (gratis)"), "", "move", 40, 20)
+	_move_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_move_btn.pressed.connect(func(): city.set_mode(CityView.Mode.MOVE))
+	_actions_row.add_child(_move_btn)
+	_remove_btn = Ui.button(tr("Togli strada (rimborso completo)"), "", "bulldozer", 40, 20)
+	_remove_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_remove_btn.pressed.connect(func(): Game.remove_road(city.selected))
+	_actions_row.add_child(_remove_btn)
+	_district_btn = Ui.button("", "PrimaryButton", "", 40)
+	_district_btn.pressed.connect(func(): Game.buy_district(Game.eco.district_of(city.selected)))
+	iv.add_child(_district_btn)
+	iv.add_child(HSeparator.new())
+	_info_text = Ui.label("", "", true)
+	_info_text.custom_minimum_size = Vector2(296, 0)
+	iv.add_child(_info_text)
+	_info_sections = VBoxContainer.new()
+	_info_sections.add_theme_constant_override("separation", 10)
+	iv.add_child(_info_sections)
+
+
+## Pulsante della barra di costruzione 92x104: icona 32, nome su massimo 2 righe, costo
+func _make_build_button(icon_name: String, toggle := true) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = "BuildButton"
+	b.custom_minimum_size = Vector2(92, 104)
+	b.toggle_mode = toggle
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_top = 8
+	v.offset_bottom = -8
+	v.offset_left = 3
+	v.offset_right = -3
+	v.add_theme_constant_override("separation", 0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var ic := TextureRect.new()
+	ic.texture = Ui.icon(icon_name, 32)
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ic.custom_minimum_size = Vector2(0, 32)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(ic)
+	var name_l := Ui.label("", "")
+	name_l.add_theme_font_override("font", Ui.font("Nunito", 800))
+	name_l.add_theme_font_size_override("font_size", 15)
+	name_l.add_theme_constant_override("line_spacing", -3)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.max_lines_visible = 2
+	name_l.custom_minimum_size = Vector2(84, 0)
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(name_l)
+	var cost := HBoxContainer.new()
+	cost.alignment = BoxContainer.ALIGNMENT_CENTER
+	cost.add_theme_constant_override("separation", 3)
+	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(cost)
+	var lock := TextureRect.new()
+	lock.texture = Ui.icon("lock", 18)
+	lock.position = Vector2(68, 4)
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock.visible = false
+	b.add_child(lock)
+	b.set_meta("icon", ic)
+	b.set_meta("name", name_l)
+	b.set_meta("cost", cost)
+	b.set_meta("lock", lock)
+	return b
+
+
+## Riempie la riga del costo: icona moneta + numero, icona materiali + numero (o un testo)
+func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
+	var cost: HBoxContainer = b.get_meta("cost")
+	var key := "%s|%s|%s|%s" % [coins, mats, text, b.disabled]
+	if cost.get_meta("key", "") == key:
+		return
+	cost.set_meta("key", key)
+	for c in cost.get_children():
+		c.queue_free()
+	var col := Ui.DISABLED_TEXT if b.disabled else Ui.TEXT
+	if text != "":
+		var l := Ui.label(text, "")
+		l.add_theme_font_override("font", Ui.font("Nunito", 800))
+		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_color_override("font_color", col)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(84, 0)
+		cost.add_child(l)
+		return
+	for part in [["coins", coins], ["materials", mats]]:
+		if part[1] <= 0.0 and part[0] == "materials":
+			continue
+		var ic := TextureRect.new()
+		ic.texture = Ui.icon(part[0], 16)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost.add_child(ic)
+		var l := Ui.label(Game.fmt(part[1]), "")
+		l.add_theme_font_override("font", Ui.font("Nunito", 800))
+		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_color_override("font_color", col)
+		cost.add_child(l)
+
+
+func _build_build_bar(root: Control) -> void:
+	var bottom := PanelContainer.new()
+	bottom.theme_type_variation = "BuildBar"
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_left = 8
+	bottom.offset_right = -8
+	bottom.offset_bottom = -8
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(bottom)
+	# va a capo da solo quando i pulsanti non stanno in una riga (con tutto sbloccato sono tanti)
+	var hb := HFlowContainer.new()
+	hb.alignment = FlowContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("h_separation", 6)
+	hb.add_theme_constant_override("v_separation", 8)
+	bottom.add_child(hb)
+	var sel_btn := _make_build_button("select", false)
+	(sel_btn.get_meta("name") as Label).text = tr("Seleziona")
+	sel_btn.tooltip_text = tr("Seleziona\n(Esc)")
+	sel_btn.pressed.connect(func(): city.set_mode(CityView.Mode.SELECT))
+	hb.add_child(sel_btn)
+	for type in B.BUILD_ORDER:
+		var b := _make_build_button(Ui.BUILDING_ICON.get(type, "house"))
+		b.pressed.connect(_on_build_pressed.bind(type))
+		hb.add_child(b)
+		_build_buttons[type] = b
+	_bulldoze_btn = _make_build_button("bulldozer")
+	(_bulldoze_btn.get_meta("name") as Label).text = tr("Ruspa")
+	_bulldoze_btn.tooltip_text = tr("Ruspa\n(togli strade)")
+	_bulldoze_btn.pressed.connect(func(): city.set_mode(CityView.Mode.BULLDOZE))
+	hb.add_child(_bulldoze_btn)
+	_overlay_btn = _make_build_button("view", false)
+	(_overlay_btn.get_meta("name") as Label).text = tr("Vista (V)")
+	_overlay_btn.pressed.connect(func(): city.cycle_overlay())
+	hb.add_child(_overlay_btn)
+	_minigame_btn = _make_build_button("mg_wheel", false)
+	(_minigame_btn.get_meta("name") as Label).text = tr("Minigiochi")
+	_minigame_btn.pressed.connect(_on_minigame_pressed)
+	hb.add_child(_minigame_btn)
+
+
+func _build_debug(root: Control) -> void:
+	# --- pannello debug a sinistra (F1 per mostrarlo) ---
+	_debug_box = PanelContainer.new()
+	_debug_box.position = Vector2(16, 420)
+	_debug_box.visible = false   # F1 per mostrarlo
+	root.add_child(_debug_box)
+	var dv := VBoxContainer.new()
+	_debug_box.add_child(dv)
+	var dt := Ui.label(tr("DEBUG (F1 mostra/nasconde)"), "SmallLabel")
+	dv.add_child(dt)
+	var speed_row := HBoxContainer.new()
+	dv.add_child(speed_row)
+	for s in [1.0, 10.0, 100.0]:
+		var sb := Ui.button("x%d" % int(s), "", "", 40)
+		sb.pressed.connect(_set_speed.bind(s))
+		speed_row.add_child(sb)
+	var row2 := HBoxContainer.new()
+	dv.add_child(row2)
+	var add_c := Ui.button(tr("+1000 monete"), "", "", 40)
+	add_c.pressed.connect(func(): Game.eco.add_coins(1000.0))
+	row2.add_child(add_c)
+	var add_m := Ui.button(tr("+100 materiali"), "", "", 40)
+	add_m.pressed.connect(_on_add_materials)
+	row2.add_child(add_m)
+	for pair in [[tr("Rifai il tutorial"), func(): _tutorial.restart()],
+			[tr("Sblocca minigiochi + gettoni"), _on_debug_minigames],
+			[tr("x100 tutto (prova prestige)"), _on_debug_rich],
+			[tr("Azzera partita"), _on_reset_pressed]]:
+		var b := Ui.button(pair[0], "", "", 40)
+		b.pressed.connect(pair[1])
+		dv.add_child(b)
+	_debug_label = Ui.label("", "SmallLabel")
+	dv.add_child(_debug_label)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).physical_keycode
-		if key == KEY_F1:
+		if key == KEY_ESCAPE and is_instance_valid(_ach_overlay):
+			get_viewport().set_input_as_handled()
+			_ach_overlay.queue_free()
+		elif key == KEY_F1:
 			_debug_box.visible = not _debug_box.visible
 		elif key == KEY_U and city.mode == CityView.Mode.SELECT and Game.eco.buildings.has(city.selected):
 			# U = potenzia l'edificio selezionato (più comodo del pulsante)
@@ -287,7 +494,15 @@ func _process(delta: float) -> void:
 
 
 func _show_notice(text: String) -> void:
-	_notice.text = text
+	_notice_label.text = text
+	_notice_label.custom_minimum_size = Vector2(0, 0)
+	_notice.reset_size()
+	# una riga se ci sta, altrimenti va a capo a 440 px (come nel mockup)
+	var w := _notice_label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _notice_label.get_theme_font_size("font_size")).x
+	_notice_label.custom_minimum_size = Vector2(minf(w + 2.0, 440.0), 0)
+	_notice.reset_size()
+	var vp := get_viewport().get_visible_rect().size
+	_notice.position = Vector2((vp.x - _notice.size.x) / 2.0, vp.y - 224.0)
 	_notice_time = 4.0
 
 
@@ -320,29 +535,42 @@ func _on_reset_pressed() -> void:
 
 
 func _open_achievements() -> void:
-	var overlay := ColorRect.new()
-	overlay.color = Color(0.08, 0.1, 0.14, 0.9)
+	var overlay := Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var v := VBoxContainer.new()
-	v.position = Vector2(60, 40)
-	overlay.add_child(v)
-	var t := Label.new()
-	t.text = tr("Traguardi permanenti: ognuno dà +%d%% a tutta la produzione, anche dopo il prestige") % roundi(B.ACHIEVEMENT_BONUS * 100)
-	t.add_theme_font_size_override("font_size", 22)
-	v.add_child(t)
-	for id in Objectives.ACHIEVEMENTS:
-		var l := Label.new()
-		var got: bool = Game.obj.achievements.has(id)
-		l.text = tr("%s  %s - %s") % [tr("[fatto]") if got else "[  ]", tr(Objectives.ACHIEVEMENTS[id][0]), tr(Objectives.ACHIEVEMENTS[id][1])]
-		l.modulate = Color(0.6, 1, 0.6) if got else Color(1, 1, 1, 0.6)
-		v.add_child(l)
-	var close := Button.new()
-	close.text = tr("Chiudi")
-	close.custom_minimum_size = Vector2(200, 44)
-	close.pressed.connect(overlay.queue_free)
-	v.add_child(close)
 	add_child(overlay)
+	var w: Dictionary = Ui.make_window(overlay, tr("Traguardi"), "achievements", overlay.queue_free)
+	(w["header_right"] as HBoxContainer).add_child(Ui.header_chip(tr("Traguardi %d/%d") % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()], "achievements"))
+	var body: VBoxContainer = w["body"]
+	body.add_child(Ui.label(tr("Traguardi permanenti: ognuno dà +%d%% a tutta la produzione, anche dopo il prestige") % roundi(B.ACHIEVEMENT_BONUS * 100), "", true))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 10)
+	body.add_child(grid)
+	for id in Objectives.ACHIEVEMENTS:
+		var got: bool = Game.obj.achievements.has(id)
+		var row := PanelContainer.new()
+		row.theme_type_variation = "RowPanel"
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(row)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		row.add_child(h)
+		var ic := TextureRect.new()
+		ic.texture = Ui.icon("check" if got else "lock", 32)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(tv)
+		tv.add_child(Ui.label(tr(Objectives.ACHIEVEMENTS[id][0]), "SubtitleLabel"))
+		var d := Ui.label(tr(Objectives.ACHIEVEMENTS[id][1]), "SmallLabel", true)
+		tv.add_child(d)
+		h.add_child(Ui.chip(tr("Completato") if got else tr("Da completare"), "ok" if got else "off", "check" if got else ""))
+	_ach_overlay = overlay
 
 
 func _open_prestige() -> void:
@@ -380,61 +608,92 @@ func _refresh() -> void:
 	if city == null:
 		return
 	var e: Economy = Game.eco
-	if Game.prestige_available():
-		_prestige_btn.text = tr("Nuova città pronta!\n+%d punti prestigio") % Game.prestige_gain()
+	# --- in alto a destra: prestigio e specializzazioni ---
+	var ready := Game.prestige_available()
+	_prestige_btn.visible = not ready
+	_prestige_ready_btn.visible = ready
+	if ready:
+		_prestige_ready_btn.text = tr("Nuova città pronta!\n+%d punti prestigio") % Game.prestige_gain()
+	_prestige_btn.tooltip_text = tr("Prestigio\n%d punti") % Game.prestige_points
+	_set_badge(_prestige_badge, Game.prestige_points)
+	if e.spec_open():
+		_spec_btn.tooltip_text = tr("Specializzazioni\n%d punti") % e.spec_points_left()
+		_spec_btn.disabled = false
+		_set_badge(_spec_badge, e.spec_points_left())
+		_spec_lock.visible = false
 	else:
-		_prestige_btn.text = tr("Prestigio\n%d punti") % Game.prestige_points
-	_res_label.text = tr("%s, città n. %d    ") % [tr(B.REGIONS[Game.region]["name"]), Game.city_number] + tr("Monete %s (+%s/s)    Materiali %s (+%s/s)    Abitanti %d (lavoratori richiesti %d)    Energia %d/%d    Felicità %d") % [
-		Game.fmt(e.coins), _rate(e.coins_rate), Game.fmt(e.materials), _rate(e.materials_rate),
-		roundi(e.citizens), roundi(e.workers_needed), roundi(e.energy_use), roundi(e.energy_prod), roundi(e.happiness)]
+		_spec_btn.tooltip_text = tr("Specializzazioni\ndopo il 1° quartiere")
+		_spec_btn.disabled = true
+		_spec_badge.visible = false
+		_spec_lock.visible = true
 
+	# --- barra delle risorse ---
+	_region_label.text = (tr("%s, città n. %d    ") % [tr(B.REGIONS[Game.region]["name"]), Game.city_number]).strip_edges()
+	_res["coins"].text = Game.fmt(e.coins)
+	_res["coins_rate"].text = "+%s/s" % _rate(e.coins_rate)
+	_res["materials"].text = Game.fmt(e.materials)
+	_res["materials_rate"].text = "+%s/s" % _rate(e.materials_rate)
+	_res["citizens"].text = str(roundi(e.citizens))
+	_res["citizens_rate"].text = tr("lavoratori richiesti: %d") % roundi(e.workers_needed)
+	_res["energy"].text = "%d / %d" % [roundi(e.energy_use), roundi(e.energy_prod)]
+	_res["happiness"].text = str(roundi(e.happiness))
+	_boost_chip.visible = Game.boost_left > 0.0
+	if _boost_chip.visible:
+		Ui.set_chip(_boost_chip, tr("Bonus lotteria x%.1f (%s)") % [Game.boost_mult, Game.fmt_time(Game.boost_left)], "warn")
+
+	# --- barra di costruzione ---
 	for type in _build_buttons:
 		var b: Button = _build_buttons[type]
 		var d: Dictionary = B.BUILDINGS[type]
+		var name_l: Label = b.get_meta("name")
+		name_l.text = tr(d["name"])
+		var locked := false
+		var cost_text := ""
+		var c := Vector2.ZERO
 		if d.has("spec_node"):
 			# costruzione unica: compare solo quando la specializzazione la sblocca
 			b.visible = e.is_unlocked(type)
-			if b.visible and e.count_of(type) > 0:
-				b.text = tr("%s\ngià costruita") % tr(d["name"])
-				b.disabled = true
-				b.set_pressed_no_signal(false)
-				continue
-		if e.is_unlocked(type):
-			var c := e.next_build_cost(type)
-			b.text = "%s\n%s" % [tr(d["name"]), _cost_text(c)]
+		if d.has("spec_node") and b.visible and e.count_of(type) > 0:
+			cost_text = tr("già costruita")
+			b.disabled = true
+			b.set_pressed_no_signal(false)
+		elif e.is_unlocked(type):
+			b.tooltip_text = ""
+			c = e.next_build_cost(type)
 			b.disabled = not e.can_afford(c)
 		else:
-			b.text = tr("%s\nsblocco a %s tot.") % [tr(d["name"]), Game.fmt(d["unlock_total"])]
+			cost_text = tr("%s tot.") % Game.fmt(d["unlock_total"])
+			b.tooltip_text = tr("sblocco a %s tot.") % Game.fmt(d["unlock_total"])
 			b.disabled = true
-		b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
-		# tutorial: solo quello che chiede il passo attuale, e il pulsante giusto lampeggia
+			locked = true
+		if cost_text == "":
+			b.set_pressed_no_signal(city.mode == CityView.Mode.BUILD and city.build_type == type)
+		# tutorial: solo quello che chiede il passo attuale, e il pulsante giusto ha l'alone giallo
 		if not _tutorial.build_allowed(type):
 			b.disabled = true
 		var glow := _tutorial.highlighted(type) and not b.disabled
-		b.modulate = Color(1.0, 1.0, 0.55).lerp(Color.WHITE, 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)) if glow else Color.WHITE
+		b.theme_type_variation = "BuildButtonGlow" if glow else "BuildButton"
+		_style_build_button(b, locked)
+		_set_cost(b, c.x, c.y, cost_text)
 	if city.mode == CityView.Mode.BUILD and not _tutorial.build_allowed(city.build_type):
 		city.set_mode(CityView.Mode.SELECT)
 
-	if e.spec_open():
-		_spec_btn.text = tr("Specializzazioni\n%d punti") % e.spec_points_left()
-		_spec_btn.disabled = false
-	else:
-		_spec_btn.text = tr("Specializzazioni\ndopo il 1° quartiere")
-		_spec_btn.disabled = true
 	if Game.minigame_unlocked():
-		_minigame_btn.text = tr("Minigiochi\nGettoni %d/%d") % [floori(Game.tokens), Game.tokens_max()]
 		_minigame_btn.disabled = Game.minigame_active
+		_set_cost(_minigame_btn, 0, 0, tr("Gettoni %d/%d") % [floori(Game.tokens), Game.tokens_max()])
+		_style_build_button(_minigame_btn, false)
 	else:
-		_minigame_btn.text = tr("Minigiochi\nsblocco a %s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
 		_minigame_btn.disabled = true
-	if Game.boost_left > 0.0:
-		_res_label.text += tr("    Bonus lotteria x%.1f (%s)") % [Game.boost_mult, Game.fmt_time(Game.boost_left)]
+		_set_cost(_minigame_btn, 0, 0, tr("%s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"]))
+		_minigame_btn.tooltip_text = tr("sblocco a %s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
+		_style_build_button(_minigame_btn, true)
 
+	# --- obiettivi ---
 	for i in _obj_labels.size():
 		if i < Game.obj.active.size():
 			_obj_labels[i].text = Game.obj.text_of(Game.obj.active[i], Game)
 			_obj_bars[i].value = Game.obj.progress_of(Game, i)
-	_ach_btn.text = tr("Traguardi %d/%d") % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()]
+	Ui.set_text(_ach_btn, tr("Traguardi %d/%d") % [Game.obj.achievements.size(), Objectives.ACHIEVEMENTS.size()])
 
 	_refresh_info()
 
@@ -447,6 +706,20 @@ func _refresh() -> void:
 			int(Game.speed), Game.fmt_time(e.play_time), Game.fmt(e.coins_total),
 			m["felicità"], m["energia"], m["lavoratori"], next_tok, Game.minigames_unlocked.size(), B.MINIGAME_ORDER.size(),
 			ProjectSettings.globalize_path(Game.LOG_PATH)]
+
+
+## Pallino con i punti: nascosto quando i punti sono 0
+func _set_badge(badge: PanelContainer, n: int) -> void:
+	badge.visible = n > 0
+	(badge.get_meta("label") as Label).text = str(n)
+
+
+## Colori del pulsante di costruzione disattivato o bloccato (icona più chiara e lucchetto)
+func _style_build_button(b: Button, locked: bool) -> void:
+	var name_l: Label = b.get_meta("name")
+	name_l.add_theme_color_override("font_color", Ui.DISABLED_TEXT if b.disabled else Ui.TEXT)
+	(b.get_meta("icon") as TextureRect).modulate = Color(1, 1, 1, 0.45) if locked else Color.WHITE
+	(b.get_meta("lock") as TextureRect).visible = locked
 
 
 static func _rate(r: float) -> String:
@@ -467,10 +740,14 @@ func _refresh_info() -> void:
 func _fill_info() -> void:
 	var e: Economy = Game.eco
 	var pos := city.selected
+	var sections: Array = []   # [titolo, testo, colore] per il pannello di un edificio
 	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
-	_overlay_btn.text = tr("Vista (V)\n%s") % tr(city.overlay_name())
+	_set_cost(_overlay_btn, 0, 0, tr(city.overlay_name()))
+	_info_text.visible = true
+	_info_icon.texture = null
 	if city.mode == CityView.Mode.BUILD:
 		var d: Dictionary = B.BUILDINGS[city.build_type]
+		_info_icon.texture = Ui.icon(Ui.BUILDING_ICON.get(city.build_type, "house"), 32)
 		_info_title.text = tr("Costruisci: ") + tr(d["name"])
 		var how := tr("Clicca su un lotto libero del tuo quartiere.")
 		if city.build_type == "strada":
@@ -483,68 +760,97 @@ func _fill_info() -> void:
 			for n in city.hover_preview["notes"]:
 				est += tr("\n  ") + n
 		_info_text.text = tr("%s\nEsc per smettere.\n\n%s%s") % [how, _describe(city.build_type), est]
-		return
-	if city.mode == CityView.Mode.MOVE:
+	elif city.mode == CityView.Mode.MOVE:
+		_info_icon.texture = Ui.icon("move", 32)
 		_info_title.text = tr("Sposta edificio")
 		_info_text.text = tr("Clicca il lotto di destinazione.\nEsc per annullare.")
-		return
-	if city.mode == CityView.Mode.BULLDOZE:
+	elif city.mode == CityView.Mode.BULLDOZE:
+		_info_icon.texture = Ui.icon("bulldozer", 32)
 		_info_title.text = tr("Ruspa")
 		_info_text.text = tr("Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere.")
-		return
-	if not e.in_grid(pos):
+	elif not e.in_grid(pos):
 		_info_title.text = tr("Benvenuto")
 		_info_text.text = tr("Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori")
-		return
-	if not e.district_exists(e.district_of(pos)):
+	elif not e.district_exists(e.district_of(pos)):
 		_info_title.text = tr("Fuori dalla città")
 		_info_text.text = tr("In questa regione c'è meno spazio: questo quartiere non esiste.")
-		return
-	if not e.cell_unlocked(pos):
+	elif not e.cell_unlocked(pos):
 		var dist := e.district_of(pos)
+		_info_icon.texture = Ui.icon("lock", 32)
 		_info_title.text = tr("Quartiere da comprare")
 		_info_text.text = tr("Allarga la città con un nuovo quartiere da %dx%d lotti.") % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
 		_district_btn.text = tr("Compra: %s materiali") % Game.fmt(e.district_cost(dist))
 		_district_btn.disabled = e.materials < e.district_cost(dist)
 		_vis["district"] = true
-		return
-	if not e.buildings.has(pos):
+	elif not e.buildings.has(pos):
 		_info_title.text = tr("Lotto libero")
 		_info_text.text = tr("Scegli un edificio dalla barra in basso.")
-		return
-	var b: Dictionary = e.buildings[pos]
-	var bd: Dictionary = B.BUILDINGS[b["type"]]
-	if b["type"] == "strada":
-		var viale: bool = b["level"] >= 2
-		_info_title.text = tr("Viale") if viale else tr("Strada")
-		if pos == B.ENTRANCE:
-			_info_title.text += tr(" (ingresso)")
-		_info_text.text = "%s\n%s" % [e.building_output.get(pos, ""),
-			tr("I negozi che toccano un viale rendono +%d%%.") % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
-		if e.can_upgrade(pos):
-			var vc := e.upgrade_cost_at(pos)
-			_upgrade_btn.text = tr("Trasforma in viale (U): ") + _cost_text(vc)
-			_upgrade_btn.disabled = not e.can_afford(vc)
+	else:
+		var b: Dictionary = e.buildings[pos]
+		var bd: Dictionary = B.BUILDINGS[b["type"]]
+		_info_icon.texture = Ui.icon(Ui.BUILDING_ICON.get(b["type"], "house"), 32)
+		if b["type"] == "strada":
+			var viale: bool = b["level"] >= 2
+			_info_title.text = tr("Viale") if viale else tr("Strada")
+			if pos == B.ENTRANCE:
+				_info_title.text += tr(" (ingresso)")
+			_info_text.text = "%s\n%s" % [e.building_output.get(pos, ""),
+				tr("I negozi che toccano un viale rendono +%d%%.") % roundi(B.VIALE_SHOP_BONUS * 100) if viale else ""]
+			if e.can_upgrade(pos):
+				var vc := e.upgrade_cost_at(pos)
+				_upgrade_title.text = tr("Trasforma in viale")
+				_upgrade_cost.text = _cost_text(vc)
+				_upgrade_btn.disabled = not e.can_afford(vc)
+				_vis["upgrade"] = true
+			_vis["remove"] = pos != B.ENTRANCE
+		else:
+			_info_title.text = tr("%s - livello %d") % [tr(bd["name"]), b["level"]]
+			_info_text.visible = false
+			sections.append([tr("Categoria"), tr(bd["category"]), Ui.TEXT])
+			sections.append([tr("Produzione"), e.building_output.get(pos, ""), Ui.TEXT])
+			for ms in B.MILESTONES:
+				if b["level"] < ms:
+					sections.append([tr("Prossima soglia"), tr("\nAl livello %d la produzione raddoppia.").strip_edges() % ms, Ui.TEXT])
+					break
+			var notes: Array = e.building_notes.get(pos, [])
+			if not notes.is_empty():
+				sections.append([tr("Bonus e malus"), "", Ui.TEXT])
+				for n in notes:
+					var txt := str(n)
+					sections.append(["", txt, Ui.POS_TEXT if txt.begins_with("+") else Ui.NEG_TEXT])
+			var uc := e.upgrade_cost_at(pos)
+			_upgrade_title.text = tr("Potenzia")
+			_upgrade_cost.text = _cost_text(uc)
+			_upgrade_btn.disabled = not e.can_afford(uc)
 			_vis["upgrade"] = true
-		_vis["remove"] = pos != B.ENTRANCE
+			_vis["move"] = true
+	_actions_row.visible = _vis["move"] or _vis["remove"]
+	_info_icon.visible = _info_icon.texture != null
+	_fill_sections(sections)
+
+
+## Sezioni del pannello di un edificio (etichetta piccola grigia sopra, testo sotto; bonus in verde, malus in rosso).
+## Si ricostruiscono solo quando il contenuto cambia.
+func _fill_sections(sections: Array) -> void:
+	var key := str(sections)
+	if _info_sections.get_meta("key", "") == key:
 		return
-	_info_title.text = tr("%s - livello %d") % [tr(bd["name"]), b["level"]]
-	var next_ms := ""
-	for ms in B.MILESTONES:
-		if b["level"] < ms:
-			next_ms = tr("\nAl livello %d la produzione raddoppia.") % ms
-			break
-	var notes_text := ""
-	for n in e.building_notes.get(pos, []):
-		notes_text += tr("\n  ") + n
-	if notes_text != "":
-		notes_text = tr("\n\nBonus e malus:") + notes_text
-	_info_text.text = "%s\n%s%s%s" % [tr(bd["category"]), e.building_output.get(pos, ""), next_ms, notes_text]
-	var uc := e.upgrade_cost_at(pos)
-	_upgrade_btn.text = tr("Potenzia (U): ") + _cost_text(uc)
-	_upgrade_btn.disabled = not e.can_afford(uc)
-	_vis["upgrade"] = true
-	_vis["move"] = true
+	_info_sections.set_meta("key", key)
+	for c in _info_sections.get_children():
+		c.queue_free()
+	_info_sections.visible = not sections.is_empty()
+	var box: VBoxContainer = null
+	for sec in sections:
+		if sec[0] != "":
+			box = VBoxContainer.new()
+			box.add_theme_constant_override("separation", 2)
+			_info_sections.add_child(box)
+			box.add_child(Ui.label(sec[0], "SmallLabel"))
+		if sec[1] != "" and box != null:
+			var l := Ui.label(sec[1], "StrongLabel", true)
+			l.custom_minimum_size = Vector2(296, 0)
+			l.add_theme_color_override("font_color", sec[2])
+			box.add_child(l)
 
 
 func _describe(type: String) -> String:
