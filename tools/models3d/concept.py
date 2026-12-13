@@ -32,8 +32,10 @@ STYLE = (
 )
 
 CONCEPTS = {
-    "segheria_base": "A small timber sawmill: a wooden shed with a gable roof, a big "
-                     "circular saw at the front, a stack of logs and a pile of planks beside it.",
+    "segheria_base": "A modern industrial sawmill: a steel-clad warehouse with a low pitched "
+                     "metal roof and a large roll-up door, a conveyor belt carrying logs into the "
+                     "building, a yard with stacked logs and wrapped packages of sawn lumber on "
+                     "pallets, a small yellow forklift.",
 }
 
 NEGATIVE = ("photo, realistic, text, letters, watermark, blurry, people, cars, "
