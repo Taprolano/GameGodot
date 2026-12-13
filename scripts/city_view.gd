@@ -86,6 +86,22 @@ static func cell_center(pos: Vector2i) -> Vector3:
 	return Vector3(pos.x - half + 0.5, 0.0, pos.y - half + 0.5)
 
 
+## Punto 3D appena sopra l'edificio (per il fumetto degli eventi)
+func top_of(pos: Vector2i) -> Vector3:
+	var top := 0.3
+	var n: Node3D = _building_nodes.get(pos)
+	if n != null and is_instance_valid(n):
+		var stack: Array = [n]
+		while not stack.is_empty():
+			var c: Node = stack.pop_back()
+			if c is VisualInstance3D and not (c is Label3D):
+				var vi := c as VisualInstance3D
+				var box := vi.global_transform * vi.get_aabb()
+				top = maxf(top, box.end.y)
+			stack.append_array(c.get_children())
+	return cell_center(pos) + Vector3(0, top + 0.15, 0)
+
+
 func _mouse_cell(screen_pos: Vector2) -> Vector2i:
 	if camera == null:
 		return Vector2i(-1, -1)

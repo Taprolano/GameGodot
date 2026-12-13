@@ -180,8 +180,13 @@ const BUILD_ORDER := ["strada", "casa", "negozio", "segheria", "centrale", "parc
 	"campo_solare", "torre_acqua", "porto", "raffineria", "piazza", "belvedere"]
 
 # --- Minigiochi (Raccolta veloce e regole comuni; elenco completo più in basso) ---
-const TOKENS_MAX := 3
-const TOKEN_RECHARGE_SEC := 600.0      # un gettone ogni 10 minuti
+# Eventi in città: un fumetto compare sopra un edificio legato al minigioco,
+# resta per un tempo limitato e cliccandolo si gioca. Un solo evento alla volta.
+# (valori iniziali proposti l'8 dicembre, da provare)
+const EVENT_WAIT_MIN := 180.0          # attesa minima tra un evento e l'altro (3 minuti)
+const EVENT_WAIT_MAX := 360.0          # attesa massima (6 minuti)
+const EVENT_DURATION := 60.0           # secondi per cliccare il fumetto prima che sparisca
+const EVENT_RETRY := 10.0              # se in città non c'è un posto adatto, riprova dopo 10 s
 const MINIGAME_DURATION := 30.0        # secondi di una partita
 const MINIGAME_TARGET_SCORE := 25      # pacchi presi per avere il premio massimo
 const MINIGAME_MAX_MINUTES := 5.0      # premio massimo = 5 minuti di produzione attuale
@@ -287,10 +292,10 @@ const PRESTIGE_TREE := {
 	"energia": {"name": "Rete migliore", "desc": "+%d energia all'ingresso", "value": 15.0, "pct": false, "cost": 1, "max": 10},
 	"partenza": {"name": "Fondi iniziali", "desc": "+%d monete all'inizio di ogni città", "value": 500.0, "pct": false, "cost": 1, "max": 10},
 	"minigiochi": {"name": "Feste in piazza", "desc": "+%d%% ai premi dei minigiochi", "value": 20.0, "pct": true, "cost": 2, "max": 10},
-	"gettoni": {"name": "Biglietti extra", "desc": "+%d gettone massimo", "value": 1.0, "pct": false, "cost": 3, "max": 3},
+	"eventi": {"name": "Città vivace", "desc": "-%d%% di attesa tra un evento e l'altro", "value": 10.0, "pct": true, "cost": 3, "max": 3},
 	"offline": {"name": "Sindaco in ferie", "desc": "+%d ore di produzione offline", "value": 2.0, "pct": false, "cost": 2, "max": 4},
 }
-const PRESTIGE_TREE_ORDER := ["produzione", "costi", "materiali", "energia", "partenza", "minigiochi", "gettoni", "offline"]
+const PRESTIGE_TREE_ORDER := ["produzione", "costi", "materiali", "energia", "partenza", "minigiochi", "eventi", "offline"]
 
 
 static func prestige_gain(coins_total: float) -> int:
@@ -327,6 +332,21 @@ const MINIGAMES := {
 		"desc": "Trova le differenze tra due foto del tuo quartiere.", "script": "res://scripts/minigames/mg_drone.gd"},
 	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0,
 		"desc": "Fai il giro più breve sulle strade della tua città per consegnare i pacchi.", "script": "res://scripts/minigames/mg_bike.gd"},
+}
+# Dove compare il fumetto di ogni minigioco: tipi di edificio, in ordine di preferenza
+# (si usa il primo tipo presente in città). "incrocio" = strada con 3 o 4 uscite.
+# Se in città non c'è nessuno di questi, il minigioco non esce finché non ci sarà.
+const MINIGAME_SPOTS := {
+	"pacchi": ["negozio"],
+	"ruota": ["parco", "piazza", "negozio"],
+	"traffico": ["incrocio", "strada"],
+	"tubi": ["torre_acqua", "casa"],
+	"blackout": ["centrale", "raffineria", "campo_solare"],
+	"mercato": ["piazza", "negozio"],
+	"piano": ["casa"],
+	"lotteria": ["negozio"],
+	"drone": ["belvedere", "parco", "casa"],
+	"bici": ["casa"],
 }
 const MINIGAME_ORDER := ["pacchi", "ruota", "traffico", "tubi", "blackout", "mercato", "piano", "lotteria", "drone", "bici"]
 
@@ -369,9 +389,9 @@ const BIKE_DURATION := 60.0
 
 # ===== Obiettivi e traguardi ===============================================
 const OBJECTIVES_ACTIVE := 3
-# Premi degli obiettivi: minuti di produzione oppure gettoni minigioco.
+# Premi degli obiettivi: minuti di produzione oppure un evento minigioco subito
+# (se c'è già un evento in città, il prossimo arriva appena finisce).
 const OBJECTIVE_REWARD_MINUTES := 3.0
-const OBJECTIVE_REWARD_TOKENS := 1
 # Ogni traguardo permanente dà questo bonus a tutta la produzione (resta dopo il prestige).
 const ACHIEVEMENT_BONUS := 0.02   # +2%
 

@@ -21,7 +21,7 @@ const ACHIEVEMENTS := {
 	"obiettivi_20": ["Sempre impegnati", "Completa 20 obiettivi"],
 }
 
-# Obiettivi attivi: {"kind", "target", "start", "text", "reward": "min"/"tok"}
+# Obiettivi attivi: {"kind", "target", "start", "text", "reward": "min"/"tok"}  ("tok" = un evento minigioco subito)
 var active: Array = []
 var completed := 0
 var achievements := {}   # id -> true
@@ -126,8 +126,8 @@ func update(game) -> Array:
 				game.eco.add_coins(c)
 				messages.append(tr("Obiettivo completato! +%s monete") % game.fmt(c))
 			else:
-				game.tokens += B.OBJECTIVE_REWARD_TOKENS
-				messages.append(tr("Obiettivo completato! +%d gettone") % B.OBJECTIVE_REWARD_TOKENS)
+				game.give_event()
+				messages.append(tr("Obiettivo completato! Un minigioco sta per comparire in città"))
 			active[i] = _new_objective(game)
 	messages.append_array(_check_achievements(game))
 	return messages
@@ -201,7 +201,7 @@ func text_of(o: Dictionary, game) -> String:
 			t = tr("Gioca un minigioco")
 		"viale":
 			t = tr("Trasforma una strada in viale")
-	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES) if o["reward"] == "min" else tr("%d gettone") % B.OBJECTIVE_REWARD_TOKENS
+	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES) if o["reward"] == "min" else tr("un minigioco subito")
 	return t + tr("  (premio: %s)") % prize
 
 

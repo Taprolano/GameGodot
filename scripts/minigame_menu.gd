@@ -1,13 +1,10 @@
 extends Control
-## Elenco dei minigiochi: si sceglie quale giocare (costa un gettone).
+## Elenco dei minigiochi: record, sblocchi e dove compaiono in città.
+## Non si giocano da qui: si giocano cliccando il fumetto dell'evento sopra l'edificio.
 
 const B = preload("res://scripts/balance.gd")
 
-signal play(id: String)
-
-var _tokens_label: Label
-var _tokens_chip: PanelContainer
-var _buttons := {}   # id -> Button
+var _event_chip: PanelContainer
 
 
 ## Disposizione e stile dal mockup "Finestra Minigiochi" del canvas di design
@@ -15,16 +12,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var w: Dictionary = Ui.make_window(self, tr("Minigiochi"), "mg_wheel", queue_free)
-	_tokens_chip = Ui.header_chip("", "tokens")
-	(w["header_right"] as HBoxContainer).add_child(_tokens_chip)
+	_event_chip = Ui.header_chip("", "mg_wheel")
+	(w["header_right"] as HBoxContainer).add_child(_event_chip)
 	var v: VBoxContainer = w["body"]
 	v.add_theme_constant_override("separation", 8)
-	_tokens_label = Ui.label("", "SmallLabel")
-	v.add_child(_tokens_label)
+	v.add_child(Ui.label(tr("I minigiochi compaiono in città come fumetti sopra un edificio: cliccali prima che spariscano."), "SmallLabel", true))
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	v.add_child(head)
-	var cols := [[tr("Minigioco"), 0, true], [tr("Tipo"), 150, false], [tr("Record"), 260, false], ["", 170, false]]
+	var cols := [[tr("Minigioco"), 0, true], [tr("Tipo"), 150, false], [tr("Record"), 260, false], [tr("Dove compare"), 200, false]]
 	for c in cols:
 		var l := Ui.label(c[0], "SmallLabel")
 		l.custom_minimum_size.x = c[1]
@@ -86,19 +82,20 @@ func _ready() -> void:
 		(rl.get_child(rl.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		(rl.get_child(rl.get_child_count() - 1) as Label).custom_minimum_size.x = 230
 		h.add_child(rl)
-		var b := Ui.button(tr("Gioca"), "PrimaryButton", "" if unlocked else "lock", 44, 20)
-		b.custom_minimum_size.x = 170
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		b.pressed.connect(_on_play.bind(id))
-		h.add_child(b)
-		_buttons[id] = b
+		var where: Array = []
+		for t in B.MINIGAME_SPOTS.get(id, []):
+			where.append(tr("Incrocio") if t == "incrocio" else tr(B.BUILDINGS[t]["name"]))
+		var wl := Ui.label(", ".join(where), "StrongLabel", true)
+		wl.custom_minimum_size.x = 200
+		wl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(wl)
 
 
 func _process(_delta: float) -> void:
-	_tokens_label.text = tr("Gettoni: %d/%d  (ogni partita ne usa uno, si ricaricano col tempo)") % [floori(Game.tokens), Game.tokens_max()]
-	Ui.set_chip_text(_tokens_chip, tr("Gettoni %d/%d") % [floori(Game.tokens), Game.tokens_max()])
-	for id in _buttons:
-		_buttons[id].disabled = not Game.can_start_minigame(id)
+	if Game.event.is_empty():
+		Ui.set_chip_text(_event_chip, tr("Nessun evento in città"))
+	else:
+		Ui.set_chip_text(_event_chip, tr("In città ora: %s (%d s)") % [tr(B.MINIGAMES[Game.event["id"]]["name"]), ceili(Game.event["left"])])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,8 +104,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ke.pressed and ke.physical_keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			queue_free()
-
-
-func _on_play(id: String) -> void:
-	play.emit(id)
-	queue_free()
