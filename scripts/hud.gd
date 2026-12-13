@@ -4,7 +4,6 @@ extends CanvasLayer
 
 const B = preload("res://scripts/balance.gd")
 const CityView = preload("res://scripts/city_view.gd")
-const MinigameMenu = preload("res://scripts/minigame_menu.gd")
 const EventBalloon = preload("res://scripts/event_balloon.gd")
 const Economy = preload("res://scripts/economy.gd")
 const PrestigePanel = preload("res://scripts/prestige_panel.gd")
@@ -23,7 +22,6 @@ var _boost_sep: Control
 const Thumbs = preload("res://scripts/ui/thumbs.gd")
 var _thumbs: Node   # miniature 3D degli edifici
 var _build_buttons := {}   # tipo -> Button (con meta "icon", "name", "cost", "lock")
-var _minigame_btn: Button
 var _bulldoze_btn: Button
 var _overlay_btn: Button
 # pannello a destra
@@ -468,10 +466,6 @@ func _build_build_bar(root: Control) -> void:
 	(_overlay_btn.get_meta("name") as Label).text = tr("Vista (V)")
 	_overlay_btn.pressed.connect(func(): city.cycle_overlay())
 	hb.add_child(_overlay_btn)
-	_minigame_btn = _make_build_button("mg_wheel", false)
-	(_minigame_btn.get_meta("name") as Label).text = tr("Minigiochi")
-	_minigame_btn.pressed.connect(_on_minigame_pressed)
-	hb.add_child(_minigame_btn)
 
 
 func _build_debug(root: Control) -> void:
@@ -621,11 +615,6 @@ func _on_build_pressed(type: String) -> void:
 	city.set_mode(CityView.Mode.BUILD, type)
 
 
-func _on_minigame_pressed() -> void:
-	city.set_mode(CityView.Mode.SELECT)
-	add_child(MinigameMenu.new())
-
-
 ## Clic sul fumetto in città (Game.start_event ha già tolto l'evento)
 func _start_minigame(id: String) -> void:
 	city.set_mode(CityView.Mode.SELECT)
@@ -714,17 +703,6 @@ func _refresh() -> void:
 		_set_cost(b, c.x, c.y, cost_text)
 	if city.mode == CityView.Mode.BUILD and not _tutorial.build_allowed(city.build_type):
 		city.set_mode(CityView.Mode.SELECT)
-
-	if Game.minigame_unlocked():
-		_minigame_btn.disabled = Game.minigame_active
-		var ev_text := tr("Evento %d s") % ceili(Game.event["left"]) if not Game.event.is_empty() else tr("Elenco")
-		_set_cost(_minigame_btn, 0, 0, ev_text)
-		_style_build_button(_minigame_btn, false)
-	else:
-		_minigame_btn.disabled = true
-		_set_cost(_minigame_btn, 0, 0, tr("%s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"]))
-		_minigame_btn.tooltip_text = tr("sblocco a %s tot.") % Game.fmt(B.MINIGAMES[B.MINIGAME_ORDER[0]]["unlock"])
-		_style_build_button(_minigame_btn, true)
 
 	# --- obiettivi ---
 	for i in _obj_labels.size():

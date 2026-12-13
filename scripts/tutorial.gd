@@ -16,10 +16,10 @@ const STEPS := [
 	["I negozi", "I negozi producono monete: +20% per ogni casa raggiungibile entro 4 lotti di strada. Mentre scegli il posto i lotti si colorano: verde = il posto migliore. Costruisci un negozio.", "shop"],
 	["Guarda i bonus", "Premi Esc per smettere di costruire, poi clicca il tuo negozio: a destra vedi quanto produce e tutti i bonus e malus.", "select_shop"],
 	["Potenzia", "Nello stesso pannello c'è Potenzia: ogni livello produce di più, e ai livelli 10, 25, 50 e 100 la produzione raddoppia. Potenzia un edificio.", "upgrade"],
-	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere monete o un minigioco subito. I traguardi danno +2% di produzione per sempre.", ""],
+	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere monete. I traguardi danno +2% di produzione per sempre.", ""],
 	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la segheria (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
 	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
-	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto: cliccalo prima che sparisca per giocare un minigioco e avere minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate; il pulsante Minigiochi in basso mostra l'elenco e dove compaiono.", ""],
+	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto: cliccalo prima che sparisca per giocare un minigioco e avere minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate.", ""],
 	["Il prestige", "Quando hai comprato 3 quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],
 ]
 

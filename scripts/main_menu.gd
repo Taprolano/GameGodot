@@ -275,6 +275,13 @@ func _build_options() -> void:
 		Settings.save())
 	_option_row(v, tr("Qualità grafica"), q)
 
+	# cancella tutto il salvataggio: città, prestige, traguardi, record e tutorial
+	var reset := Ui.button(tr("Azzera"), "NegativeButton", "", 52)
+	reset.custom_minimum_size.x = 260
+	reset.disabled = not FileAccess.file_exists(Game.SAVE_PATH)
+	reset.pressed.connect(_reset_ask)
+	_option_row(v, tr("Azzera progressi"), reset)
+
 	var back := Ui.button(tr("Indietro"), "", "", 64)
 	back.custom_minimum_size.x = 220
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -307,6 +314,20 @@ func _continue() -> void:
 func _new_game_ask() -> void:
 	Ui.confirm(_ui, tr("Nuova partita"), tr("La partita salvata verrà cancellata, compreso il prestige. Vuoi continuare?"),
 		tr("Sì, ricomincia"), tr("No"), _new_game)
+
+
+func _reset_ask() -> void:
+	Ui.confirm(_ui, tr("Azzera progressi"), tr("Verranno cancellati la città, il prestige, i traguardi, i record dei minigiochi e il tutorial. Non si può annullare. Vuoi continuare?"),
+		tr("Sì, azzera tutto"), tr("No"), _reset_all)
+
+
+func _reset_all() -> void:
+	Game.tutorial_step = 0
+	Game.reset_game()
+	if FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	_options_open = false
+	_build_ui()
 
 
 func _new_game() -> void:
