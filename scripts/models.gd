@@ -391,3 +391,50 @@ static func street_light() -> Node3D:
 
 static func small_tree() -> Node3D:
 	return instance(ROOT + "suburban/tree-small.glb")
+
+
+## Prato con trama: rumore procedurale (fatto da Godot, nessun file) per il colore
+## e per i rilievi della luce, in coordinate del mondo così continua da un lotto all'altro.
+static var _grass_tex: NoiseTexture2D
+static var _grass_normal: NoiseTexture2D
+
+
+static func grass_material(color: Color, scale := 0.8) -> StandardMaterial3D:
+	if _grass_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.02
+		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+		noise.fractal_octaves = 5
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.84, 0.86, 0.80))
+		ramp.set_color(1, Color(1.0, 1.0, 1.0))
+		_grass_tex = NoiseTexture2D.new()
+		_grass_tex.width = 512
+		_grass_tex.height = 512
+		_grass_tex.seamless = true
+		_grass_tex.noise = noise
+		_grass_tex.color_ramp = ramp
+		var fine := FastNoiseLite.new()
+		fine.noise_type = FastNoiseLite.TYPE_CELLULAR
+		fine.frequency = 0.08
+		_grass_normal = NoiseTexture2D.new()
+		_grass_normal.width = 512
+		_grass_normal.height = 512
+		_grass_normal.seamless = true
+		_grass_normal.as_normal_map = true
+		_grass_normal.bump_strength = 6.0
+		_grass_normal.noise = fine
+	var m := StandardMaterial3D.new()
+	# la trama scurisce fino al 16%: il colore di base è un po' più chiaro per compensare
+	m.albedo_color = color.lightened(0.1)
+	m.albedo_texture = _grass_tex
+	m.normal_enabled = true
+	m.normal_texture = _grass_normal
+	m.normal_scale = 0.6
+	m.roughness = 0.95
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * scale
+	return m
+

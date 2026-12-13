@@ -10,6 +10,7 @@ const GAME_TITLE := "Incremetropolis"
 
 const ROAD_HALF := 14          # la strada va da -14 a +14 lungo X
 const CAR_COUNT := 10
+const SECOND_ROAD_Z := 3       # seconda strada davanti, con le villette
 const CAR_SPEED := 1.6         # lotti al secondo
 
 var _env: Environment
@@ -58,9 +59,7 @@ func _make_world() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(80, 80)
 	ground.mesh = plane
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.7, 0.4)
-	ground.material_override = mat
+	ground.material_override = Models.grass_material(Color(0.45, 0.7, 0.4), 0.6)
 	ground.position.y = -0.01
 	add_child(ground)
 
@@ -95,12 +94,7 @@ func _make_skyline() -> void:
 				b = _box_building(row)
 			b.position = Vector3(x, 0, -1.0 - row * 1.05)
 			add_child(b)
-	# qualche albero davanti alla strada
-	for x in range(-ROAD_HALF, ROAD_HALF + 1, 3):
-		var t := Models.small_tree()
-		if t != null:
-			t.position = Vector3(x + 0.5, 0, 1.0)
-			add_child(t)
+	_make_foreground()
 	# auto sulle due corsie
 	for i in CAR_COUNT:
 		var dir := 1.0 if i % 2 == 0 else -1.0
@@ -111,6 +105,49 @@ func _make_skyline() -> void:
 		car.rotation.y = PI / 2.0 if dir > 0.0 else -PI / 2.0   # davanti del modello = +Z
 		add_child(car)
 		_cars.append({"node": car, "dir": dir, "speed": CAR_SPEED * _rng.randf_range(0.8, 1.2)})
+
+
+## Davanti alla strada principale: giardini sul retro, una fila di villette che guardano
+## una seconda strada, poi un parco con boschetti a macchie fino alla telecamera.
+func _make_foreground() -> void:
+	var woods := FastNoiseLite.new()
+	woods.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	woods.seed = 3
+	woods.frequency = 0.22
+	# seconda strada, parallela alla prima
+	for x in range(-ROAD_HALF, ROAD_HALF + 1):
+		var r := Models.road(["E", "W"])
+		if r != null:
+			r.position = Vector3(x, 0, SECOND_ROAD_Z)
+			add_child(r)
+		if x % 4 == 2:
+			var light := Models.street_light()
+			if light != null:
+				light.position = Vector3(x, 0, SECOND_ROAD_Z - 0.45)
+				add_child(light)
+	for x in range(-ROAD_HALF, ROAD_HALF + 1):
+		var h := absi(x * 92821) % 100
+		# villette (il davanti dei modelli guarda +Z, cioè verso la seconda strada), con qualche buco
+		if h % 5 != 0:
+			var house := Models.building("casa", 1, Vector2i(x, 11), 0)
+			if house != null:
+				house.position = Vector3(x, 0, SECOND_ROAD_Z - 1.0)
+				add_child(house)
+		# giardini sul retro, tra la strada principale e le villette
+		var n := (woods.get_noise_2d(x, 1) + 1.0) / 2.0
+		if n > 0.45:
+			var back := Models.tree_cluster(h * 31 + 1, clampi(1 + int((n - 0.45) * 10.0), 1, 4))
+			back.position = Vector3(x, 0, 1.0)
+			add_child(back)
+		# parco davanti: macchie di alberi, più rade man mano che ci si avvicina
+		for z in range(SECOND_ROAD_Z + 1, SECOND_ROAD_Z + 6):
+			var nz := (woods.get_noise_2d(x, z) + 1.0) / 2.0
+			var limit := 0.5 + (z - SECOND_ROAD_Z) * 0.04
+			if nz < limit:
+				continue
+			var c := Models.tree_cluster(h * 131 + z * 17, clampi(1 + int((nz - limit) * 12.0), 1, 5))
+			c.position = Vector3(x, 0, z)
+			add_child(c)
 
 
 func _box_building(row: int) -> Node3D:
