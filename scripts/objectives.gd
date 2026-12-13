@@ -12,7 +12,7 @@ const ACHIEVEMENTS := {
 	"primo_viale": ["Alberi lungo la strada", "Trasforma una strada in viale"],
 	"quartiere": ["Allargarsi", "Compra un nuovo quartiere"],
 	"isolato": ["Tutti vicini", "Forma un isolato di 4 edifici uguali"],
-	"livello_25": ["Grattacielo", "Porta un edificio al livello 25"],
+	"livello_25": ["Grattacielo", "Completa un ramo di potenziamento"],
 	"milione": ["Milionari", "Guadagna 1 milione di monete in una città"],
 	"prestige": ["Nuova vita", "Fonda la seconda città"],
 	"minigiochi": ["Giocatore della fiera", "Sblocca tutti i minigiochi"],
@@ -37,7 +37,7 @@ func _init() -> void:
 func _new_objective(game) -> Dictionary:
 	var e = game.eco
 	var step := 1 + completed / 3    # diventano più grandi man mano
-	var kinds: Array = ["build", "build", "level", "rate", "earn", "minigame"]
+	var kinds: Array = ["build", "build", "grades", "rate", "earn", "minigame"]
 	if e.is_unlocked("segheria"):
 		kinds.append("materials")
 	if e.count_of("strada") > 3:
@@ -59,9 +59,9 @@ func _new_objective(game) -> Dictionary:
 			o["type"] = t
 			o["start"] = e.count_of(t)
 			o["target"] = o["start"] + n
-		"level":
-			var lvl := 5 * step
-			o["target"] = lvl
+		"grades":
+			o["start"] = _grades(e)
+			o["target"] = o["start"] + mini(step, 5)
 		"rate":
 			var r := maxf(10.0, e.coins_rate * 2.0)
 			o["target"] = r
@@ -86,12 +86,8 @@ func _progress(game, o: Dictionary) -> float:
 	match o["kind"]:
 		"build":
 			return float(e.count_of(o["type"]) - o["start"]) / (o["target"] - o["start"])
-		"level":
-			var best := 0
-			for p in e.buildings:
-				if e.buildings[p]["type"] != "strada":
-					best = maxi(best, e.buildings[p]["level"])
-			return float(best) / o["target"]
+		"grades":
+			return float(_grades(e) - o["start"]) / (o["target"] - o["start"])
 		"rate":
 			return e.coins_rate / o["target"]
 		"earn":
@@ -144,7 +140,7 @@ func _check_achievements(game) -> Array:
 		"primo_viale": _progress(game, {"kind": "viale"}) >= 1.0,
 		"quartiere": e.districts.size() >= 2,
 		"isolato": _max_group(e) >= B.GROUP_SIZE,
-		"livello_25": _progress(game, {"kind": "level", "target": 25}) >= 1.0,
+		"livello_25": _any_branch_complete(e),
 		"milione": e.coins_total >= 1000000.0,
 		"prestige": game.city_number >= 2,
 		"minigiochi": game.minigames_unlocked.size() >= B.MINIGAME_ORDER.size(),
@@ -157,6 +153,21 @@ func _check_achievements(game) -> Array:
 			achievements[id] = true
 			got.append(tr("Traguardo: %s (+%d%% produzione per sempre)") % [tr(ACHIEVEMENTS[id][0]), roundi(B.ACHIEVEMENT_BONUS * 100)])
 	return got
+
+
+## Gradi di potenziamento comprati in tutta la città
+static func _grades(e) -> int:
+	var n := 0
+	for t in e.branches:
+		n += e.branch_total(t)
+	return n
+
+
+static func _any_branch_complete(e) -> bool:
+	for t in e.branches:
+		if not e.branches_completed(t).is_empty():
+			return true
+	return false
 
 
 static func _max_group(e) -> int:
@@ -185,8 +196,9 @@ func text_of(o: Dictionary, game) -> String:
 			var n: int = int(o["target"]) - int(o["start"])
 			var name: String = tr(B.BUILDINGS[o["type"]]["name"])
 			t = tr("Costruisci un edificio: %s") % name if n == 1 else tr("Costruisci %d edifici: %s") % [n, name]
-		"level":
-			t = tr("Porta un edificio al livello %d") % int(o["target"])
+		"grades":
+			var n: int = int(o["target"]) - int(o["start"])
+			t = tr("Compra un grado di potenziamento") if n == 1 else tr("Compra %d gradi di potenziamento") % n
 		"rate":
 			t = tr("Arriva a %s monete al secondo") % game.fmt(o["target"])
 		"earn":
@@ -209,7 +221,7 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	active = []
 	for o in d.get("active", []):
-		if typeof(o) == TYPE_DICTIONARY and o.has("kind") and o.has("text"):
+		if typeof(o) == TYPE_DICTIONARY and o.has("kind") and o.has("text") and o["kind"] != "level":
 			active.append(o)
 	completed = int(d.get("completed", 0))
 	minigames_played = int(d.get("minigames_played", 0))

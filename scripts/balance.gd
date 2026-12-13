@@ -3,11 +3,11 @@ extends RefCounted
 ## Sono valori di partenza [IPOTESI], scelti solo per avere qualcosa di giocabile:
 ## vanno cambiati provando il prototipo. Modifica questo file e riavvia il gioco.
 ## Per vedere l'effetto di un cambio senza giocare: tools/simulate.gd (vedi LEGGIMI.md).
-## Con questi valori la simulazione (senza minigiochi, strategia semplice) dà circa:
-##   segheria al minuto 3, centrale al minuto 8, parco al minuto 12,
-##   secondo quartiere dopo circa 1 ora (il terzo verso le 4 ore, misurato con
-##   ENTRANCE_ENERGY a 10 prima di portarlo a 30).
-##   Tra il minuto 4 e il 20 l'energia non basta: è il momento in cui serve la prima centrale.
+## Con questi valori la simulazione (senza minigiochi, strategia semplice, prestige
+## quando la città smette di crescere) dà circa, 13 dicembre 2026:
+##   città 1: secondo quartiere a 26 min, terzo a 1h32, prestige a 1h50 (+5 punti);
+##   le città dopo durano 1h10-1h50 e la produzione massima sale (465 -> 1300 monete/s in 5 città).
+##   Il simulatore gioca più spinto di una persona.
 
 const SAVE_VERSION := 2        # cambia quando il formato del salvataggio non è più compatibile
 
@@ -34,8 +34,7 @@ const TAX_PER_CITIZEN := 0.1   # monete al secondo per ogni abitante
 const BASE_HAPPINESS := 50.0   # felicità di una casa senza parchi né industrie vicine
 
 # Livelli: ai livelli tondi la produzione si moltiplica.
-const MILESTONES := [10, 25, 50, 100]
-const MILESTONE_MULT := 2.0
+# (i vecchi livelli con raddoppio a 10/25/50/100 sono stati sostituiti dai rami di potenziamento, più in basso)
 
 # Isolato: almeno GROUP_SIZE edifici uguali attaccati (lato con lato) rendono di più.
 const GROUP_SIZE := 4
@@ -55,11 +54,12 @@ const OFFLINE_EFFICIENCY := 1.0  # 1.0 = offline si produce come online
 # --- Edifici -------------------------------------------------------------
 # cost_*        : costo del primo edificio di quel tipo
 # build_growth  : ogni edificio dello stesso tipo costa questo fattore in più del precedente
-# upgrade_*     : costo per passare dal livello 1 al 2
-# upgrade_growth: ogni livello successivo costa questo fattore in più
+# upgrade_*     : strada: costo per diventare viale. Altri edifici: costo dei vecchi livelli,
+#                 serve solo per il rimborso quando si carica un salvataggio di prima dei rami
+# branch_*      : costo del grado 1 di ogni ramo di potenziamento (i gradi dopo: BRANCH_COST_MULT)
 # unlock_total  : monete guadagnate in totale (in questa partita) per sbloccarlo
-# workers       : abitanti che servono come lavoratori (per livello)
-# energy_use    : energia consumata (per livello)
+# workers       : abitanti che servono come lavoratori
+# energy_use    : energia consumata
 const BUILDINGS := {
 	"strada": {
 		"name": "Strada", "category": "Strade",
@@ -75,6 +75,7 @@ const BUILDINGS := {
 		"color": Color(0.98, 0.78, 0.45), "height": 0.7,
 		"cost_coins": 15.0, "cost_materials": 0.0, "build_growth": 1.18,
 		"upgrade_coins": 20.0, "upgrade_materials": 0.0, "upgrade_growth": 1.17,
+		"branch_coins": 150.0, "branch_materials": 0.0,
 		"unlock_total": 0.0,
 		"citizens": 5.0, "workers": 0.0, "energy_use": 0.0,
 	},
@@ -83,6 +84,7 @@ const BUILDINGS := {
 		"color": Color(0.45, 0.70, 0.98), "height": 0.9,
 		"cost_coins": 40.0, "cost_materials": 0.0, "build_growth": 1.2,
 		"upgrade_coins": 50.0, "upgrade_materials": 0.0, "upgrade_growth": 1.18,
+		"branch_coins": 250.0, "branch_materials": 0.0,
 		"unlock_total": 0.0,
 		"coins": 1.0, "workers": 3.0, "energy_use": 1.0,
 		# clienti: +20% per ogni casa raggiungibile entro 4 lotti di strada
@@ -95,6 +97,7 @@ const BUILDINGS := {
 		"color": Color(0.70, 0.50, 0.32), "height": 1.0,
 		"cost_coins": 1000.0, "cost_materials": 0.0, "build_growth": 1.25,
 		"upgrade_coins": 600.0, "upgrade_materials": 10.0, "upgrade_growth": 1.2,
+		"branch_coins": 800.0, "branch_materials": 10.0,
 		"unlock_total": 5000.0,
 		"materials": 0.5, "workers": 4.0, "energy_use": 3.0,
 		# zona industriale: +15% per ogni altra segheria nei lotti accanto
@@ -108,6 +111,7 @@ const BUILDINGS := {
 		# solo monete: se costasse materiali, senza segheria la partita si bloccherebbe
 		"cost_coins": 5000.0, "cost_materials": 0.0, "build_growth": 1.3,
 		"upgrade_coins": 3000.0, "upgrade_materials": 50.0, "upgrade_growth": 1.22,
+		"branch_coins": 2000.0, "branch_materials": 50.0,
 		"unlock_total": 20000.0,
 		"energy": 20.0, "energy_radius": 5, "workers": 2.0, "energy_use": 0.0,
 		"unhappiness": 8.0, "unhappiness_radius": 1,
@@ -117,6 +121,7 @@ const BUILDINGS := {
 		"color": Color(0.35, 0.80, 0.40), "height": 0.15,
 		"cost_coins": 10000.0, "cost_materials": 200.0, "build_growth": 1.25,
 		"upgrade_coins": 5000.0, "upgrade_materials": 100.0, "upgrade_growth": 1.2,
+		"branch_coins": 1500.0, "branch_materials": 50.0,
 		"unlock_total": 60000.0,
 		"happiness": 12.0, "happiness_radius": 2, "workers": 0.0, "energy_use": 0.0,
 	},
@@ -126,6 +131,7 @@ const BUILDINGS := {
 		"color": Color(0.25, 0.35, 0.6), "height": 0.2,
 		"cost_coins": 50000.0, "cost_materials": 500.0, "build_growth": 1.0,
 		"upgrade_coins": 20000.0, "upgrade_materials": 200.0, "upgrade_growth": 1.25,
+		"branch_coins": 20000.0, "branch_materials": 200.0,
 		"unlock_total": 0.0,
 		"energy": 60.0, "energy_radius": 7, "workers": 1.0, "energy_use": 0.0,
 	},
@@ -134,6 +140,7 @@ const BUILDINGS := {
 		"color": Color(0.6, 0.75, 0.9), "height": 1.6,
 		"cost_coins": 200000.0, "cost_materials": 2000.0, "build_growth": 1.0,
 		"upgrade_coins": 50000.0, "upgrade_materials": 500.0, "upgrade_growth": 1.25,
+		"branch_coins": 50000.0, "branch_materials": 500.0,
 		"unlock_total": 0.0,
 		"happiness": 20.0, "happiness_radius": 4, "workers": 2.0, "energy_use": 0.0,
 	},
@@ -142,6 +149,7 @@ const BUILDINGS := {
 		"color": Color(0.8, 0.35, 0.25), "height": 0.8,
 		"cost_coins": 80000.0, "cost_materials": 0.0, "build_growth": 1.0,
 		"upgrade_coins": 30000.0, "upgrade_materials": 300.0, "upgrade_growth": 1.25,
+		"branch_coins": 30000.0, "branch_materials": 300.0,
 		"unlock_total": 0.0,
 		"materials": 5.0, "workers": 8.0, "energy_use": 5.0, "cluster_bonus": 0.0,
 		"unhappiness": 10.0, "unhappiness_radius": 2,
@@ -151,6 +159,7 @@ const BUILDINGS := {
 		"color": Color(0.55, 0.55, 0.6), "height": 1.8,
 		"cost_coins": 300000.0, "cost_materials": 3000.0, "build_growth": 1.0,
 		"upgrade_coins": 80000.0, "upgrade_materials": 800.0, "upgrade_growth": 1.25,
+		"branch_coins": 80000.0, "branch_materials": 800.0,
 		"unlock_total": 0.0,
 		"energy": 150.0, "energy_radius": 8, "workers": 6.0, "energy_use": 0.0,
 		"unhappiness": 25.0, "unhappiness_radius": 3,
@@ -160,6 +169,7 @@ const BUILDINGS := {
 		"color": Color(0.95, 0.6, 0.4), "height": 0.3,
 		"cost_coins": 60000.0, "cost_materials": 300.0, "build_growth": 1.0,
 		"upgrade_coins": 25000.0, "upgrade_materials": 200.0, "upgrade_growth": 1.25,
+		"branch_coins": 25000.0, "branch_materials": 200.0,
 		"unlock_total": 0.0,
 		"coins": 15.0, "workers": 4.0, "energy_use": 1.0,
 		"customer_bonus": 0.2, "customer_range": 5,
@@ -170,12 +180,89 @@ const BUILDINGS := {
 		"color": Color(0.5, 0.8, 0.95), "height": 3.0,
 		"cost_coins": 400000.0, "cost_materials": 4000.0, "build_growth": 1.0,
 		"upgrade_coins": 100000.0, "upgrade_materials": 1000.0, "upgrade_growth": 1.25,
+		"branch_coins": 100000.0, "branch_materials": 1000.0,
 		"unlock_total": 0.0,
 		"coins": 80.0, "workers": 10.0, "energy_use": 8.0,
 		"customer_bonus": 0.3, "customer_range": 6,
 		"competition_malus": 0.0, "competition_radius": 0, "competition_min": 1.0,
 	},
 }
+# ===== Rami di potenziamento =================================================
+# Ogni tipo di edificio ha 3 rami da 5 gradi. Un grado comprato vale per TUTTI gli
+# edifici di quel tipo, anche quelli costruiti dopo. Si azzerano con il prestige.
+# stat: cosa migliora (lo legge economy.gd); step: effetto di ogni grado.
+# Quando un ramo arriva al grado 5 l'edificio cambia aspetto.
+const BRANCH_GRADES := 5
+const BRANCH_COST_MULT := [1.0, 3.0, 10.0, 30.0, 100.0]  # x branch_coins/branch_materials, per i gradi 1-5
+const BRANCH_UPKEEP := 0.1          # +10% di lavoratori ed energia per ogni grado comprato di quel tipo
+const SOLAR_HAPPINESS_RADIUS := 3   # raggio della felicità del campo solare (ramo 3)
+const BRANCHES := {
+	"casa": [
+		{"name": "Più abitanti", "desc": "+%s%% abitanti", "stat": "citizens", "step": 0.20, "pct": true},
+		{"name": "Case accoglienti", "desc": "+%s felicità della casa", "stat": "own_happiness", "step": 4.0},
+		{"name": "Tasse", "desc": "+%s%% tasse", "stat": "tax", "step": 0.15, "pct": true},
+	],
+	"negozio": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Meno concorrenza", "desc": "-%s%% concorrenza per negozio vicino", "stat": "competition_less", "step": 0.03, "pct": true},
+	],
+	"segheria": [
+		{"name": "Più materiali", "desc": "+%s%% materiali", "stat": "materials", "step": 0.25, "pct": true},
+		{"name": "Zona industriale", "desc": "+%s%% bonus per segheria vicina", "stat": "cluster", "step": 0.05, "pct": true},
+		{"name": "Meno rumore", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 3.0},
+	],
+	"centrale": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Filtri", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 1.6},
+	],
+	"parco": [
+		{"name": "Più verde", "desc": "+%s felicità", "stat": "happiness", "step": 3.0},
+		{"name": "Parco più grande", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Visitatori", "desc": "+%s monete/s per parco", "stat": "visitor_coins", "step": 2.0},
+	],
+	"campo_solare": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Energia pulita", "desc": "+%s felicità alle case vicine", "stat": "near_happiness", "step": 2.0},
+	],
+	"torre_acqua": [
+		{"name": "Acqua più buona", "desc": "+%s felicità", "stat": "happiness", "step": 4.0},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Case più grandi", "desc": "+%s%% abitanti alle case nel raggio", "stat": "near_citizens", "step": 0.05, "pct": true},
+	],
+	"porto": [
+		{"name": "Più materiali", "desc": "+%s%% materiali", "stat": "materials", "step": 0.25, "pct": true},
+		{"name": "Commercio", "desc": "+%s monete/s dalle merci", "stat": "goods_coins", "step": 5.0},
+		{"name": "Meno rumore", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 2.0},
+	],
+	"raffineria": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Filtri", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 5.0},
+	],
+	"piazza": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Clienti affezionati", "desc": "+%s%% per ogni casa cliente", "stat": "customer_bonus", "step": 0.05, "pct": true},
+	],
+	"belvedere": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Clienti affezionati", "desc": "+%s%% per ogni casa cliente", "stat": "customer_bonus", "step": 0.05, "pct": true},
+	],
+}
+
+
+## Testo dell'effetto di un ramo con "grades" gradi (per l'interfaccia)
+static func branch_effect_text(br: Dictionary, grades: int) -> String:
+	var v: float = br["step"] * grades
+	var shown: float = v * 100.0 if br.get("pct", false) else v
+	var num := ("%d" % roundi(shown)) if is_equal_approx(shown, roundf(shown)) else ("%.1f" % shown)
+	return String(TranslationServer.translate(br["desc"])) % num
+
+
 const BUILD_ORDER := ["strada", "casa", "negozio", "segheria", "centrale", "parco",
 	"campo_solare", "torre_acqua", "porto", "raffineria", "piazza", "belvedere"]
 
@@ -211,23 +298,21 @@ static func build_cost(type: String, owned: int) -> Vector2:
 
 
 static func upgrade_cost(type: String, level: int) -> Vector2:
-	# costo per passare da "level" a "level + 1"
+	# costo per passare da "level" a "level + 1" (strade; e rimborso dei vecchi livelli)
 	var d: Dictionary = BUILDINGS[type]
 	var f := pow(d["upgrade_growth"], level - 1)
 	return Vector2(d["upgrade_coins"] * f, d["upgrade_materials"] * f)
 
 
 static func max_level(type: String) -> int:
-	return BUILDINGS[type].get("max_level", 1000000)
+	return BUILDINGS[type].get("max_level", 1)
 
 
-static func level_mult(level: int) -> float:
-	# produzione = base * livello * 2 per ogni traguardo raggiunto
-	var m := float(level)
-	for ms in MILESTONES:
-		if level >= ms:
-			m *= MILESTONE_MULT
-	return m
+## Costo del prossimo grado di un ramo ("grade" = gradi già comprati in quel ramo)
+static func branch_cost(type: String, grade: int) -> Vector2:
+	var d: Dictionary = BUILDINGS[type]
+	var f: float = BRANCH_COST_MULT[grade]
+	return Vector2(d["branch_coins"] * f, d["branch_materials"] * f)
 
 
 static func happiness_mult(h: float) -> float:
@@ -261,7 +346,7 @@ static func minigame_reward_minutes(score: int) -> float:
 const PRESTIGE_UNLOCK_DISTRICTS := 3
 # Punti prestigio guadagnati = floor(PRESTIGE_K * (monete totali / PRESTIGE_BASE) ^ PRESTIGE_EXP)
 # L'esponente sotto 1 dà rendimenti decrescenti: il doppio delle monete non dà il doppio dei punti.
-const PRESTIGE_BASE := 1000000.0
+const PRESTIGE_BASE := 200000.0
 const PRESTIGE_EXP := 0.5
 const PRESTIGE_K := 2.0
 
@@ -286,7 +371,7 @@ const REGION_ORDER := ["pianura", "costa", "montagna", "collina"]
 # cost: costo del primo livello; il livello N costa cost * N.  max: livello massimo.
 # value: effetto per livello (vedi la descrizione).
 const PRESTIGE_TREE := {
-	"produzione": {"name": "Città efficiente", "desc": "+%d%% a tutta la produzione", "value": 10.0, "pct": true, "cost": 1, "max": 50},
+	"produzione": {"name": "Città efficiente", "desc": "+%d%% a tutta la produzione", "value": 25.0, "pct": true, "cost": 1, "max": 50},
 	"costi": {"name": "Appalti furbi", "desc": "-%d%% al costo di edifici e potenziamenti", "value": 5.0, "pct": true, "cost": 2, "max": 6},
 	"materiali": {"name": "Filiera corta", "desc": "+%d%% ai materiali", "value": 15.0, "pct": true, "cost": 1, "max": 30},
 	"energia": {"name": "Rete migliore", "desc": "+%d energia all'ingresso", "value": 15.0, "pct": false, "cost": 1, "max": 10},

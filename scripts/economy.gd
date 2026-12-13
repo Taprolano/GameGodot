@@ -14,6 +14,8 @@ var play_time := 0.0        # secondi di gioco
 var buildings := {}         # Vector2i -> {"type": String, "level": int}
 var districts := {}         # Vector2i -> true (quartieri comprati)
 var spec_nodes := {}        # nodi di specializzazione comprati in questa città: id -> true
+var branches := {}          # tipo di edificio -> [gradi ramo 1, ramo 2, ramo 3] (valgono per tutti gli edifici del tipo)
+var legacy_refund := Vector2.ZERO   # rimborso dei vecchi livelli trovati nel salvataggio (lo mostra game.gd)
 
 # --- Modificatori da prestige e regione (li imposta game.gd, non salvati qui) ---
 var mods := {
@@ -58,6 +60,7 @@ func reset() -> void:
 	buildings = {B.ENTRANCE: {"type": "strada", "level": 1}}
 	districts = {Vector2i(0, 0): true}
 	spec_nodes = {}
+	branches = {}
 	recompute()
 
 
@@ -265,6 +268,74 @@ func upgrade(pos: Vector2i) -> String:
 	return ""
 
 
+# ---------------------------------------------------------------- rami di potenziamento
+func has_branches(type: String) -> bool:
+	return B.BRANCHES.has(type)
+
+
+func branch_grade(type: String, i: int) -> int:
+	return int(branches.get(type, [0, 0, 0])[i])
+
+
+func branch_total(type: String) -> int:
+	var n := 0
+	for g in branches.get(type, []):
+		n += int(g)
+	return n
+
+
+## Rami arrivati al grado massimo (per l'aspetto dell'edificio)
+func branches_completed(type: String) -> Array:
+	var out: Array = []
+	for i in B.BRANCHES.get(type, []).size():
+		if branch_grade(type, i) >= B.BRANCH_GRADES:
+			out.append(i)
+	return out
+
+
+## Somma degli effetti dei rami di quel tipo per una statistica
+func bval(type: String, stat: String) -> float:
+	var v := 0.0
+	var brs: Array = B.BRANCHES.get(type, [])
+	for i in brs.size():
+		if brs[i]["stat"] == stat:
+			v += brs[i]["step"] * branch_grade(type, i)
+	return v
+
+
+## Lavoratori ed energia crescono con i gradi comprati di quel tipo
+func upkeep(type: String) -> float:
+	return 1.0 + B.BRANCH_UPKEEP * branch_total(type)
+
+
+func branch_cost(type: String, i: int) -> Vector2:
+	return B.branch_cost(type, mini(branch_grade(type, i), B.BRANCH_GRADES - 1)) * mods["cost"]
+
+
+func can_buy_branch(type: String, i: int) -> String:
+	if not has_branches(type) or i < 0 or i >= B.BRANCHES[type].size():
+		return "?"
+	if branch_grade(type, i) >= B.BRANCH_GRADES:
+		return tr("Ramo completo")
+	if not can_afford(branch_cost(type, i)):
+		return tr("Risorse insufficienti")
+	return ""
+
+
+func buy_branch(type: String, i: int) -> String:
+	var err := can_buy_branch(type, i)
+	if err != "":
+		return err
+	var c := branch_cost(type, i)
+	coins -= c.x
+	materials -= c.y
+	var g: Array = branches.get(type, [0, 0, 0]).duplicate()
+	g[i] = int(g[i]) + 1
+	branches[type] = g
+	recompute()
+	return ""
+
+
 func move(from: Vector2i, to: Vector2i) -> String:
 	# spostare è gratis: sbagliare la disposizione non punisce
 	if not buildings.has(from):
@@ -418,26 +489,40 @@ func recompute() -> void:
 	if connected_roads.has(B.ENTRANCE):
 		energy_sources.append([B.ENTRANCE, B.ENTRANCE_ENERGY_RADIUS])
 		energy_prod += B.ENTRANCE_ENERGY + mods["entrance_energy"] + spec_value("entrance_energy")
+	# case nel raggio di una torre dell'acqua con il ramo "case più grandi"
+	var near_cit := {}
+	var tower_bonus := bval("torre_acqua", "near_citizens")
+	if tower_bonus > 0.0:
+		for tp in active:
+			if buildings[tp]["type"] == "torre_acqua":
+				var tr_r: int = B.BUILDINGS["torre_acqua"]["happiness_radius"] + int(bval("torre_acqua", "radius"))
+				for hp in active:
+					if buildings[hp]["type"] == "casa" and _dist(hp, tp) <= tr_r:
+						near_cit[hp] = true
 	for pos in active:
 		var b: Dictionary = buildings[pos]
-		var d: Dictionary = B.BUILDINGS[b["type"]]
-		var lm := B.level_mult(b["level"])
+		var t: String = b["type"]
+		var d: Dictionary = B.BUILDINGS[t]
 		var gm := _group_mult(pos)
 		var notes: Array = []
 		if gm > 1.0:
 			notes.append(tr("%s: isolato di %d edifici uguali") % [_pct(gm), group_size[pos]])
 		building_notes[pos] = notes
-		workers_needed += d.get("workers", 0.0) * b["level"]
+		workers_needed += d.get("workers", 0.0) * upkeep(t)
 		if d.has("citizens"):
-			var v: float = d["citizens"] * lm * gm * (1.0 + spec_value("citizens"))
+			var v: float = d["citizens"] * gm * (1.0 + spec_value("citizens")) * (1.0 + bval(t, "citizens"))
+			if near_cit.has(pos):
+				v *= 1.0 + tower_bonus
+				notes.append(tr("%s: torre dell'acqua vicina") % _pct(1.0 + tower_bonus))
 			citizens += v
 			building_value[pos] = v
 		if d.has("energy"):
-			var v: float = d["energy"] * lm * gm * (1.0 + spec_value("energy"))
+			var v: float = d["energy"] * gm * (1.0 + spec_value("energy")) * (1.0 + bval(t, "energy"))
+			var r: int = d["energy_radius"] + int(bval(t, "radius"))
 			energy_prod += v
-			energy_sources.append([pos, d["energy_radius"]])
+			energy_sources.append([pos, r])
 			building_value[pos] = v
-			building_output[pos] = tr("+%d energia entro %d lotti") % [roundi(v), d["energy_radius"]]
+			building_output[pos] = tr("+%d energia entro %d lotti") % [roundi(v), r]
 
 	# 2) chi usa energia è coperto da una fonte?
 	for pos in active:
@@ -452,39 +537,60 @@ func recompute() -> void:
 				break
 		powered[pos] = covered
 		if covered:
-			energy_use += d["energy_use"] * b["level"]
+			energy_use += d["energy_use"] * upkeep(b["type"])
 		else:
 			building_notes[pos].append(tr("%s: fuori dal raggio di ogni centrale") % _pct(B.UNPOWERED_MULT))
 
 	# 3) felicità di ogni casa (parchi vicini +, industrie e centrali vicine -)
-	var total_h := 0.0
+	#    si parte dalle fonti (poche) e si aggiunge alle case nel loro raggio
 	var park_mult := 1.0 + spec_value("park")
 	var unhappy_mult := maxf(0.0, 1.0 + spec_value("unhappiness"))
+	var plus := {}
+	var minus := {}
+	for o in active:
+		var ot: String = buildings[o]["type"]
+		var od: Dictionary = B.BUILDINGS[ot]
+		var hv := 0.0
+		var hr := 0
+		if od.has("happiness"):
+			hv = (od["happiness"] + bval(ot, "happiness")) * _group_mult(o) * park_mult
+			hr = od["happiness_radius"] + int(bval(ot, "radius"))
+		elif bval(ot, "near_happiness") > 0.0:
+			hv = bval(ot, "near_happiness")
+			hr = B.SOLAR_HAPPINESS_RADIUS
+		var uv := 0.0
+		var ur := 0
+		if od.has("unhappiness"):
+			uv = maxf(0.0, od["unhappiness"] - bval(ot, "unhappiness_less")) * unhappy_mult
+			ur = od["unhappiness_radius"]
+		if hv <= 0.0 and uv <= 0.0:
+			continue
+		var r := maxi(hr, ur)
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				var hp: Vector2i = o + Vector2i(dx, dy)
+				if hp == o or not active.has(hp) or buildings[hp]["type"] != "casa":
+					continue
+				var dist := _dist(hp, o)
+				if hv > 0.0 and dist <= hr:
+					plus[hp] = plus.get(hp, 0.0) + hv
+				if uv > 0.0 and dist <= ur:
+					minus[hp] = minus.get(hp, 0.0) + uv
+	var total_h := 0.0
+	var own_h := bval("casa", "own_happiness")
 	for pos in active:
 		if buildings[pos]["type"] != "casa":
 			continue
-		var h: float = B.BASE_HAPPINESS + mods["happiness"] + spec_value("happiness")
-		var plus := 0.0
-		var minus := 0.0
-		for dx in range(-2, 3):
-			for dy in range(-2, 3):
-				var o: Vector2i = pos + Vector2i(dx, dy)
-				if o == pos or not active.has(o):
-					continue
-				var ob: Dictionary = buildings[o]
-				var od: Dictionary = B.BUILDINGS[ob["type"]]
-				var dist := _dist(pos, o)
-				if od.has("happiness") and dist <= od["happiness_radius"]:
-					plus += od["happiness"] * (1.0 + 0.1 * (ob["level"] - 1)) * _group_mult(o) * park_mult
-				if od.has("unhappiness") and dist <= od["unhappiness_radius"]:
-					minus += od["unhappiness"] * unhappy_mult
-		h = clampf(h + plus - minus, 0.0, 100.0)
+		var p_v: float = plus.get(pos, 0.0)
+		var m_v: float = minus.get(pos, 0.0)
+		var h: float = B.BASE_HAPPINESS + mods["happiness"] + spec_value("happiness") + own_h
+		h = clampf(h + p_v - m_v, 0.0, 100.0)
 		house_happiness[pos] = h
 		total_h += h
-		if plus > 0.0:
-			building_notes[pos].append(tr("+%d felicità: parchi vicini") % roundi(plus))
-		if minus > 0.0:
-			building_notes[pos].append(tr("-%d felicità: industrie o centrali vicine") % roundi(minus))
+		if p_v > 0.0:
+			building_notes[pos].append(tr("+%d felicità: parchi vicini") % roundi(p_v))
+		if m_v > 0.0:
+			building_notes[pos].append(tr("-%d felicità: industrie o centrali vicine") % roundi(m_v))
 		building_output[pos] = tr("%d abitanti, felicità %d") % [roundi(building_value[pos]), roundi(h)]
 	happiness = total_h / house_happiness.size() if house_happiness.size() > 0 else B.BASE_HAPPINESS
 
@@ -495,12 +601,12 @@ func recompute() -> void:
 
 	# 5) produzione
 	var prod: float = mods["prod"] * (1.0 + spec_value("prod"))
-	coins_rate = citizens * B.TAX_PER_CITIZEN * (1.0 + spec_value("tax")) * hm * prod
+	coins_rate = citizens * B.TAX_PER_CITIZEN * (1.0 + spec_value("tax") + bval("casa", "tax")) * hm * prod
 	materials_rate = 0.0
 	for pos in active:
 		var b: Dictionary = buildings[pos]
-		var d: Dictionary = B.BUILDINGS[b["type"]]
-		var lm := B.level_mult(b["level"])
+		var t: String = b["type"]
+		var d: Dictionary = B.BUILDINGS[t]
 		var gm := _group_mult(pos)
 		var notes: Array = building_notes[pos]
 		var pm := 1.0
@@ -508,9 +614,9 @@ func recompute() -> void:
 			pm = em if powered[pos] else B.UNPOWERED_MULT
 		if d.has("coins"):
 			var f := 1.0
-			var cust := _customers(pos, d["customer_range"])
+			var cust := _customers(pos, d["customer_range"] + int(bval(t, "customer_range")))
 			if cust > 0:
-				var cf: float = 1.0 + (d["customer_bonus"] + spec_value("customers")) * cust
+				var cf: float = 1.0 + (d["customer_bonus"] + spec_value("customers") + bval(t, "customer_bonus")) * cust
 				f *= cf
 				notes.append(tr("%s: %d case raggiungibili per strada") % [_pct(cf), cust])
 			var rivals := 0
@@ -520,15 +626,16 @@ func recompute() -> void:
 					var o: Vector2i = pos + Vector2i(dx, dy)
 					if o != pos and active.has(o) and buildings[o]["type"] == b["type"]:
 						rivals += 1
-			if rivals > 0:
-				var rf: float = maxf(d["competition_min"], 1.0 - d["competition_malus"] * rivals)
+			if rivals > 0 and d["competition_malus"] - bval(t, "competition_less") > 0.0001:
+				var cm: float = maxf(0.0, d["competition_malus"] - bval(t, "competition_less"))
+				var rf: float = maxf(d["competition_min"], 1.0 - cm * rivals)
 				f *= rf
 				notes.append(tr("%s: %d negozi concorrenti vicini") % [_pct(rf), rivals])
 			if _touches_viale(pos):
 				var vb: float = 1.0 + B.VIALE_SHOP_BONUS + spec_value("viale")
 				f *= vb
 				notes.append(tr("%s: tocca un viale") % _pct(vb))
-			var v: float = d["coins"] * lm * gm * f * wm * pm * hm * prod * mods["shop"] * (1.0 + spec_value("shop"))
+			var v: float = d["coins"] * (1.0 + bval(t, "coins")) * gm * f * wm * pm * hm * prod * mods["shop"] * (1.0 + spec_value("shop"))
 			coins_rate += v
 			building_value[pos] = v
 			building_output[pos] = tr("%.2f monete/s") % v
@@ -541,17 +648,27 @@ func recompute() -> void:
 					if o != pos and active.has(o) and buildings[o]["type"] == b["type"]:
 						mates += 1
 			if mates > 0:
-				var mf: float = 1.0 + (d["cluster_bonus"] + spec_value("cluster")) * mates
+				var mf: float = 1.0 + (d["cluster_bonus"] + spec_value("cluster") + bval(t, "cluster")) * mates
 				f *= mf
 				notes.append(tr("%s: zona industriale (%d vicine)") % [_pct(mf), mates])
-			var v: float = d["materials"] * lm * gm * f * wm * pm * hm * prod * mods["materials"] * (1.0 + spec_value("materials"))
+			var v: float = d["materials"] * (1.0 + bval(t, "materials")) * gm * f * wm * pm * hm * prod * mods["materials"] * (1.0 + spec_value("materials"))
 			materials_rate += v
 			building_value[pos] = v
 			building_output[pos] = tr("%.2f materiali/s") % v
+			var goods := bval(t, "goods_coins")
+			if goods > 0.0:
+				var gc: float = goods * wm * pm * hm * prod
+				coins_rate += gc
+				notes.append(tr("+%.1f monete/s dalle merci") % gc)
 		if d.has("happiness"):
-			var v: float = d["happiness"] * (1.0 + 0.1 * (b["level"] - 1)) * gm
+			var v: float = (d["happiness"] + bval(t, "happiness")) * gm
 			building_value[pos] = v
-			building_output[pos] = tr("+%.1f felicità alle case entro %d lotti") % [v, d["happiness_radius"]]
+			building_output[pos] = tr("+%.1f felicità alle case entro %d lotti") % [v, d["happiness_radius"] + int(bval(t, "radius"))]
+			var vis := bval(t, "visitor_coins")
+			if vis > 0.0:
+				var vc: float = vis * hm * prod
+				coins_rate += vc
+				notes.append(tr("+%.1f monete/s dai visitatori") % vc)
 
 	# 6) edifici non collegati
 	for pos in buildings:
@@ -636,12 +753,14 @@ func to_dict() -> Dictionary:
 		"coins": coins, "materials": materials, "coins_total": coins_total,
 		"play_time": play_time, "buildings": bl, "districts": dl,
 		"spec": spec_nodes.keys(),
+		"branches": branches,
 	}
 
 
 ## Restituisce false se il salvataggio è di una versione vecchia (si riparte da zero).
 func from_dict(data: Dictionary) -> bool:
 	reset()
+	legacy_refund = Vector2.ZERO
 	if int(data.get("version", 1)) != B.SAVE_VERSION:
 		return false
 	coins = data.get("coins", coins)
@@ -654,13 +773,27 @@ func from_dict(data: Dictionary) -> bool:
 		var b: Dictionary = bl[k]
 		var p := _pos(k)
 		if B.BUILDINGS.has(b.get("type", "")) and in_grid(p):
-			buildings[p] = {"type": b["type"], "level": int(b.get("level", 1))}
+			var lvl := int(b.get("level", 1))
+			if b["type"] != "strada" and lvl > 1:
+				# vecchi livelli (prima dei rami): si restituisce quello che sono costati
+				for l in range(1, lvl):
+					legacy_refund += B.upgrade_cost(b["type"], l) * mods["cost"]
+				lvl = 1
+			buildings[p] = {"type": b["type"], "level": mini(lvl, B.max_level(b["type"]))}
 	buildings[B.ENTRANCE] = buildings.get(B.ENTRANCE, {"type": "strada", "level": 1})
 	buildings[B.ENTRANCE]["type"] = "strada"
 	districts = {}
 	for k in data.get("districts", ["0,0"]):
 		districts[_pos(k)] = true
 	districts[Vector2i(0, 0)] = true
+	branches = {}
+	var brd = data.get("branches", {})
+	if typeof(brd) == TYPE_DICTIONARY:
+		for t in brd:
+			if B.BRANCHES.has(t) and typeof(brd[t]) == TYPE_ARRAY and brd[t].size() == 3:
+				branches[t] = [clampi(int(brd[t][0]), 0, B.BRANCH_GRADES), clampi(int(brd[t][1]), 0, B.BRANCH_GRADES), clampi(int(brd[t][2]), 0, B.BRANCH_GRADES)]
+	coins += legacy_refund.x
+	materials += legacy_refund.y
 	spec_nodes = {}
 	for id in data.get("spec", []):
 		if B.SPEC_NODES.has(id):
