@@ -1,7 +1,7 @@
 """Crea con Qwen-Image-Edit (ComfyUI aperto sul PC) le immagini di partenza dei modelli 3D.
 
 Parte da un'immagine bianca, quindi il disegno e' nuovo (non copia nessun modello).
-Le immagini finiscono in output\\incremetropolis_3d_v2\\<nome>_sNNNN_00001_.png.
+Le immagini finiscono in output\\incremetropolis_3d_v3\\<nome>_sNNNN_00001_.png.
 
 Uso (da K:\\GameGodot, con ComfyUI aperto):
   python tools\\models3d\\concept.py all                -> tutti gli edifici, 3 varianti
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "ui", "comfy"))
 import run_icons as ri  # noqa: E402
 
-ri.SUBFOLDER = "incremetropolis_3d_v2"
+ri.SUBFOLDER = "incremetropolis_3d_v3"
 SIZE = 1024
 
 STYLE = (
@@ -29,8 +29,9 @@ STYLE = (
     "shape, isometric three-quarter view from above, the whole lot visible and centered, "
     "soft even studio light. Vivid saturated colors, the main color is {color}, with a "
     "subtle cyberpunk touch: a few thin glowing neon accent strips and small screens. "
-    "Clean shapes with some small details, plain pure white background, no shadow on "
-    "the background, no text, no letters, no people."
+    "Clean shapes with details built into the building itself. One compact building: no "
+    "small loose objects around it, no vehicles, no crates, no furniture. Plain pure white "
+    "background, no shadow on the background, no text, no letters, no people."
 )
 
 # descrizioni confermate da Mauro il 13 dic; colore principale diverso per tipo
@@ -39,13 +40,13 @@ CONCEPTS = {
                   "warm orange"),
     "negozio_base": ("A modern shop with a large glass shop window, an awning and a blank sign.",
                      "hot pink"),
-    "fabbrica_base": ("A modern factory: a long industrial hall with a glass skylight roof, "
-                      "a loading dock with two roll-up doors, one short chimney, stacked "
-                      "crates and pallets in the yard and a small forklift.", "golden yellow"),
+    "fabbrica_base": ("A modern factory: a long industrial hall with a metal roof with a few "
+                      "skylight strips, a loading dock with two roll-up doors and one short "
+                      "chimney.", "golden yellow"),
     "centrale_base": ("A modern power plant: a compact turbine building with two cooling "
                       "towers releasing white steam and a small electrical substation.",
                       "electric purple"),
-    "parco_base": ("A city park: lawn, trees, winding paths and benches.", "fresh green"),
+    "parco_base": ("A city park: lawn, clumps of trees and winding paths.", "fresh green"),
     "campo_solare_base": ("A solar farm: neat rows of solar panels on a lawn with a small "
                           "inverter cabin.", "bright blue"),
     "torre_acqua_base": ("A modern concrete water tower with a large tank on top.", "cyan"),
@@ -59,7 +60,7 @@ CONCEPTS = {
                        "deep violet and blue"),
 }
 
-NEGATIVE = ("photo, realistic, text, letters, watermark, blurry, people, cars, "
+NEGATIVE = ("photo, realistic, text, forklift, crates, pallets, vehicles, small props, letters, watermark, blurry, people, cars, "
             "several buildings, landscape, background scenery, frame, border, cut off")
 
 
