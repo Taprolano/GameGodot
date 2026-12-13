@@ -31,7 +31,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 
 - Mappa 20x20 lotti divisa in 4 quartieri da 10x10; si parte con uno, gli altri si comprano con i materiali.
 - **Strade**: la città ha un ingresso sul bordo sinistro. Un edificio funziona solo se tocca (lato con lato) una strada collegata all'ingresso; altrimenti si ferma e mostra un punto esclamativo rosso. Una strada si può trasformare in **viale**.
-- 5 edifici: Casa, Negozio, Segheria, Centrale, Parco. Ogni edificio ha livelli; ai livelli 10, 25, 50 e 100 la produzione raddoppia e l'edificio diventa più alto.
+- 5 edifici: Casa, Negozio, Segheria, Centrale, Parco. Ogni tipo di edificio ha 3 rami di potenziamento da 5 gradi, che valgono per tutti gli edifici di quel tipo; ogni ramo completato rende l'edificio più grande (in attesa dei modelli nuovi, uno per ramo).
 - **Bonus di disposizione** (numeri in `scripts/balance.gd`):
   - Negozio: +20% per ogni casa raggiungibile entro 4 lotti di strada; -15% per ogni altro negozio entro 2 lotti; +30% se tocca un viale.
   - Segheria: +15% per ogni altra segheria accanto (zona industriale).
@@ -50,7 +50,7 @@ Al primo avvio Godot crea la cartella nascosta `.godot/`: è normale.
 - **Obiettivi** (in alto a sinistra): 3 compiti alla volta, per esempio "Costruisci 3 edifici: Casa". Il premio è qualche minuto di produzione oppure un gettone. Crescono man mano che ne completi.
 - **Traguardi permanenti** (pulsante Traguardi): 12 traguardi; ognuno dà +2% a tutta la produzione per sempre, anche dopo il prestige.
 
-- **Modelli 3D** di Kenney (licenza CC0, uso commerciale permesso; file in `assets/kenney/` con la licenza di ogni pacchetto): case (City Kit Suburban), negozi che diventano grattacieli dal livello 25 (City Kit Commercial), segherie e centrali eoliche (City Kit Industrial), strade che si collegano da sole e viali con alberi e lampioni (City Kit Roads), abitanti con l'animazione di camminata (Mini Characters), auto, taxi, furgoni e mezzi di soccorso che girano sulle strade (Car Kit). Se un modello manca, quel pezzo torna a essere un blocco colorato.
+- **Modelli 3D** di Kenney (licenza CC0, uso commerciale permesso; file in `assets/kenney/` con la licenza di ogni pacchetto): case (City Kit Suburban), negozi che diventano grattacieli con 2 rami completi (City Kit Commercial), segherie e centrali eoliche (City Kit Industrial), strade che si collegano da sole e viali con alberi e lampioni (City Kit Roads), abitanti con l'animazione di camminata (Mini Characters), auto, taxi, furgoni e mezzi di soccorso che girano sulle strade (Car Kit). Se un modello manca, quel pezzo torna a essere un blocco colorato.
 
 Non ci sono ancora: modelli per le auto (il City Kit Roads non ne ha), suoni, monumenti delle regioni.
 
