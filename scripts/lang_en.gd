@@ -436,12 +436,9 @@ const EN := {
 	"Sì, azzera tutto": "Yes, reset everything",
 	# rami di potenziamento
 	"Ramo completo": "Branch complete",
+	"Completo": "Complete",
 	"Ramo completo: %s - %s": "Branch complete: %s - %s",
 	"Potenziamenti (per tutti gli edifici di questo tipo)": "Upgrades (for every building of this type)",
-	"Completo: %s": "Complete: %s",
-	"Ora: %s": "Now: %s",
-	"Ora: niente": "Now: nothing",
-	"Grado %d: %s": "Grade %d: %s",
 	"%s: torre dell'acqua vicina": "%s: water tower nearby",
 	"+%.1f monete/s dalle merci": "+%.1f coins/s from goods",
 	"+%.1f monete/s dai visitatori": "+%.1f coins/s from visitors",

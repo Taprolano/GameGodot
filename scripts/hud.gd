@@ -311,22 +311,29 @@ func _build_info_panel(root: Control) -> void:
 		var row := PanelContainer.new()
 		row.theme_type_variation = "RowPanel"
 		_branch_box.add_child(row)
+		# una riga compatta: a sinistra nome, gradi ed effetto; a destra il pulsante con il costo
+		var rh := HBoxContainer.new()
+		rh.add_theme_constant_override("separation", 8)
+		row.add_child(rh)
 		var rv := VBoxContainer.new()
-		rv.add_theme_constant_override("separation", 4)
-		row.add_child(rv)
+		rv.add_theme_constant_override("separation", 0)
+		rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rh.add_child(rv)
 		var top := HBoxContainer.new()
 		rv.add_child(top)
 		var nl := Ui.label("", "StrongLabel")
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(nl)
-		var gl := Ui.label("", "StrongLabel")
+		var gl := Ui.label("", "SmallLabel")
 		top.add_child(gl)
 		var el := Ui.label("", "SmallLabel", true)
-		el.custom_minimum_size = Vector2(270, 0)
+		el.custom_minimum_size = Vector2(170, 0)
 		rv.add_child(el)
-		var bb := Ui.button("", "UpgradeButton", "upgrade", 40, 20)
+		var bb := Ui.button("", "UpgradeButton", "", 40, 20)
+		bb.custom_minimum_size.x = 110
+		bb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bb.pressed.connect(func(): Game.buy_branch(Game.eco.type_at(city.selected), i))
-		rv.add_child(bb)
+		rh.add_child(bb)
 		_branch_rows.append({"name": nl, "grade": gl, "effect": el, "btn": bb})
 	_actions_row = HBoxContainer.new()
 	_actions_row.add_theme_constant_override("separation", 10)
@@ -653,6 +660,11 @@ func _start_minigame(id: String) -> void:
 	add_child(mg)
 
 
+## Costo breve per i pulsanti stretti: "1.2K" oppure "1.2K + 50 mat."
+func _short_cost(c: Vector2) -> String:
+	return Game.fmt(c.x) if c.y <= 0.0 else "%s + %s" % [Game.fmt(c.x), Game.fmt(c.y)]
+
+
 func _cost_text(c: Vector2) -> String:
 	var t := tr("%s monete") % Game.fmt(c.x)
 	if c.y > 0.0:
@@ -881,17 +893,18 @@ func _fill_branches(type: String) -> void:
 		var br: Dictionary = brs[i]
 		var g := e.branch_grade(type, i)
 		(r["name"] as Label).text = tr(br["name"])
-		(r["grade"] as Label).text = "%s %d/%d" % ["●".repeat(g) + "○".repeat(B.BRANCH_GRADES - g), g, B.BRANCH_GRADES]
+		(r["grade"] as Label).text = "●".repeat(g) + "○".repeat(B.BRANCH_GRADES - g)
 		var btn: Button = r["btn"]
 		if g >= B.BRANCH_GRADES:
-			(r["effect"] as Label).text = tr("Completo: %s") % B.branch_effect_text(br, g)
-			Ui.set_text(btn, tr("Ramo completo"))
+			(r["effect"] as Label).text = B.branch_effect_text(br, g)
+			Ui.set_text(btn, tr("Completo"))
 			btn.disabled = true
 		else:
-			var now := tr("Ora: %s") % B.branch_effect_text(br, g) if g > 0 else tr("Ora: niente")
-			(r["effect"] as Label).text = "%s\n%s" % [now, tr("Grado %d: %s") % [g + 1, B.branch_effect_text(br, g + 1)]]
+			# effetto che avrai comprando il prossimo grado
+			(r["effect"] as Label).text = "%s → %s" % [B.branch_effect_text(br, g) if g > 0 else "0", B.branch_effect_text(br, g + 1)]
 			var c := e.branch_cost(type, i)
-			Ui.set_text(btn, _cost_text(c))
+			Ui.set_text(btn, _short_cost(c))
+			btn.tooltip_text = _cost_text(c)
 			btn.disabled = not e.can_afford(c)
 
 

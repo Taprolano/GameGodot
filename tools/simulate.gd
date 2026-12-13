@@ -2,6 +2,7 @@ extends SceneTree
 ## Simulatore: gioca da solo con una strategia semplice e stampa quando
 ## succedono le cose (sblocchi, quartieri, ritmo di crescita).
 ## Serve a vedere in pochi secondi l'effetto di un cambio in balance.gd.
+## Fa anche il prestige: quando la città smette di crescere ne fonda una nuova (sempre in pianura).
 ## NON usa i minigiochi (verifica che il gioco sia piacevole anche senza).
 ##
 ## Uso (da terminale, nella cartella del progetto):
@@ -12,11 +13,19 @@ extends SceneTree
 const Economy = preload("res://scripts/economy.gd")
 const B = preload("res://scripts/balance.gd")
 
-const SIM_HOURS := 6.0
+const SIM_HOURS := 8.0
 const STEP := 1.0  # secondi simulati per passo
+# Prestige: dopo i quartieri richiesti, si rifonda la città quando la crescita rallenta
+# (meno del 3% in 10 minuti). I punti si spendono nell'albero (prima produzione, poi costi, poi materiali).
+const PRESTIGE_STALL := 0.03
 
 var eco: Economy
 var _seen := {}
+var _city := 1
+var _city_start := 0.0
+var _points := 0
+var _tree := {}
+var _rate_10min_ago := 0.0
 
 
 func _init() -> void:
@@ -34,6 +43,8 @@ func _init() -> void:
 			if not _act():
 				break
 		_check_events(t)
+		if int(t) % 600 == 0:
+			_maybe_prestige(t)
 		if int(t) % 300 == 0:
 			if csv:
 				csv.store_line("%.0f;%.2f;%.2f;%.0f;%.0f;%.0f;%d;%d" % [t / 60.0, eco.coins_rate, eco.materials_rate, eco.coins_total, eco.citizens, eco.happiness, eco.buildings.size(), eco.districts.size()])
@@ -43,6 +54,41 @@ func _init() -> void:
 	quit()
 
 
+func _maybe_prestige(t: float) -> void:
+	var stalled := _rate_10min_ago > 0.0 and eco.coins_rate < _rate_10min_ago * (1.0 + PRESTIGE_STALL)
+	_rate_10min_ago = eco.coins_rate
+	if eco.districts.size() < B.PRESTIGE_UNLOCK_DISTRICTS or not stalled:
+		return
+	var gain := B.prestige_gain(eco.coins_total)
+	print("[%s] PRESTIGE città %d dopo %s: monete totali %s, monete/s %.1f, +%d punti" % [
+		_t(t), _city, _t(t - _city_start), _num(eco.coins_total), eco.coins_rate, gain])
+	_points += gain
+	_city += 1
+	_city_start = t
+	_rate_10min_ago = 0.0
+	for node in ["produzione", "costi", "materiali"]:
+		while true:
+			var lvl: int = _tree.get(node, 0)
+			if lvl >= B.PRESTIGE_TREE[node]["max"] or _points < B.tree_cost(node, lvl):
+				break
+			_points -= B.tree_cost(node, lvl)
+			_tree[node] = lvl + 1
+	eco.mods["prod"] = 1.0 + B.PRESTIGE_TREE["produzione"]["value"] * _tree.get("produzione", 0) / 100.0
+	eco.mods["cost"] = maxf(0.1, 1.0 - B.PRESTIGE_TREE["costi"]["value"] * _tree.get("costi", 0) / 100.0)
+	eco.mods["materials"] = 1.0 + B.PRESTIGE_TREE["materiali"]["value"] * _tree.get("materiali", 0) / 100.0
+	print("           albero: %s" % str(_tree))
+	eco.reset()
+	_seen = {}
+
+
+static func _num(v: float) -> String:
+	if v >= 1e6:
+		return "%.1fM" % (v / 1e6)
+	if v >= 1e3:
+		return "%.0fK" % (v / 1e3)
+	return "%.0f" % v
+
+
 func _t(sec: float) -> String:
 	return "%dh%02dm" % [int(sec) / 3600, (int(sec) % 3600) / 60]
 
@@ -50,7 +96,7 @@ func _t(sec: float) -> String:
 func _event(key: String, t: float, text: String) -> void:
 	if not _seen.has(key):
 		_seen[key] = true
-		print("[%s] %s" % [_t(t), text])
+		print("[%s] (città %d, %s) %s" % [_t(t), _city, _t(t - _city_start), text])
 
 
 func _check_events(t: float) -> void:

@@ -62,7 +62,7 @@ Per provarli velocemente:
 
 - **Pannello debug** (F1): velocità del tempo x1, x10, x100, pulsanti per aggiungere monete e materiali ("x100 tutto" serve a provare subito il prestige), azzeramento della partita (anche del prestige), moltiplicatori attivi.
 - **Registro della curva**: ogni minuto di gioco il prototipo aggiunge una riga al file `curva.csv` (il percorso esatto è scritto nel pannello debug). Si apre con Excel per vedere come crescono monete e materiali.
-- **Simulatore**: `tools/simulate.gd` gioca 6 ore da solo con una strategia semplice e senza minigiochi, e stampa quando succedono le cose (sblocchi, quartieri, livelli 10/25/50). Da un terminale nella cartella del progetto:
+- **Simulatore**: `tools/simulate.gd` gioca 8 ore da solo con una strategia semplice e senza minigiochi, fa il prestige quando la città smette di crescere, e stampa quando succedono le cose (sblocchi, quartieri, rami di potenziamento completi, prestige). Da un terminale nella cartella del progetto:
 
   ```
   "C:\percorso\Godot_v4.7-stable_win64_console.exe" --headless --path . --script res://tools/simulate.gd
