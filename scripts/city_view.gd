@@ -271,9 +271,6 @@ func _material(color: Color, transparent := false) -> StandardMaterial3D:
 	return m
 
 
-## Terreno con trama: rumore procedurale (fatto da Godot, nessun file) per il colore
-## e per i rilievi della luce, in coordinate del mondo così continua da un lotto all'altro.
-var _grass_tex: NoiseTexture2D
 var _woods := _make_woods_noise()
 
 
@@ -284,51 +281,13 @@ static func _make_woods_noise() -> FastNoiseLite:
 	n.frequency = 0.18
 	return n
 
-var _grass_normal: NoiseTexture2D
 
-
+## Terreno con trama (vedi Models.grass_material)
 func _ground_material(color: Color) -> StandardMaterial3D:
 	var key := "ground" + str(color)
-	if _mat_cache.has(key):
-		return _mat_cache[key]
-	if _grass_tex == null:
-		var noise := FastNoiseLite.new()
-		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		noise.frequency = 0.02
-		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-		noise.fractal_octaves = 5
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.84, 0.86, 0.80))
-		ramp.set_color(1, Color(1.0, 1.0, 1.0))
-		_grass_tex = NoiseTexture2D.new()
-		_grass_tex.width = 512
-		_grass_tex.height = 512
-		_grass_tex.seamless = true
-		_grass_tex.noise = noise
-		_grass_tex.color_ramp = ramp
-		var fine := FastNoiseLite.new()
-		fine.noise_type = FastNoiseLite.TYPE_CELLULAR
-		fine.frequency = 0.08
-		_grass_normal = NoiseTexture2D.new()
-		_grass_normal.width = 512
-		_grass_normal.height = 512
-		_grass_normal.seamless = true
-		_grass_normal.as_normal_map = true
-		_grass_normal.bump_strength = 6.0
-		_grass_normal.noise = fine
-	var m := StandardMaterial3D.new()
-	# la trama scurisce fino al 20%: il colore di base è un po' più chiaro per compensare
-	m.albedo_color = color.lightened(0.1)
-	m.albedo_texture = _grass_tex
-	m.normal_enabled = true
-	m.normal_texture = _grass_normal
-	m.normal_scale = 0.6
-	m.roughness = 0.95
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(0.8, 0.8, 0.8)
-	_mat_cache[key] = m
-	return m
+	if not _mat_cache.has(key):
+		_mat_cache[key] = Models.grass_material(color)
+	return _mat_cache[key]
 
 
 func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:

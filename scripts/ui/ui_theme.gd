@@ -307,7 +307,7 @@ func _build_theme() -> Theme:
 	wh.border_color = PANEL_BORDER
 	wh.border_width_bottom = 2
 	wh.content_margin_left = 36
-	wh.content_margin_right = 24
+	wh.content_margin_right = 36
 	wh.content_margin_top = 20
 	wh.content_margin_bottom = 20
 	t.set_stylebox("panel", "WindowHeader", wh)
