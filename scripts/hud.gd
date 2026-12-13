@@ -29,6 +29,10 @@ var _info_icon: TextureRect
 var _info_title: Label
 var _info_text: Label
 var _info_sections: VBoxContainer
+var _info_panel: PanelContainer
+var _welcome_row: HBoxContainer      # "Non mostrare più" + Chiudi, solo nel pannello di benvenuto
+var _welcome_check: CheckBox
+var _welcome_closed := false          # chiuso con "Chiudi": torna alla prossima partita
 var _upgrade_btn: Button
 var _upgrade_cost: Label
 var _upgrade_title: Label
@@ -208,7 +212,14 @@ func _build_objectives(root: Control) -> void:
 	var ov := VBoxContainer.new()
 	ov.add_theme_constant_override("separation", 14)
 	ob.add_child(ov)
-	ov.add_child(Ui.icon_row("objectives", tr("Obiettivi"), "SubtitleLabel", 28))
+	var head := Ui.icon_row("objectives", tr("Obiettivi"), "SubtitleLabel", 28)
+	(head.get_child(head.get_child_count() - 1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ov.add_child(head)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	ov.add_child(body)
+	head.add_child(_collapse_button(body, "objectives_closed"))
+	ov = body
 	for i in B.OBJECTIVES_ACTIVE:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 6)
@@ -237,12 +248,17 @@ func _build_info_panel(root: Control) -> void:
 	info.offset_right = -16
 	info.custom_minimum_size = Vector2(340, 0)
 	root.add_child(info)
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 14)
-	info.add_child(iv)
+	_info_panel = info
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 14)
+	info.add_child(outer)
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override("separation", 10)
-	iv.add_child(title_row)
+	outer.add_child(title_row)
+	# tutto il resto sta in "iv", che si chiude con la freccia del titolo
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 14)
+	outer.add_child(iv)
 	_info_icon = TextureRect.new()
 	_info_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_info_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -253,6 +269,9 @@ func _build_info_panel(root: Control) -> void:
 	_info_title.custom_minimum_size = Vector2(250, 0)
 	_info_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(_info_title)
+	var col_btn := _collapse_button(iv, "info_closed")
+	col_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title_row.add_child(col_btn)
 	# i pulsanti stanno sopra il testo, così non si spostano quando il testo cambia lunghezza
 	# pulsante Potenzia grande (72 px): icona, nome e costo su due righe, tasto U a destra (come nel mockup)
 	_upgrade_btn = Button.new()
@@ -320,6 +339,58 @@ func _build_info_panel(root: Control) -> void:
 	_info_sections = VBoxContainer.new()
 	_info_sections.add_theme_constant_override("separation", 10)
 	iv.add_child(_info_sections)
+	# solo nel pannello di benvenuto: "Non mostrare più" e Chiudi
+	_welcome_row = HBoxContainer.new()
+	_welcome_row.add_theme_constant_override("separation", 10)
+	iv.add_child(_welcome_row)
+	_welcome_check = CheckBox.new()
+	_welcome_check.text = tr("Non mostrare più")
+	_welcome_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_welcome_check.add_theme_font_override("font", Ui.font("Nunito", 700))
+	_welcome_check.add_theme_font_size_override("font_size", 16)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		_welcome_check.add_theme_color_override(c, Ui.TEXT)
+	# casella nello stile della guida: bianca con bordo, blu con la spunta quando è scelta
+	var off := Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#D8C8AC" stroke-width="2.5"/></svg>')
+	var on := Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2272B8" stroke="#17548C" stroke-width="2.5"/><path d="M7 12.5l3.5 3.5 6.5-7" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+	_welcome_check.add_theme_icon_override("unchecked", off)
+	_welcome_check.add_theme_icon_override("checked", on)
+	_welcome_row.add_child(_welcome_check)
+	var close := Ui.button(tr("Chiudi"), "", "close", 40, 18)
+	close.pressed.connect(func():
+		_welcome_closed = true
+		if _welcome_check.button_pressed:
+			Settings.set_ui("welcome_hidden", true)
+		_refresh_info())
+	_welcome_row.add_child(close)
+
+
+## Freccia per chiudere/aprire un pannello: nasconde "body" e ricorda la scelta
+func _collapse_button(body: Control, key: String) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(32, 32)
+	b.tooltip_text = tr("Chiudi o apri il pannello")
+	var closed: bool = Settings.get_ui(key, false)
+	body.visible = not closed
+	b.icon = _chevron(closed)
+	b.pressed.connect(func():
+		body.visible = not body.visible
+		b.icon = _chevron(not body.visible)
+		Settings.set_ui(key, not body.visible))
+	return b
+
+
+static var _chevrons := {}
+
+
+static func _chevron(closed: bool) -> Texture2D:
+	if not _chevrons.has(closed):
+		# freccia giù = aperto, freccia a destra = chiuso (stesso disegno della tendina del tema)
+		var path := "M8 5l5 5-5 5" if closed else "M5 8l5 5 5-5"
+		_chevrons[closed] = Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="%s" fill="none" stroke="#2B3440" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' % path, 1.2)
+	return _chevrons[closed]
 
 
 ## Pulsante della barra di costruzione 92x104: icona 32, nome su massimo 2 righe, costo
@@ -493,7 +564,11 @@ func _build_debug(root: Control) -> void:
 	var add_m := Ui.button(tr("+100 materiali"), "", "", 40)
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
-	for pair in [[tr("Rifai il tutorial"), func(): _tutorial.restart()],
+	for pair in [[tr("Rifai il tutorial"), func():
+				# rifare il tutorial fa tornare anche il pannello di benvenuto
+				Settings.set_ui("welcome_hidden", false)
+				_welcome_closed = false
+				_tutorial.restart()],
 			[tr("Sblocca minigiochi + evento subito"), _on_debug_minigames],
 			[tr("x100 tutto (prova prestige)"), _on_debug_rich],
 			[tr("Azzera partita"), _on_reset_pressed]]:
@@ -771,6 +846,7 @@ func _fill_info() -> void:
 	var e: Economy = Game.eco
 	var pos := city.selected
 	var sections: Array = []   # [titolo, testo, colore] per il pannello di un edificio
+	var welcome := false
 	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
 	_set_cost(_overlay_btn, 0, 0, tr(city.overlay_name()))
 	_info_text.visible = true
@@ -799,6 +875,7 @@ func _fill_info() -> void:
 		_info_title.text = tr("Ruspa")
 		_info_text.text = tr("Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere.")
 	elif not e.in_grid(pos):
+		welcome = true
 		_info_title.text = tr("Benvenuto")
 		_info_text.text = tr("Gli edifici funzionano solo se toccano una strada collegata all'ingresso (a sinistra).\nParti dalla strada, poi case e negozi lungo la strada.\n\nClic sinistro: seleziona/costruisci\nQ/E o tasto destro: ruota\nRotellina: zoom\nWASD: sposta la vista\nV: cambia vista a colori")
 	elif not e.district_exists(e.district_of(pos)):
@@ -855,6 +932,12 @@ func _fill_info() -> void:
 			_vis["upgrade"] = true
 			_vis["move"] = true
 	_actions_row.visible = _vis["move"] or _vis["remove"]
+	# benvenuto: si nasconde se chiuso in questa partita o con "Non mostrare più"
+	var show_panel: bool = not (welcome and (_welcome_closed or Settings.get_ui("welcome_hidden", false)))
+	if _info_panel.visible != show_panel:
+		_info_panel.visible = show_panel
+	if _welcome_row.visible != welcome:
+		_welcome_row.visible = welcome
 	_info_icon.visible = _info_icon.texture != null
 	# la miniatura 3D è più larga di un'icona
 	_info_icon.custom_minimum_size = Vector2(62, 36) if _info_icon.texture is ViewportTexture else Vector2(32, 32)

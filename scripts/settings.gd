@@ -11,6 +11,7 @@ const QUALITY_NAMES := ["Bassa", "Media", "Alta"]
 var language := ""
 var fullscreen := false
 var quality := 2          # 0 bassa, 1 media, 2 alta
+var ui := {}              # preferenze dell'interfaccia: pannelli chiusi, "non mostrare più"...
 
 
 func _ready() -> void:
@@ -25,6 +26,8 @@ func _ready() -> void:
 		language = str(cfg.get_value("game", "language", ""))
 		fullscreen = bool(cfg.get_value("video", "fullscreen", false))
 		quality = clampi(int(cfg.get_value("video", "quality", 2)), 0, 2)
+		for k in cfg.get_section_keys("ui") if cfg.has_section("ui") else []:
+			ui[k] = cfg.get_value("ui", k)
 	if not LANGUAGES.has(language):
 		# primo avvio: la lingua del sistema se è l'italiano, altrimenti l'inglese
 		language = "it" if OS.get_locale_language() == "it" else "en"
@@ -42,7 +45,19 @@ func save() -> void:
 	cfg.set_value("game", "language", language)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "quality", quality)
+	for k in ui:
+		cfg.set_value("ui", k, ui[k])
 	cfg.save(PATH)
+
+
+## Preferenza dell'interfaccia (salvata subito)
+func get_ui(key: String, default: Variant = false) -> Variant:
+	return ui.get(key, default)
+
+
+func set_ui(key: String, value: Variant) -> void:
+	ui[key] = value
+	save()
 
 
 ## Qualità grafica sulla scena 3D: bassa = niente ombre, alta = anche l'ombreggiatura negli angoli (SSAO)
