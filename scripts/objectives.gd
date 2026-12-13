@@ -21,7 +21,7 @@ const ACHIEVEMENTS := {
 	"obiettivi_20": ["Sempre impegnati", "Completa 20 obiettivi"],
 }
 
-# Obiettivi attivi: {"kind", "target", "start", "text", "reward": "min"/"tok"}  ("tok" = un evento minigioco subito)
+# Obiettivi attivi: {"kind", "target", "start", "text", "reward": "min"}  (premio: minuti di produzione)
 var active: Array = []
 var completed := 0
 var achievements := {}   # id -> true
@@ -47,7 +47,7 @@ func _new_objective(game) -> Dictionary:
 	for o in active:
 		if o["kind"] == kind and kind != "build":
 			kind = "build"
-	var o := {"kind": kind, "reward": "min" if _rng.randf() < 0.6 else "tok"}
+	var o := {"kind": kind, "reward": "min"}
 	match kind:
 		"build":
 			var types: Array = []
@@ -121,13 +121,9 @@ func update(game) -> Array:
 		var o: Dictionary = active[i]
 		if _progress(game, o) >= 1.0:
 			completed += 1
-			if o["reward"] == "min":
-				var c: float = game.eco.coins_rate * 60.0 * B.OBJECTIVE_REWARD_MINUTES
-				game.eco.add_coins(c)
-				messages.append(tr("Obiettivo completato! +%s monete") % game.fmt(c))
-			else:
-				game.give_event()
-				messages.append(tr("Obiettivo completato! Un minigioco sta per comparire in città"))
+			var c: float = game.eco.coins_rate * 60.0 * B.OBJECTIVE_REWARD_MINUTES
+			game.eco.add_coins(c)
+			messages.append(tr("Obiettivo completato! +%s monete") % game.fmt(c))
 			active[i] = _new_objective(game)
 	messages.append_array(_check_achievements(game))
 	return messages
@@ -201,7 +197,7 @@ func text_of(o: Dictionary, game) -> String:
 			t = tr("Gioca un minigioco")
 		"viale":
 			t = tr("Trasforma una strada in viale")
-	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES) if o["reward"] == "min" else tr("un minigioco subito")
+	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES)
 	return t + tr("  (premio: %s)") % prize
 
 

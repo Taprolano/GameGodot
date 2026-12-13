@@ -18,7 +18,6 @@ var speed := 1.0              # velocità del tempo (pannello debug)
 # Evento minigioco in città: {"id": minigioco, "pos": Vector2i, "left": secondi} oppure vuoto
 var event := {}
 var event_wait := B.EVENT_WAIT_MIN   # secondi al prossimo evento
-var event_bonus := 0                 # eventi "subito" vinti con gli obiettivi
 var minigame_records := {}    # minigioco -> miglior risultato (0-1)
 var minigames_unlocked := []  # minigiochi sbloccati (restano dopo il prestige)
 var minigame_active := false
@@ -149,7 +148,7 @@ func _update_event(dt: float) -> void:
 		return
 	if event.is_empty():
 		event_wait -= dt
-		if event_wait <= 0.0 or event_bonus > 0:
+		if event_wait <= 0.0:
 			_spawn_event()
 		return
 	event["left"] -= dt
@@ -211,15 +210,8 @@ func _spawn_event() -> void:
 		return
 	var c: Array = choices.pick_random()
 	event = {"id": c[0], "pos": c[1].pick_random(), "left": B.EVENT_DURATION}
-	if event_bonus > 0:
-		event_bonus -= 1
 	event_changed.emit()
 	notify.emit(tr("Qualcosa succede in città: %s! Clicca il fumetto") % tr(B.MINIGAMES[c[0]]["name"]))
-
-
-## Dà subito un evento (premio degli obiettivi): se ce n'è già uno, arriva appena finisce
-func give_event() -> void:
-	event_bonus += 1
 
 
 ## Clic sul fumetto: toglie l'evento e restituisce il minigioco da aprire ("" se non c'è)
@@ -284,7 +276,6 @@ func save_game() -> void:
 	var data := eco.to_dict()
 	data["event"] = {} if event.is_empty() else {"id": event["id"], "x": event["pos"].x, "y": event["pos"].y, "left": event["left"]}
 	data["event_wait"] = event_wait
-	data["event_bonus"] = event_bonus
 	data["boost"] = [boost_mult, boost_left]
 	data["meta"] = {
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
@@ -344,7 +335,6 @@ func load_game() -> void:
 	if typeof(ev) == TYPE_DICTIONARY and B.MINIGAMES.has(ev.get("id", "")):
 		event = {"id": ev["id"], "pos": Vector2i(int(ev.get("x", 0)), int(ev.get("y", 0))), "left": float(ev.get("left", 0.0))}
 	event_wait = float(data.get("event_wait", B.EVENT_WAIT_MIN))
-	event_bonus = int(data.get("event_bonus", 0))
 	# produzione offline, con un limite di ore
 	var away: float = Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0))
 	away = clampf(away, 0.0, (B.OFFLINE_MAX_HOURS + tree_value("offline")) * 3600.0)
@@ -379,7 +369,6 @@ func reset_game() -> void:
 	eco.reset()
 	event = {}
 	event_wait = B.EVENT_WAIT_MIN
-	event_bonus = 0
 	if FileAccess.file_exists(LOG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_PATH))
 	save_game()
