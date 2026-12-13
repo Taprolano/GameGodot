@@ -96,6 +96,8 @@ Per provarli velocemente:
 | `assets/ui/fonts/` | Font Fredoka e Nunito (licenza SIL OFL, file `OFL-*.txt`) |
 | `assets/ui/icons/` | Le 56 icone in SVG, una per file |
 | `tools/ui/make_icons.py` | Rigenera icone SVG e `icon_data.gd` da `tools/ui/icons_src.py` (appendice A del brief UI) |
+| `scripts/ui/thumbs.gd` | Miniature dei modelli 3D veri per i pulsanti degli edifici e il pannello dell'edificio |
+| `tools/ui/comfy/` | Icone "ricche" con ComfyUI: `icon_list.py` (quali icone), `make_refs.py` (immagini di partenza in `refs/`), `run_icons.py` (le manda a ComfyUI sul PC), `postprocess.py` (toglie il fondo e salva in `assets/ui/icons_ai/`) |
 | `tools/ui/sprites_src.py` | Appendice B del brief UI: disegni SVG degli sprite dei minigiochi (non ancora usati nel gioco) |
 
 GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito: così il simulatore usa esattamente le stesse regole del gioco.
