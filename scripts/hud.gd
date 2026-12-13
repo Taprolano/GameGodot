@@ -32,6 +32,8 @@ var _info_sections: VBoxContainer
 var _upgrade_btn: Button
 var _upgrade_cost: Label
 var _upgrade_title: Label
+var _branch_box: VBoxContainer
+var _branch_rows: Array = []   # per ogni ramo: {"name", "grade", "effect", "btn"}
 var _move_btn: Button
 var _remove_btn: Button
 var _district_btn: Button
@@ -298,6 +300,34 @@ func _build_info_panel(root: Control) -> void:
 	kl.add_theme_font_size_override("font_size", 16)
 	key.add_child(kl)
 	uh.add_child(key)
+	# rami di potenziamento (valgono per tutti gli edifici dello stesso tipo)
+	_branch_box = VBoxContainer.new()
+	_branch_box.add_theme_constant_override("separation", 8)
+	iv.add_child(_branch_box)
+	var bh := Ui.label(tr("Potenziamenti (per tutti gli edifici di questo tipo)"), "SmallLabel", true)
+	bh.custom_minimum_size = Vector2(296, 0)
+	_branch_box.add_child(bh)
+	for i in 3:
+		var row := PanelContainer.new()
+		row.theme_type_variation = "RowPanel"
+		_branch_box.add_child(row)
+		var rv := VBoxContainer.new()
+		rv.add_theme_constant_override("separation", 4)
+		row.add_child(rv)
+		var top := HBoxContainer.new()
+		rv.add_child(top)
+		var nl := Ui.label("", "StrongLabel")
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(nl)
+		var gl := Ui.label("", "StrongLabel")
+		top.add_child(gl)
+		var el := Ui.label("", "SmallLabel", true)
+		el.custom_minimum_size = Vector2(270, 0)
+		rv.add_child(el)
+		var bb := Ui.button("", "UpgradeButton", "upgrade", 40, 20)
+		bb.pressed.connect(func(): Game.buy_branch(Game.eco.type_at(city.selected), i))
+		rv.add_child(bb)
+		_branch_rows.append({"name": nl, "grade": gl, "effect": el, "btn": bb})
 	_actions_row = HBoxContainer.new()
 	_actions_row.add_theme_constant_override("separation", 10)
 	iv.add_child(_actions_row)
@@ -511,8 +541,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ach_overlay.queue_free()
 		elif key == KEY_F1:
 			_debug_box.visible = not _debug_box.visible
-		elif key == KEY_U and city.mode == CityView.Mode.SELECT and Game.eco.buildings.has(city.selected):
-			# U = potenzia l'edificio selezionato (più comodo del pulsante)
+		elif key == KEY_U and city.mode == CityView.Mode.SELECT and Game.eco.type_at(city.selected) == "strada":
+			# U = trasforma in viale la strada selezionata (più comodo del pulsante)
 			Game.upgrade(city.selected)
 
 
@@ -745,10 +775,10 @@ static func _rate(r: float) -> String:
 ## Aggiorna il pannello a destra. La visibilità dei pulsanti si cambia solo se serve davvero:
 ## nasconderli anche per un istante (questo succede 10 volte al secondo) annulla il clic in corso.
 func _refresh_info() -> void:
-	_vis = {"upgrade": false, "move": false, "remove": false, "district": false}
+	_vis = {"upgrade": false, "move": false, "remove": false, "district": false, "branches": false}
 	_fill_info()
-	for pair in [[_upgrade_btn, "upgrade"], [_move_btn, "move"], [_remove_btn, "remove"], [_district_btn, "district"]]:
-		var btn: Button = pair[0]
+	for pair in [[_upgrade_btn, "upgrade"], [_move_btn, "move"], [_remove_btn, "remove"], [_district_btn, "district"], [_branch_box, "branches"]]:
+		var btn: Control = pair[0]
 		if btn.visible != _vis[pair[1]]:
 			btn.visible = _vis[pair[1]]
 
@@ -820,31 +850,49 @@ func _fill_info() -> void:
 				_vis["upgrade"] = true
 			_vis["remove"] = pos != B.ENTRANCE
 		else:
-			_info_title.text = tr("%s - livello %d") % [tr(bd["name"]), b["level"]]
+			_info_title.text = tr(bd["name"])
 			_info_text.visible = false
 			sections.append([tr("Categoria"), tr(bd["category"]), Ui.TEXT])
 			sections.append([tr("Produzione"), e.building_output.get(pos, ""), Ui.TEXT])
-			for ms in B.MILESTONES:
-				if b["level"] < ms:
-					sections.append([tr("Prossima soglia"), tr("\nAl livello %d la produzione raddoppia.").strip_edges() % ms, Ui.TEXT])
-					break
 			var notes: Array = e.building_notes.get(pos, [])
 			if not notes.is_empty():
 				sections.append([tr("Bonus e malus"), "", Ui.TEXT])
 				for n in notes:
 					var txt := str(n)
 					sections.append(["", txt, Ui.POS_TEXT if txt.begins_with("+") else Ui.NEG_TEXT])
-			var uc := e.upgrade_cost_at(pos)
-			_upgrade_title.text = tr("Potenzia")
-			_upgrade_cost.text = _cost_text(uc)
-			_upgrade_btn.disabled = not e.can_afford(uc)
-			_vis["upgrade"] = true
+			if e.has_branches(b["type"]):
+				_fill_branches(b["type"])
+				_vis["branches"] = true
 			_vis["move"] = true
 	_actions_row.visible = _vis["move"] or _vis["remove"]
 	_info_icon.visible = _info_icon.texture != null
 	# la miniatura 3D è più larga di un'icona
 	_info_icon.custom_minimum_size = Vector2(62, 36) if _info_icon.texture is ViewportTexture else Vector2(32, 32)
 	_fill_sections(sections)
+
+
+## Le 3 righe dei rami: nome, gradi, effetto attuale e prossimo, pulsante con il costo.
+## Le righe esistono sempre (si cambiano solo i testi), così il clic non si perde.
+func _fill_branches(type: String) -> void:
+	var e: Economy = Game.eco
+	var brs: Array = B.BRANCHES[type]
+	for i in _branch_rows.size():
+		var r: Dictionary = _branch_rows[i]
+		var br: Dictionary = brs[i]
+		var g := e.branch_grade(type, i)
+		(r["name"] as Label).text = tr(br["name"])
+		(r["grade"] as Label).text = "%s %d/%d" % ["●".repeat(g) + "○".repeat(B.BRANCH_GRADES - g), g, B.BRANCH_GRADES]
+		var btn: Button = r["btn"]
+		if g >= B.BRANCH_GRADES:
+			(r["effect"] as Label).text = tr("Completo: %s") % B.branch_effect_text(br, g)
+			Ui.set_text(btn, tr("Ramo completo"))
+			btn.disabled = true
+		else:
+			var now := tr("Ora: %s") % B.branch_effect_text(br, g) if g > 0 else tr("Ora: niente")
+			(r["effect"] as Label).text = "%s\n%s" % [now, tr("Grado %d: %s") % [g + 1, B.branch_effect_text(br, g + 1)]]
+			var c := e.branch_cost(type, i)
+			Ui.set_text(btn, _cost_text(c))
+			btn.disabled = not e.can_afford(c)
 
 
 ## Sezioni del pannello di un edificio (etichetta piccola grigia sopra, testo sotto; bonus in verde, malus in rosso).

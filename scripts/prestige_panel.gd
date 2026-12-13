@@ -34,7 +34,7 @@ func _ready() -> void:
 	var keep := HBoxContainer.new()
 	keep.add_theme_constant_override("separation", 16)
 	left.add_child(keep)
-	for pair in [[tr("Si perdono: edifici, livelli, monete, materiali, quartieri."), Ui.NEG_BG, Ui.NEG_TEXT],
+	for pair in [[tr("Si perdono: edifici, potenziamenti, monete, materiali, quartieri."), Ui.NEG_BG, Ui.NEG_TEXT],
 			[tr("Restano: punti prestigio, bonus comprati, minigiochi sbloccati e record."), Ui.POS_BG, Ui.POS_TEXT]]:
 		var p := PanelContainer.new()
 		var st := Ui.box(pair[1], 16)

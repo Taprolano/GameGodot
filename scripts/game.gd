@@ -89,6 +89,13 @@ func upgrade(pos: Vector2i) -> bool:
 	return _result(eco.upgrade(pos), "")
 
 
+func buy_branch(type: String, i: int) -> bool:
+	var ok := _result(eco.buy_branch(type, i), "")
+	if ok and eco.branch_grade(type, i) >= B.BRANCH_GRADES:
+		notify.emit(tr("Ramo completo: %s - %s") % [tr(B.BUILDINGS[type]["name"]), tr(B.BRANCHES[type][i]["name"])])
+	return ok
+
+
 func move(from: Vector2i, to: Vector2i) -> bool:
 	return _result(eco.move(from, to), "")
 
@@ -330,6 +337,10 @@ func load_game() -> void:
 	if not eco.from_dict(data):
 		pending_message = tr("Il salvataggio era di una versione vecchia del prototipo: si riparte da zero")
 		return
+	var refund_msg := ""
+	if eco.legacy_refund.x > 0.0 or eco.legacy_refund.y > 0.0:
+		refund_msg = tr("I livelli degli edifici sono stati sostituiti dai rami di potenziamento: ti sono stati restituiti %s monete e %s materiali") % [fmt(eco.legacy_refund.x), fmt(eco.legacy_refund.y)]
+		eco.legacy_refund = Vector2.ZERO
 	event = {}
 	var ev = data.get("event", {})
 	if typeof(ev) == TYPE_DICTIONARY and B.MINIGAMES.has(ev.get("id", "")):
@@ -352,6 +363,8 @@ func load_game() -> void:
 			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m)]
 		# lo mostra l'interfaccia appena è pronta
 		pending_message = msg
+	if refund_msg != "":
+		pending_message = refund_msg if pending_message == "" else pending_message + "\n" + refund_msg
 
 
 func reset_game() -> void:

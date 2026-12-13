@@ -34,8 +34,7 @@ const TAX_PER_CITIZEN := 0.1   # monete al secondo per ogni abitante
 const BASE_HAPPINESS := 50.0   # felicità di una casa senza parchi né industrie vicine
 
 # Livelli: ai livelli tondi la produzione si moltiplica.
-const MILESTONES := [10, 25, 50, 100]
-const MILESTONE_MULT := 2.0
+# (i vecchi livelli con raddoppio a 10/25/50/100 sono stati sostituiti dai rami di potenziamento, più in basso)
 
 # Isolato: almeno GROUP_SIZE edifici uguali attaccati (lato con lato) rendono di più.
 const GROUP_SIZE := 4
@@ -55,11 +54,11 @@ const OFFLINE_EFFICIENCY := 1.0  # 1.0 = offline si produce come online
 # --- Edifici -------------------------------------------------------------
 # cost_*        : costo del primo edificio di quel tipo
 # build_growth  : ogni edificio dello stesso tipo costa questo fattore in più del precedente
-# upgrade_*     : costo per passare dal livello 1 al 2
-# upgrade_growth: ogni livello successivo costa questo fattore in più
+# upgrade_*     : costo del grado 1 di ogni ramo di potenziamento (per la strada: diventare viale)
+# upgrade_growth: usato solo per convertire i vecchi livelli nei salvataggi (rimborso)
 # unlock_total  : monete guadagnate in totale (in questa partita) per sbloccarlo
-# workers       : abitanti che servono come lavoratori (per livello)
-# energy_use    : energia consumata (per livello)
+# workers       : abitanti che servono come lavoratori
+# energy_use    : energia consumata
 const BUILDINGS := {
 	"strada": {
 		"name": "Strada", "category": "Strade",
@@ -176,6 +175,82 @@ const BUILDINGS := {
 		"competition_malus": 0.0, "competition_radius": 0, "competition_min": 1.0,
 	},
 }
+# ===== Rami di potenziamento =================================================
+# Ogni tipo di edificio ha 3 rami da 5 gradi. Un grado comprato vale per TUTTI gli
+# edifici di quel tipo, anche quelli costruiti dopo. Si azzerano con il prestige.
+# stat: cosa migliora (lo legge economy.gd); step: effetto di ogni grado.
+# Quando un ramo arriva al grado 5 l'edificio cambia aspetto.
+const BRANCH_GRADES := 5
+const BRANCH_COST_MULT := [1.0, 3.0, 8.0, 20.0, 50.0]   # x costo di potenziamento, per i gradi 1-5
+const BRANCH_UPKEEP := 0.1          # +10% di lavoratori ed energia per ogni grado comprato di quel tipo
+const SOLAR_HAPPINESS_RADIUS := 3   # raggio della felicità del campo solare (ramo 3)
+const BRANCHES := {
+	"casa": [
+		{"name": "Più abitanti", "desc": "+%s%% abitanti", "stat": "citizens", "step": 0.20, "pct": true},
+		{"name": "Case accoglienti", "desc": "+%s felicità della casa", "stat": "own_happiness", "step": 4.0},
+		{"name": "Tasse", "desc": "+%s%% tasse", "stat": "tax", "step": 0.15, "pct": true},
+	],
+	"negozio": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Meno concorrenza", "desc": "-%s%% concorrenza per negozio vicino", "stat": "competition_less", "step": 0.03, "pct": true},
+	],
+	"segheria": [
+		{"name": "Più materiali", "desc": "+%s%% materiali", "stat": "materials", "step": 0.25, "pct": true},
+		{"name": "Zona industriale", "desc": "+%s%% bonus per segheria vicina", "stat": "cluster", "step": 0.05, "pct": true},
+		{"name": "Meno rumore", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 3.0},
+	],
+	"centrale": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Filtri", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 1.6},
+	],
+	"parco": [
+		{"name": "Più verde", "desc": "+%s felicità", "stat": "happiness", "step": 3.0},
+		{"name": "Parco più grande", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Visitatori", "desc": "+%s monete/s per parco", "stat": "visitor_coins", "step": 2.0},
+	],
+	"campo_solare": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Energia pulita", "desc": "+%s felicità alle case vicine", "stat": "near_happiness", "step": 2.0},
+	],
+	"torre_acqua": [
+		{"name": "Acqua più buona", "desc": "+%s felicità", "stat": "happiness", "step": 4.0},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Case più grandi", "desc": "+%s%% abitanti alle case nel raggio", "stat": "near_citizens", "step": 0.05, "pct": true},
+	],
+	"porto": [
+		{"name": "Più materiali", "desc": "+%s%% materiali", "stat": "materials", "step": 0.25, "pct": true},
+		{"name": "Commercio", "desc": "+%s monete/s dalle merci", "stat": "goods_coins", "step": 5.0},
+		{"name": "Meno rumore", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 2.0},
+	],
+	"raffineria": [
+		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
+		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Filtri", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 5.0},
+	],
+	"piazza": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Clienti affezionati", "desc": "+%s%% per ogni casa cliente", "stat": "customer_bonus", "step": 0.05, "pct": true},
+	],
+	"belvedere": [
+		{"name": "Più monete", "desc": "+%s%% monete", "stat": "coins", "step": 0.25, "pct": true},
+		{"name": "Clienti da lontano", "desc": "+%s lotti di raggio clienti", "stat": "customer_range", "step": 1.0},
+		{"name": "Clienti affezionati", "desc": "+%s%% per ogni casa cliente", "stat": "customer_bonus", "step": 0.05, "pct": true},
+	],
+}
+
+
+## Testo dell'effetto di un ramo con "grades" gradi (per l'interfaccia)
+static func branch_effect_text(br: Dictionary, grades: int) -> String:
+	var v: float = br["step"] * grades
+	var shown: float = v * 100.0 if br.get("pct", false) else v
+	var num := ("%d" % roundi(shown)) if is_equal_approx(shown, roundf(shown)) else ("%.1f" % shown)
+	return String(TranslationServer.translate(br["desc"])) % num
+
+
 const BUILD_ORDER := ["strada", "casa", "negozio", "segheria", "centrale", "parco",
 	"campo_solare", "torre_acqua", "porto", "raffineria", "piazza", "belvedere"]
 
@@ -211,23 +286,21 @@ static func build_cost(type: String, owned: int) -> Vector2:
 
 
 static func upgrade_cost(type: String, level: int) -> Vector2:
-	# costo per passare da "level" a "level + 1"
+	# costo per passare da "level" a "level + 1" (strade; e rimborso dei vecchi livelli)
 	var d: Dictionary = BUILDINGS[type]
 	var f := pow(d["upgrade_growth"], level - 1)
 	return Vector2(d["upgrade_coins"] * f, d["upgrade_materials"] * f)
 
 
 static func max_level(type: String) -> int:
-	return BUILDINGS[type].get("max_level", 1000000)
+	return BUILDINGS[type].get("max_level", 1)
 
 
-static func level_mult(level: int) -> float:
-	# produzione = base * livello * 2 per ogni traguardo raggiunto
-	var m := float(level)
-	for ms in MILESTONES:
-		if level >= ms:
-			m *= MILESTONE_MULT
-	return m
+## Costo del prossimo grado di un ramo ("grade" = gradi già comprati in quel ramo)
+static func branch_cost(type: String, grade: int) -> Vector2:
+	var d: Dictionary = BUILDINGS[type]
+	var f: float = BRANCH_COST_MULT[grade]
+	return Vector2(d["upgrade_coins"] * f, d["upgrade_materials"] * f)
 
 
 static func happiness_mult(h: float) -> float:

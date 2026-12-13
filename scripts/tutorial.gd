@@ -15,7 +15,7 @@ const STEPS := [
 	["Le case", "Le case danno abitanti: pagano tasse e lavorano. Scegli Casa e mettila accanto alla strada (deve toccarla, altrimenti resta ferma con un ! rosso).", "house"],
 	["I negozi", "I negozi producono monete: +20% per ogni casa raggiungibile entro 4 lotti di strada. Mentre scegli il posto i lotti si colorano: verde = il posto migliore. Costruisci un negozio.", "shop"],
 	["Guarda i bonus", "Premi Esc per smettere di costruire, poi clicca il tuo negozio: a destra vedi quanto produce e tutti i bonus e malus.", "select_shop"],
-	["Potenzia", "Nello stesso pannello c'è Potenzia: ogni livello produce di più, e ai livelli 10, 25, 50 e 100 la produzione raddoppia. Potenzia un edificio.", "upgrade"],
+	["Potenzia", "Nello stesso pannello ci sono i potenziamenti: 3 rami da 5 gradi. Ogni grado vale per tutti gli edifici di quel tipo, anche quelli che costruirai dopo, e chi completa un ramo cambia aspetto. Compra un grado.", "upgrade"],
 	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere monete. I traguardi danno +2% di produzione per sempre.", ""],
 	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la segheria (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
 	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
@@ -102,8 +102,8 @@ func _done(cond: String) -> bool:
 		"select_shop":
 			return city.mode == CityView.Mode.SELECT and e.type_at(city.selected) == "negozio"
 		"upgrade":
-			for p in e.buildings:
-				if e.buildings[p]["type"] != "strada" and e.buildings[p]["level"] >= 2:
+			for t in e.branches:
+				if e.branch_total(t) > 0:
 					return true
 		"overlay":
 			return city.overlay != CityView.Overlay.NONE

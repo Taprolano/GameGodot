@@ -576,10 +576,9 @@ func _spec_looks() -> Array:
 
 
 func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
-	var milestones := 0
-	for ms in B.MILESTONES:
-		if level >= ms:
-			milestones += 1
+	# per ora ogni ramo completato fa crescere l'edificio; i modelli diversi per ramo arriveranno
+	# con la grafica nuova (Game.eco.branches_completed(type) dice quali rami sono completi)
+	var milestones: int = _eco().branches_completed(type).size()
 	if type == "negozio" and _eco().spec_stage("turismo") >= 3:
 		milestones += 1   # città turistica completa: i negozi diventano grattacieli prima
 	var node := Models.building(type, level, pos, milestones)
@@ -626,12 +625,9 @@ func _make_road(pos: Vector2i, level: int) -> Node3D:
 func _make_building(type: String, level: int) -> Node3D:
 	var d: Dictionary = B.BUILDINGS[type]
 	var root := Node3D.new()
-	# altezza cresce un po' con il livello; ai traguardi (10, 25, ...) si nota il salto
-	var milestones := 0
-	for ms in B.MILESTONES:
-		if level >= ms:
-			milestones += 1
-	var h: float = d["height"] * (1.0 + 0.04 * minf(level - 1, 20)) * (1.0 + 0.35 * milestones)
+	# altezza: cresce un po' con i gradi comprati di quel tipo e di più con ogni ramo completato
+	var milestones: int = _eco().branches_completed(type).size()
+	var h: float = d["height"] * (1.0 + 0.02 * _eco().branch_total(type)) * (1.0 + 0.35 * milestones)
 	var w := 0.9 if type == "parco" else 0.7
 	root.add_child(_box(Vector3(w, h, w), Vector3(0, h / 2.0, 0), d["color"]))
 	if type != "parco":
