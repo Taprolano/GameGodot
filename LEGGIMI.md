@@ -91,6 +91,12 @@ Per provarli velocemente:
 | `scripts/settings.gd` | Opzioni (lingua, schermo intero, qualità grafica) salvate in `user://settings.cfg` (caricato sempre, nome `Settings`) |
 | `scripts/lang_en.gd` | Traduzioni in inglese |
 | `tools/simulate.gd` | Simulatore per le curve |
+| `scripts/ui/ui_theme.gd` | Tema unico dell'interfaccia (colori, font, forme della guida di stile) e aiuti per finestre, chip e icone (caricato sempre, nome `Ui`) |
+| `scripts/ui/icon_data.gd` | Le 56 icone come testo SVG (file generato, non modificarlo a mano) |
+| `assets/ui/fonts/` | Font Fredoka e Nunito (licenza SIL OFL, file `OFL-*.txt`) |
+| `assets/ui/icons/` | Le 56 icone in SVG, una per file |
+| `tools/ui/make_icons.py` | Rigenera icone SVG e `icon_data.gd` da `tools/ui/icons_src.py` (appendice A del brief UI) |
+| `tools/ui/sprites_src.py` | Appendice B del brief UI: disegni SVG degli sprite dei minigiochi (non ancora usati nel gioco) |
 
 GDScript assomiglia a Python. L'economia è separata dalla grafica di proposito: così il simulatore usa esattamente le stesse regole del gioco.
 

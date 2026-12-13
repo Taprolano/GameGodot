@@ -26,36 +26,37 @@ const STEPS := [
 var _title: Label
 var _text: Label
 var _next: Button
-var _step_label: Label
+var _step_chip: PanelContainer
 
 
 func _ready() -> void:
+	# stile dal mockup "HUD di gioco": pannello con bordo giallo, chip col numero del passo
+	theme_type_variation = "TutorialPanel"
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	custom_minimum_size = Vector2(560, 0)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
 	add_child(v)
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
 	v.add_child(top)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 22)
+	_title = Ui.label("", "SubtitleLabel")
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
-	_step_label = Label.new()
-	top.add_child(_step_label)
-	_text = Label.new()
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(540, 0)
+	_step_chip = Ui.chip("", "off")
+	top.add_child(_step_chip)
+	_text = Ui.label("", "", true)
+	_text.custom_minimum_size = Vector2(510, 0)
 	v.add_child(_text)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
 	v.add_child(row)
-	var skip := Button.new()
-	skip.text = tr("Salta il tutorial")
+	var skip := Ui.button(tr("Salta il tutorial"), "", "", 40)
 	skip.pressed.connect(_skip)
 	row.add_child(skip)
-	_next = Button.new()
-	_next.text = tr("Avanti")
-	_next.custom_minimum_size = Vector2(120, 0)
+	_next = Ui.button(tr("Avanti"), "PrimaryButton", "", 40)
+	_next.custom_minimum_size.x = 120
 	_next.pressed.connect(_advance)
 	row.add_child(_next)
 	_show()
@@ -69,11 +70,11 @@ func _show() -> void:
 	var s: Array = STEPS[Game.tutorial_step]
 	_title.text = tr(s[0])
 	_text.text = tr(s[1])
-	_step_label.text = "%d/%d" % [Game.tutorial_step + 1, STEPS.size()]
+	Ui.set_chip(_step_chip, "%d/%d" % [Game.tutorial_step + 1, STEPS.size()], "off")
 	_next.visible = s[2] == ""
 	_next.text = tr("Fine") if Game.tutorial_step == STEPS.size() - 1 else tr("Avanti")
 	# centrato sotto la barra in alto
-	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 46)
+	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 92)
 
 
 func _process(_delta: float) -> void:

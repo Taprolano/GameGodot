@@ -5,42 +5,23 @@ extends Control
 const B = preload("res://scripts/balance.gd")
 
 var _points_label: Label
-var _tree_labels := {}      # albero -> Label (stato e look)
+var _points_chip: PanelContainer
+var _tree_chips := {}       # albero -> chip di stato
+var _tree_headers := {}     # albero -> PanelContainer dell'intestazione colorata
 var _node_buttons := {}     # nodo -> Button
 
 
+## Disposizione e stile dal mockup "Finestra Specializzazioni" del canvas di design
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var theme_res := Theme.new()
-	theme_res.default_font_size = 17
-	theme = theme_res
-
-	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.1, 0.14, 0.92)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 30)
-	add_child(margin)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	margin.add_child(v)
-
-	var title := Label.new()
-	title.text = tr("Specializzazioni della città")
-	title.add_theme_font_size_override("font_size", 28)
-	v.add_child(title)
-	var rules := Label.new()
-	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rules.text = tr("Puoi scegliere al massimo 2 specializzazioni per città, e non si può cambiare idea. Ogni nodo costa 1 punto; il primo punto arriva a %s monete guadagnate, poi uno ogni volta che raddoppiano. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) si riparte da zero.") % Game.fmt(B.SPEC_FIRST_POINT)
+	var w: Dictionary = Ui.make_window(self, tr("Specializzazioni della città"), "specpoints", queue_free)
+	_points_chip = Ui.header_chip("", "specpoints")
+	(w["header_right"] as HBoxContainer).add_child(_points_chip)
+	var v: VBoxContainer = w["body"]
+	var rules := Ui.label(tr("Puoi scegliere al massimo 2 specializzazioni per città, e non si può cambiare idea. Ogni nodo costa 1 punto; il primo punto arriva a %s monete guadagnate, poi uno ogni volta che raddoppiano. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) si riparte da zero.") % Game.fmt(B.SPEC_FIRST_POINT), "", true)
 	v.add_child(rules)
-	_points_label = Label.new()
-	_points_label.add_theme_font_size_override("font_size", 20)
+	_points_label = Ui.label("", "SmallLabel", true)
 	v.add_child(_points_label)
 
 	var scroll := ScrollContainer.new()
@@ -52,43 +33,75 @@ func _ready() -> void:
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(cols)
 	for tree in B.SPEC_TREE_ORDER:
+		var color: Color = Ui.SPEC_COLOR[tree]
+		var card := PanelContainer.new()
+		var cs := Ui.box(Ui.WHITE, Ui.R_PANEL, Ui.PANEL_BORDER, 2)
+		card.add_theme_stylebox_override("panel", cs)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cols.add_child(card)
 		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 6)
-		cols.add_child(col)
-		var tn := Label.new()
-		tn.text = tr(B.SPEC_TREES[tree]["name"])
-		tn.add_theme_font_size_override("font_size", 24)
-		col.add_child(tn)
-		var td := Label.new()
-		td.text = tr(B.SPEC_TREES[tree]["desc"])
-		td.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(td)
-		var ts := Label.new()
-		col.add_child(ts)
-		_tree_labels[tree] = ts
+		col.add_theme_constant_override("separation", 10)
+		card.add_child(col)
+		# intestazione colorata: icona in un cerchio bianco, nome, stato
+		var head := PanelContainer.new()
+		var hs := Ui.box(color, 0)
+		hs.corner_radius_top_left = Ui.R_PANEL - 2
+		hs.corner_radius_top_right = Ui.R_PANEL - 2
+		hs.content_margin_left = 18
+		hs.content_margin_right = 18
+		hs.content_margin_top = 12
+		hs.content_margin_bottom = 12
+		head.add_theme_stylebox_override("panel", hs)
+		col.add_child(head)
+		_tree_headers[tree] = head
+		var hh := HBoxContainer.new()
+		hh.add_theme_constant_override("separation", 12)
+		head.add_child(hh)
+		var circle := PanelContainer.new()
+		var circ := Ui.box(Ui.WHITE, Ui.R_PILL)
+		circ.set_content_margin_all(4)
+		circle.add_theme_stylebox_override("panel", circ)
+		var ic := TextureRect.new()
+		ic.texture = Ui.icon(Ui.SPEC_ICON[tree], 36)
+		circle.add_child(ic)
+		hh.add_child(circle)
+		var tn := Ui.label(tr(B.SPEC_TREES[tree]["name"]), "SectionLabel")
+		tn.add_theme_color_override("font_color", Ui.WHITE)
+		tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hh.add_child(tn)
+		var chip := Ui.chip("", "off")
+		hh.add_child(chip)
+		_tree_chips[tree] = chip
+		var inner := MarginContainer.new()
+		for side in ["margin_left", "margin_right"]:
+			inner.add_theme_constant_override(side, 20)
+		inner.add_theme_constant_override("margin_bottom", 20)
+		col.add_child(inner)
+		var iv := VBoxContainer.new()
+		iv.add_theme_constant_override("separation", 10)
+		inner.add_child(iv)
+		iv.add_child(Ui.label(tr(B.SPEC_TREES[tree]["desc"]), "", true))
+		iv.add_child(HSeparator.new())
 		for tier in B.SPEC_TIER_NEED.size():
-			var tl := Label.new()
-			tl.text = tr("Livello %d") % (tier + 1) if tier == 0 else tr("Livello %d (servono %d punti spesi qui)") % [tier + 1, B.SPEC_TIER_NEED[tier]]
-			tl.modulate = Color(0.75, 0.8, 0.9)
-			col.add_child(tl)
+			iv.add_child(Ui.label(tr("Livello %d") % (tier + 1) if tier == 0 else tr("Livello %d (servono %d punti spesi qui)") % [tier + 1, B.SPEC_TIER_NEED[tier]], "SmallLabel", true))
+			var row := HFlowContainer.new()
+			row.alignment = FlowContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("h_separation", 12)
+			row.add_theme_constant_override("v_separation", 12)
+			iv.add_child(row)
 			for id in B.SPEC_NODES:
 				var n: Dictionary = B.SPEC_NODES[id]
 				if n["tree"] != tree or n["tier"] != tier:
 					continue
 				var b := Button.new()
-				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				b.custom_minimum_size = Vector2(118, 84)
 				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				b.custom_minimum_size = Vector2(0, 52)
+				b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+				b.add_theme_font_size_override("font_size", 15)
 				b.pressed.connect(_on_buy.bind(id))
-				col.add_child(b)
+				row.add_child(b)
 				_node_buttons[id] = b
-
-	var close := Button.new()
-	close.text = tr("Chiudi (Esc)")
-	close.custom_minimum_size = Vector2(0, 44)
-	close.pressed.connect(queue_free)
-	v.add_child(close)
 	_refresh()
 
 
@@ -102,6 +115,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	var e = Game.eco
+	Ui.set_chip_text(_points_chip, tr("Punti: %d") % e.spec_points_left())
 	if e.spec_open():
 		var next: float = B.SPEC_FIRST_POINT * pow(B.SPEC_POINT_FACTOR, B.spec_points_earned(e.coins_total))
 		_points_label.text = tr("Punti da spendere: %d     Prossimo punto a %s monete guadagnate (ora %s)") % [
@@ -109,22 +123,55 @@ func _refresh() -> void:
 	else:
 		_points_label.text = tr("Si sblocca dopo il primo quartiere comprato")
 	var chosen: Array = e.spec_trees_chosen()
-	for tree in _tree_labels:
-		var state := ""
+	for tree in _tree_chips:
+		var blocked: bool = not chosen.has(tree) and chosen.size() >= B.SPEC_MAX_TREES
 		if chosen.has(tree):
-			state = tr("Scelta  -  nodi %d/8  -  aspetto %d/3") % [e.spec_spent(tree), e.spec_stage(tree)]
-		elif chosen.size() >= B.SPEC_MAX_TREES:
-			state = tr("Bloccata: hai già scelto 2 specializzazioni")
+			Ui.set_chip(_tree_chips[tree], tr("Scelta  -  nodi %d/8  -  aspetto %d/3") % [e.spec_spent(tree), e.spec_stage(tree)], "ok")
+		elif blocked:
+			Ui.set_chip(_tree_chips[tree], tr("Bloccata: hai già scelto 2 specializzazioni"), "lock")
 		else:
-			state = tr("Non scelta")
-		(_tree_labels[tree] as Label).text = state
+			Ui.set_chip(_tree_chips[tree], tr("Non scelta"), "off")
+		(_tree_headers[tree] as Control).modulate = Color(1, 1, 1, 0.6) if blocked else Color.WHITE
 	for id in _node_buttons:
 		var n: Dictionary = B.SPEC_NODES[id]
 		var b: Button = _node_buttons[id]
 		var owned: bool = e.spec_nodes.has(id)
-		b.text = ("[x] " if owned else "") + tr(n["name"]) + "\n" + tr(n["desc"])
-		b.disabled = owned or e.spec_can_buy(id) != ""
-		b.modulate = Color(0.6, 1.0, 0.6) if owned else Color.WHITE
+		var why: String = e.spec_can_buy(id)
+		var color: Color = Ui.SPEC_COLOR[n["tree"]]
+		b.text = tr(n["name"])
+		b.tooltip_text = tr(n["desc"]) + ("" if why == "" or owned else "\n" + why)
+		b.disabled = owned or why != ""
+		# stati del mockup: comprato (pieno, testo bianco), disponibile (bordo del colore dell'albero), bloccato (grigio)
+		var only_points: bool = why == tr("Nessun punto specializzazione disponibile")
+		var st: StyleBoxFlat
+		if owned:
+			st = _node_style(color, color, 3)
+			st.border_color = Color(Ui.TEXT, 0.35)
+			st.border_width_left = 0
+			st.border_width_right = 0
+			st.border_width_top = 0
+			b.icon = Ui.icon("check", 16)
+			b.add_theme_color_override("font_disabled_color", Ui.WHITE)
+		elif why == "" or only_points:
+			st = _node_style(Ui.WHITE, color, 3)
+			b.icon = null
+			b.add_theme_color_override("font_disabled_color", Ui.TEXT)
+		else:
+			st = _node_style(Ui.DISABLED, Ui.DISABLED_DARK, 3)
+			b.icon = Ui.icon("lock", 16)
+			b.add_theme_color_override("font_disabled_color", Ui.DISABLED_TEXT)
+		for s in ["normal", "hover", "disabled"]:
+			b.add_theme_stylebox_override(s, st)
+		var pressed_st := st.duplicate()
+		pressed_st.border_width_bottom = 4
+		pressed_st.expand_margin_top = -3
+		b.add_theme_stylebox_override("pressed", pressed_st)
+
+
+func _node_style(bg: Color, border: Color, w: int) -> StyleBoxFlat:
+	var st := Ui.box(bg, Ui.R_ICON_BUTTON, border, w, 4)
+	st.set_content_margin_all(8)
+	return st
 
 
 func _on_buy(id: String) -> void:

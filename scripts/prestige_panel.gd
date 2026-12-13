@@ -4,85 +4,132 @@ extends Control
 
 const B = preload("res://scripts/balance.gd")
 
-var _points_label: Label
+var _points_chip: PanelContainer
 var _found_label: Label
 var _region_buttons := {}   # regione -> Button
-var _tree_rows := {}        # nodo -> {"label": Label, "button": Button}
+var _tree_rows := {}        # nodo -> {"name", "level", "effect", "button", "max"}
 
 
+## Disposizione e stile dal mockup "Finestra Prestigio" del canvas di design
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var theme_res := Theme.new()
-	theme_res.default_font_size = 18
-	theme = theme_res
-
-	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.1, 0.14, 0.9)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 40)
-	add_child(margin)
+	var w: Dictionary = Ui.make_window(self, tr("Prestigio"), "prestige", queue_free)
+	_points_chip = Ui.header_chip("", "prestige")
+	(w["header_right"] as HBoxContainer).add_child(_points_chip)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 40)
-	margin.add_child(cols)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	(w["body"] as VBoxContainer).add_child(cols)
 
 	# --- colonna sinistra: nuova città ---
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 0.9
+	left.add_theme_constant_override("separation", 16)
 	cols.add_child(left)
-	var t1 := Label.new()
-	t1.text = tr("Fonda una nuova città")
-	t1.add_theme_font_size_override("font_size", 28)
-	left.add_child(t1)
-	_found_label = Label.new()
-	_found_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(Ui.icon_row("plains", tr("Fonda una nuova città"), "SectionLabel", 40, 12))
+	_found_label = Ui.label("", "", true)
 	left.add_child(_found_label)
-	var keep := Label.new()
-	keep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keep.text = tr("Si perdono: edifici, livelli, monete, materiali, quartieri.\nRestano: punti prestigio, bonus comprati, minigiochi sbloccati e record.\n\nScegli la regione della nuova città:")
+	var keep := HBoxContainer.new()
+	keep.add_theme_constant_override("separation", 16)
 	left.add_child(keep)
+	for pair in [[tr("Si perdono: edifici, livelli, monete, materiali, quartieri."), Ui.NEG_BG, Ui.NEG_TEXT],
+			[tr("Restano: punti prestigio, bonus comprati, minigiochi sbloccati e record."), Ui.POS_BG, Ui.POS_TEXT]]:
+		var p := PanelContainer.new()
+		var st := Ui.box(pair[1], 16)
+		st.set_content_margin_all(16)
+		p.add_theme_stylebox_override("panel", st)
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l := Ui.label(pair[0], "StrongLabel", true)
+		l.add_theme_color_override("font_color", pair[2])
+		p.add_child(l)
+		keep.add_child(p)
+	left.add_child(Ui.label(tr("Scegli la regione della nuova città:"), "SubtitleLabel"))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 16)
+	left.add_child(grid)
 	for r in B.REGION_ORDER:
 		var b := Button.new()
-		b.text = tr("%s - %s") % [tr(B.REGIONS[r]["name"]), tr(B.REGIONS[r]["desc"])]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(0, 48)
+		b.custom_minimum_size = Vector2(0, 100)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_region.bind(r))
-		left.add_child(b)
+		var h := HBoxContainer.new()
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 16
+		h.offset_right = -12
+		h.offset_bottom = -4
+		h.add_theme_constant_override("separation", 12)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(h)
+		var ic := TextureRect.new()
+		ic.texture = Ui.icon(Ui.REGION_ICON[r], 48)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(ic)
+		var tv := VBoxContainer.new()
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tv.add_theme_constant_override("separation", 0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(tv)
+		var nl := Ui.label(tr(B.REGIONS[r]["name"]), "SubtitleLabel")
+		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tv.add_child(nl)
+		var dl := Ui.label(tr(B.REGIONS[r]["desc"]), "SmallLabel", true)
+		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tv.add_child(dl)
+		grid.add_child(b)
 		_region_buttons[r] = b
 
-	# --- colonna destra: albero dei bonus ---
+	cols.add_child(VSeparator.new())
+
+	# --- colonna destra: bonus permanenti ---
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 10)
 	cols.add_child(right)
-	var t2 := Label.new()
-	t2.text = tr("Bonus permanenti")
-	t2.add_theme_font_size_override("font_size", 28)
-	right.add_child(t2)
-	_points_label = Label.new()
-	right.add_child(_points_label)
+	right.add_child(Ui.icon_row("prestige", tr("Bonus permanenti"), "SectionLabel", 40, 12))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 10)
+	scroll.add_child(rows)
 	for node in B.PRESTIGE_TREE_ORDER:
-		var row := HBoxContainer.new()
-		right.add_child(row)
-		var l := Label.new()
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(150, 40)
+		var row := PanelContainer.new()
+		row.theme_type_variation = "RowPanel"
+		rows.add_child(row)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 16)
+		row.add_child(h)
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(tv)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 12)
+		tv.add_child(top)
+		var nl := Ui.label("", "SubtitleLabel")
+		top.add_child(nl)
+		var lv := Ui.label("", "SmallLabel")
+		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(lv)
+		var ef := Ui.label("", "SmallLabel", true)
+		ef.add_theme_color_override("font_color", Ui.TEXT)
+		tv.add_child(ef)
+		var b := Ui.button("", "PrestigeButton", "", 40)
+		b.custom_minimum_size.x = 170
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.pressed.connect(_on_buy.bind(node))
-		row.add_child(b)
-		_tree_rows[node] = {"label": l, "button": b}
-
-	var close := Button.new()
-	close.text = tr("Chiudi (Esc)")
-	close.custom_minimum_size = Vector2(0, 48)
-	close.pressed.connect(queue_free)
-	right.add_child(close)
+		h.add_child(b)
+		var mx := Ui.chip(tr("Massimo"), "ok", "check")
+		h.add_child(mx)
+		_tree_rows[node] = {"name": nl, "level": lv, "effect": ef, "button": b, "max": mx}
 	_refresh()
 
 
@@ -103,7 +150,8 @@ func _refresh() -> void:
 			B.PRESTIGE_UNLOCK_DISTRICTS, Game.eco.districts.size(), gain]
 	for r in _region_buttons:
 		_region_buttons[r].disabled = not Game.prestige_available()
-	_points_label.text = tr("Punti prestigio: %d     Città fondate: %d     Regione attuale: %s") % [
+	Ui.set_chip_text(_points_chip, tr("Punti prestigio: %d") % Game.prestige_points)
+	_points_chip.tooltip_text = tr("Punti prestigio: %d     Città fondate: %d     Regione attuale: %s") % [
 		Game.prestige_points, Game.city_number, tr(B.REGIONS[Game.region]["name"])]
 	for node in _tree_rows:
 		var d: Dictionary = B.PRESTIGE_TREE[node]
@@ -111,12 +159,14 @@ func _refresh() -> void:
 		var effect: String = tr(d["desc"]) % roundi(Game.tree_value(node))
 		var next: String = tr(d["desc"]) % roundi(d["value"])
 		var row: Dictionary = _tree_rows[node]
-		(row["label"] as Label).text = tr("%s  (liv. %d/%d)\n  ora: %s   |   ogni livello: %s") % [tr(d["name"]), lvl, d["max"], effect, next]
+		(row["name"] as Label).text = tr(d["name"])
+		(row["level"] as Label).text = tr("liv. %d/%d") % [lvl, d["max"]]
+		(row["effect"] as Label).text = tr("ora: %s   |   ogni livello: %s") % [effect, next]
 		var btn: Button = row["button"]
-		if lvl >= d["max"]:
-			btn.text = tr("Massimo")
-			btn.disabled = true
-		else:
+		var maxed: bool = lvl >= d["max"]
+		btn.visible = not maxed
+		(row["max"] as Control).visible = maxed
+		if not maxed:
 			var c := B.tree_cost(node, lvl)
 			btn.text = tr("Compra: %d punti") % c
 			btn.disabled = Game.prestige_points < c

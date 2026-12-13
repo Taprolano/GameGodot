@@ -15,6 +15,12 @@ var running := true
 var rng := RandomNumberGenerator.new()
 var _status: Label
 var _hint: Label
+var _title: Label
+var _time_chip: PanelContainer
+var _time_label: Label
+
+## Colori della schermata dei minigiochi (mockup "Minigioco in corso")
+const BG_COLOR := Color("#CDEBE4")
 
 
 # ---------------- da riscrivere nei minigiochi ----------------
@@ -58,21 +64,62 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	rng.randomize()
-	var t := Theme.new()
-	t.default_font_size = 20
-	theme = t
-	_status = Label.new()
-	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_status.offset_top = 15
+	# barra in alto (mockup "Minigioco in corso"): icona e nome, stato al centro, tempo a destra
+	var bar := PanelContainer.new()
+	bar.theme_type_variation = "HudBar"
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 24
+	bar.offset_right = -24
+	bar.offset_top = 24
+	bar.custom_minimum_size = Vector2(0, 80)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	bar.add_child(h)
+	var left := Ui.icon_row(Ui.MINIGAME_ICON.get(game_id, "mg_wheel"), tr(B.MINIGAMES[game_id]["name"]) if B.MINIGAMES.has(game_id) else "", "SectionLabel", 40, 14)
+	left.custom_minimum_size.x = 360
+	h.add_child(left)
+	_title = left.get_child(1)
+	_status = Ui.label("", "StrongLabel")
+	_status.add_theme_font_override("font", Ui.font("Nunito", 800))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.add_theme_font_size_override("font_size", 26)
-	add_child(_status)
-	_hint = Label.new()
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint.offset_top = -40
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_status)
+	_time_chip = PanelContainer.new()
+	var ts := Ui.box(Ui.PANEL, Ui.R_PILL, Ui.PANEL_BORDER, 2)
+	ts.content_margin_left = 22
+	ts.content_margin_right = 22
+	ts.content_margin_top = 6
+	ts.content_margin_bottom = 6
+	_time_chip.add_theme_stylebox_override("panel", ts)
+	_time_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tr_ := Ui.icon_row("clock", "", "HudNumber", 28, 10)
+	tr_.alignment = BoxContainer.ALIGNMENT_END
+	_time_label = tr_.get_child(1)
+	_time_label.add_theme_font_size_override("font_size", 28)
+	_time_chip.add_child(tr_)
+	var right := HBoxContainer.new()
+	right.custom_minimum_size.x = 360
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.add_child(_time_chip)
+	h.add_child(right)
+	# riga di suggerimento in basso, su una pillola
+	var hint_box := PanelContainer.new()
+	var hs := Ui.box(Ui.PANEL, Ui.R_PILL, Ui.PANEL_BORDER, 2)
+	hs.content_margin_left = 24
+	hs.content_margin_right = 24
+	hs.content_margin_top = 10
+	hs.content_margin_bottom = 10
+	hint_box.add_theme_stylebox_override("panel", hs)
+	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hint_box)
+	_hint = Ui.label("", "SmallLabel")
 	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) if B.MINIGAMES.has(game_id) else "") + tr("   (Esc: termina subito)")
-	add_child(_hint)
+	hint_box.add_child(_hint)
+	hint_box.resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))
+	resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))
 	resized.connect(_layout)
 	_layout()
 	time_left = time_limit
@@ -81,7 +128,7 @@ func _ready() -> void:
 
 func _layout() -> void:
 	# area di gioco: rettangolo centrale lasciando spazio sopra e sotto
-	area = Rect2(Vector2(120, 70), size - Vector2(240, 130))
+	area = Rect2(Vector2(120, 124), size - Vector2(240, 214))
 
 
 func _process(delta: float) -> void:
@@ -93,19 +140,16 @@ func _process(delta: float) -> void:
 				finish()
 		if running:
 			_update(delta)
-	var title: String = tr(B.MINIGAMES[game_id]["name"]) if B.MINIGAMES.has(game_id) else ""
-	var t := title
+	_time_chip.visible = time_limit > 0.0
 	if time_limit > 0.0:
-		t += tr("  -  Tempo %d") % ceili(time_left)
-	var extra := _status_text()
-	if extra != "":
-		t += "  -  " + extra
-	_status.text = t
+		var sec := ceili(time_left)
+		_time_label.text = "%d:%02d" % [sec / 60, sec % 60]
+	_status.text = _status_text()
 	queue_redraw()
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.12, 0.18, 0.95))
+	draw_rect(Rect2(Vector2.ZERO, size), BG_COLOR)
 	_draw_game()
 
 
@@ -158,27 +202,39 @@ func finish_boost(mult: float, minutes: float, line: String) -> void:
 
 
 func _show_result(text: String) -> void:
+	# mockup "Minigioco, risultato": sfondo scuro, pannello con coppa, esito e Torna in città
+	var dim := ColorRect.new()
+	dim.color = Ui.BACKDROP
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var panel := PanelContainer.new()
-	add_child(panel)
+	panel.add_theme_stylebox_override("panel", Ui.panel_style(Ui.R_PANEL, Ui.PANEL, Vector4(40, 36, 40, 36)))
+	panel.custom_minimum_size = Vector2(560, 0)
+	center.add_child(panel)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
 	panel.add_child(v)
-	var l := Label.new()
-	l.text = text
+	var ic := TextureRect.new()
+	ic.texture = Ui.icon("achievements", 64)
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	v.add_child(ic)
+	var l := Ui.label(text, "SubtitleLabel", true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 24)
+	l.custom_minimum_size = Vector2(480, 0)
 	v.add_child(l)
-	var close := Button.new()
-	close.text = tr("Torna alla città")
-	close.custom_minimum_size = Vector2(0, 50)
+	var close := Ui.button(tr("Torna alla città"), "PrimaryButton", "", 64)
+	close.custom_minimum_size.x = 320
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(queue_free)
 	v.add_child(close)
-	# al centro dello schermo, quando conosce la sua grandezza
-	panel.position = size / 2.0 - Vector2(220, 100)
-	panel.resized.connect(func(): panel.position = (size - panel.size) / 2.0)
 
 
 # ---------------- aiuti per il disegno ----------------
-func draw_text_center(pos: Vector2, text: String, font_size := 20, color := Color.WHITE) -> void:
+func draw_text_center(pos: Vector2, text: String, font_size := 20, color := Ui.TEXT) -> void:
 	var font := get_theme_default_font()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	draw_string(font, pos + Vector2(-w / 2.0, font_size / 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

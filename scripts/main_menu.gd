@@ -162,6 +162,7 @@ func _place_camera() -> void:
 
 
 # ---------------------------------------------------------------- interfaccia
+# Disposizione e stile dai mockup "Menu principale", "Opzioni" e "conferma" del canvas di design.
 func _build_ui() -> void:
 	if _layer != null:
 		_layer.queue_free()
@@ -170,64 +171,80 @@ func _build_ui() -> void:
 	_ui = Control.new()
 	_layer.add_child(_ui)
 	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _options_open:
+		_build_options()
+	else:
+		_build_main()
 
-	var panel := PanelContainer.new()
-	_ui.add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	panel.position = Vector2(80, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
 
+## Logo: scritta Fredoka 700 da 104 px, color crema con contorno scuro e ombra blu sotto
+func _logo() -> Label:
 	var title := Label.new()
 	title.text = GAME_TITLE
-	title.add_theme_font_size_override("font_size", 56)
-	v.add_child(title)
-	v.add_child(HSeparator.new())
+	title.theme_type_variation = "LogoLabel"
+	title.add_theme_color_override("font_color", Ui.PANEL)
+	title.add_theme_color_override("font_outline_color", Ui.TEXT)
+	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_shadow_color", Ui.PRIMARY)
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 10)
+	title.add_theme_constant_override("shadow_outline_size", 16)
+	return title
 
-	if _options_open:
-		_build_options(v)
-	else:
-		_build_main(v)
-	# centra in verticale dopo che il pannello ha preso la sua misura
-	panel.resized.connect(func(): panel.position.y = (get_viewport().get_visible_rect().size.y - panel.size.y) / 2.0)
 
-
-func _button(parent: Control, text: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(340, 56)
-	b.add_theme_font_size_override("font_size", 24)
+func _button(parent: Control, text: String, action: Callable, type := "", icon_name := "") -> Button:
+	var b := Ui.button(text, type, icon_name, 64, 24)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
 
 
-func _build_main(v: VBoxContainer) -> void:
+func _build_main() -> void:
+	var logo := _logo()
+	logo.position = Vector2(108, 96)
+	_ui.add_child(logo)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Ui.panel_style(Ui.R_PANEL, Ui.PANEL, Vector4(20, 20, 20, 20)))
+	panel.position = Vector2(112, 320)
+	panel.custom_minimum_size = Vector2(420, 0)
+	_ui.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	panel.add_child(v)
+
 	var has_save := FileAccess.file_exists(Game.SAVE_PATH)
 	if has_save:
-		_button(v, tr("Continua"), _continue)
-	_button(v, tr("Nuova partita"), _new_game_ask if has_save else _new_game)
+		_button(v, tr("Continua"), _continue, "PrimaryButton")
+	_button(v, tr("Nuova partita"), _new_game_ask if has_save else _new_game, "" if has_save else "PrimaryButton")
 	_button(v, tr("Opzioni"), func():
 		_options_open = true
-		_build_ui())
+		_build_ui(), "", "settings")
 	_button(v, tr("Esci"), func():
 		Game.save_game()
 		get_tree().quit())
 
 
-func _build_options(v: VBoxContainer) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 20)
-	grid.add_theme_constant_override("v_separation", 12)
-	v.add_child(grid)
+func _build_options() -> void:
+	var bg := ColorRect.new()
+	bg.color = Ui.BACKDROP
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Ui.panel_style(Ui.R_PANEL, Ui.PANEL, Vector4(40, 36, 40, 36)))
+	panel.custom_minimum_size = Vector2(660, 0)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	panel.add_child(v)
+	v.add_child(Ui.icon_row("settings", tr("Opzioni"), "TitleLabel", 40, 16))
 
-	var l1 := Label.new()
-	l1.text = tr("Lingua")
-	grid.add_child(l1)
-	var lang := OptionButton.new()
 	var codes := Settings.LANGUAGES.keys()
+	var lang := OptionButton.new()
 	for c in codes:
 		lang.add_item(Settings.LANGUAGES[c])
 	lang.selected = codes.find(Settings.language)
@@ -237,22 +254,16 @@ func _build_options(v: VBoxContainer) -> void:
 		Settings.save()
 		Game.eco.recompute()   # le note degli edifici vengono riscritte nella nuova lingua
 		_build_ui())   # ridisegna il menu nella nuova lingua
-	grid.add_child(lang)
+	_option_row(v, tr("Lingua"), lang)
 
-	var l2 := Label.new()
-	l2.text = tr("Schermo intero")
-	grid.add_child(l2)
 	var fs := CheckButton.new()
 	fs.button_pressed = Settings.fullscreen
 	fs.toggled.connect(func(on: bool):
 		Settings.fullscreen = on
 		Settings.apply()
 		Settings.save())
-	grid.add_child(fs)
+	_option_row(v, tr("Schermo intero"), fs)
 
-	var l3 := Label.new()
-	l3.text = tr("Qualità grafica")
-	grid.add_child(l3)
 	var q := OptionButton.new()
 	for n in Settings.QUALITY_NAMES:
 		q.add_item(tr(n))
@@ -262,11 +273,31 @@ func _build_options(v: VBoxContainer) -> void:
 		Settings.apply()
 		Settings.apply_3d(_env, _sun)
 		Settings.save())
-	grid.add_child(q)
+	_option_row(v, tr("Qualità grafica"), q)
 
-	_button(v, tr("Indietro"), func():
+	var back := Ui.button(tr("Indietro"), "", "", 64)
+	back.custom_minimum_size.x = 220
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func():
 		_options_open = false
 		_build_ui())
+	v.add_child(back)
+
+
+## Riga delle opzioni: nome a sinistra, controllo a destra, linea sotto
+func _option_row(v: VBoxContainer, text: String, control: Control) -> void:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 56
+	v.add_child(row)
+	var l := Ui.label(text, "SubtitleLabel")
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if control is OptionButton:
+		control.custom_minimum_size = Vector2(260, 52)
+	row.add_child(control)
+	v.add_child(HSeparator.new())
 
 
 func _continue() -> void:
@@ -274,14 +305,8 @@ func _continue() -> void:
 
 
 func _new_game_ask() -> void:
-	var dlg := ConfirmationDialog.new()
-	dlg.title = tr("Nuova partita")
-	dlg.dialog_text = tr("La partita salvata verrà cancellata, compreso il prestige. Vuoi continuare?")
-	dlg.ok_button_text = tr("Sì, ricomincia")
-	dlg.cancel_button_text = tr("No")
-	dlg.confirmed.connect(_new_game)
-	_ui.add_child(dlg)
-	dlg.popup_centered()
+	Ui.confirm(_ui, tr("Nuova partita"), tr("La partita salvata verrà cancellata, compreso il prestige. Vuoi continuare?"),
+		tr("Sì, ricomincia"), tr("No"), _new_game)
 
 
 func _new_game() -> void:
