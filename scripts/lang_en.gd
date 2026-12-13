@@ -480,4 +480,6 @@ const EN := {
 	"+%s monete/s dalle merci": "+%s coins/s from goods",
 	"Clienti affezionati": "Loyal customers",
 	"+%s%% per ogni casa cliente": "+%s%% per customer house",
+	"Non mostrare più": "Don't show again",
+	"Chiudi o apri il pannello": "Close or open the panel",
 }
