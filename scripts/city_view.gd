@@ -255,6 +255,66 @@ func _material(color: Color, transparent := false) -> StandardMaterial3D:
 	return m
 
 
+## Terreno con trama: rumore procedurale (fatto da Godot, nessun file) per il colore
+## e per i rilievi della luce, in coordinate del mondo così continua da un lotto all'altro.
+var _grass_tex: NoiseTexture2D
+var _woods := _make_woods_noise()
+
+
+static func _make_woods_noise() -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.seed = 7
+	n.frequency = 0.18
+	return n
+
+var _grass_normal: NoiseTexture2D
+
+
+func _ground_material(color: Color) -> StandardMaterial3D:
+	var key := "ground" + str(color)
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	if _grass_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.02
+		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+		noise.fractal_octaves = 5
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.84, 0.86, 0.80))
+		ramp.set_color(1, Color(1.0, 1.0, 1.0))
+		_grass_tex = NoiseTexture2D.new()
+		_grass_tex.width = 512
+		_grass_tex.height = 512
+		_grass_tex.seamless = true
+		_grass_tex.noise = noise
+		_grass_tex.color_ramp = ramp
+		var fine := FastNoiseLite.new()
+		fine.noise_type = FastNoiseLite.TYPE_CELLULAR
+		fine.frequency = 0.08
+		_grass_normal = NoiseTexture2D.new()
+		_grass_normal.width = 512
+		_grass_normal.height = 512
+		_grass_normal.seamless = true
+		_grass_normal.as_normal_map = true
+		_grass_normal.bump_strength = 6.0
+		_grass_normal.noise = fine
+	var m := StandardMaterial3D.new()
+	# la trama scurisce fino al 20%: il colore di base è un po' più chiaro per compensare
+	m.albedo_color = color.lightened(0.1)
+	m.albedo_texture = _grass_tex
+	m.normal_enabled = true
+	m.normal_texture = _grass_normal
+	m.normal_scale = 0.6
+	m.roughness = 0.95
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.8, 0.8, 0.8)
+	_mat_cache[key] = m
+	return m
+
+
 func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := BoxMesh.new()
@@ -331,7 +391,10 @@ func _paint_tiles() -> void:
 	for pos in _tiles:
 		var owned: bool = e.cell_unlocked(pos)
 		var checker := 0.03 if (pos.x + pos.y) % 2 == 0 else 0.0
-		var col := Color(0.50 + checker, 0.72 + checker, 0.40) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
+		# piccola differenza di tinta da un lotto all'altro (sempre la stessa per lo stesso lotto)
+		var vary := float(absi(pos.x * 73856093 ^ pos.y * 19349663) % 7) / 6.0 * 0.04 - 0.02
+		var col := Color(0.50 + checker + vary, 0.72 + checker, 0.40 - vary) if owned else Color(0.55 + checker, 0.55 + checker, 0.55)
+		var textured := true
 		if owned:
 			col = col.lerp(Color(ground_tint.r, ground_tint.g, ground_tint.b), ground_tint.a)
 		if not e.district_exists(e.district_of(pos)):
@@ -340,9 +403,11 @@ func _paint_tiles() -> void:
 			# stima: rosso = rende poco o niente, verde = il lotto migliore
 			var v: float = _heat_values[pos]
 			col = Color(0.75, 0.3, 0.3) if v <= 0.0 else Color(0.9, 0.85, 0.3).lerp(Color(0.2, 0.85, 0.3), v / maxf(heat_max, 0.0001))
+			textured = false
 		elif owned and overlay != Overlay.NONE:
 			col = _overlay_color(pos, col)
-		_tiles[pos].material_override = _material(col)
+			textured = false
+		_tiles[pos].material_override = _ground_material(col) if textured else _material(col)
 
 
 ## Colore del terreno secondo le specializzazioni (alfa = quanto pesa):
@@ -376,10 +441,21 @@ func _refresh_spec_look() -> void:
 				var h := absi(p.x * 92821 ^ p.y * 68917) % 100
 				var look: Array = looks[h % looks.size()]
 				var stage: int = look[1]
-				# look 1: 15% dei lotti vuoti, look 2: 35%, look 3: 60%
-				if h >= [0, 15, 35, 60][stage]:
-					continue
-				var f := Models.lot_filler(look[0], h / 7)
+				var f: Node3D
+				if look[0] == "eco":
+					# boschi a macchie: un rumore lento decide dove gli alberi si addensano,
+					# così i lotti pieni stanno vicini invece di essere sparsi a caso
+					var n := (_woods.get_noise_2d(p.x, p.y) + 1.0) / 2.0
+					var limit: float = [1.0, 0.68, 0.56, 0.44][stage]
+					if n < limit:
+						continue
+					var count := clampi(1 + int((n - limit) * 14.0), 1, 6)
+					f = Models.tree_cluster(h * 7919 + p.x, count)
+				else:
+					# look 1: 15% dei lotti vuoti, look 2: 35%, look 3: 60%
+					if h >= [0, 15, 35, 60][stage]:
+						continue
+					f = Models.lot_filler(look[0], h / 7)
 				f.position = cell_center(p)
 				add_child(f)
 				_fillers.append(f)
