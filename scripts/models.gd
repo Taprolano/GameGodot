@@ -279,14 +279,39 @@ static func deco(tree: String, index: int) -> Node3D:
 
 
 static func _park(pos: Vector2i) -> Node3D:
+	var root := tree_cluster(absi(pos.x * 73856093 ^ pos.y * 19349663), 5, 0.25)
+	return root if root.get_child_count() > 0 else null
+
+
+## Gruppo di alberi messi in modo naturale in un lotto: posizioni sparse ma non
+## sovrapposte, rotazione e grandezza diverse, i due alberi Kenney mescolati.
+## "seed" rende il gruppo sempre uguale per lo stesso lotto.
+static func tree_cluster(seed: int, count: int, min_dist := 0.2) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
 	var root := Node3D.new()
-	var spots := [Vector3(-0.25, 0, -0.25), Vector3(0.25, 0, -0.2), Vector3(-0.2, 0, 0.25), Vector3(0.22, 0, 0.22)]
-	for i in spots.size():
-		var tree := instance(ROOT + "suburban/%s.glb" % ("tree-large" if (i + pos.x) % 2 == 0 else "tree-small"))
+	var spots: Array = []
+	var tries := 0
+	while spots.size() < count and tries < 40:
+		tries += 1
+		var p := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+		var ok := true
+		for q in spots:
+			if (q as Vector3).distance_to(p) < min_dist:
+				ok = false
+				break
+		if ok:
+			spots.append(p)
+	for p in spots:
+		var big := rng.randf() < 0.55
+		var tree := sized("suburban/" + ("tree-large" if big else "tree-small"),
+			rng.randf_range(0.26, 0.4) if big else rng.randf_range(0.2, 0.3))
 		if tree == null:
-			return null
-		tree.position = spots[i]
-		tree.scale = Vector3.ONE * 0.9
+			continue
+		tree.position = p
+		tree.rotation.y = rng.randf() * TAU
+		# alcuni un po' più alti o più bassi, così le chiome non sono tutte allineate
+		tree.scale.y *= rng.randf_range(0.9, 1.1)
 		root.add_child(tree)
 	return root
 

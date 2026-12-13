@@ -38,6 +38,8 @@ func _ready() -> void:
 		var cs := Ui.box(Ui.WHITE, Ui.R_PANEL, Ui.PANEL_BORDER, 2)
 		card.add_theme_stylebox_override("panel", cs)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_stretch_ratio = 1.0
+		card.custom_minimum_size = Vector2(0, 0)
 		cols.add_child(card)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 10)
@@ -65,12 +67,17 @@ func _ready() -> void:
 		ic.texture = Ui.icon(Ui.SPEC_ICON[tree], 36)
 		circle.add_child(ic)
 		hh.add_child(circle)
+		# nome e stato uno sotto l'altro: lo stato può essere lungo e non deve allargare la colonna
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 4)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hh.add_child(tv)
 		var tn := Ui.label(tr(B.SPEC_TREES[tree]["name"]), "SectionLabel")
 		tn.add_theme_color_override("font_color", Ui.WHITE)
-		tn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hh.add_child(tn)
+		tv.add_child(tn)
 		var chip := Ui.chip("", "off")
-		hh.add_child(chip)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		tv.add_child(chip)
 		_tree_chips[tree] = chip
 		var inner := MarginContainer.new()
 		for side in ["margin_left", "margin_right"]:
@@ -94,7 +101,7 @@ func _ready() -> void:
 				if n["tree"] != tree or n["tier"] != tier:
 					continue
 				var b := Button.new()
-				b.custom_minimum_size = Vector2(118, 84)
+				b.custom_minimum_size = Vector2(112, 84)
 				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -131,7 +138,10 @@ func _refresh() -> void:
 			Ui.set_chip(_tree_chips[tree], tr("Bloccata: hai già scelto 2 specializzazioni"), "lock")
 		else:
 			Ui.set_chip(_tree_chips[tree], tr("Non scelta"), "off")
-		(_tree_headers[tree] as Control).modulate = Color(1, 1, 1, 0.6) if blocked else Color.WHITE
+		# albero bloccato: solo il fondo dell'intestazione si spegne, il testo resta leggibile
+		var hs: StyleBoxFlat = (_tree_headers[tree] as PanelContainer).get_theme_stylebox("panel")
+		var base: Color = Ui.SPEC_COLOR[tree]
+		hs.bg_color = base.lerp(Ui.DISABLED_DARK, 0.55) if blocked else base
 	for id in _node_buttons:
 		var n: Dictionary = B.SPEC_NODES[id]
 		var b: Button = _node_buttons[id]

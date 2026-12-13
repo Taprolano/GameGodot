@@ -102,12 +102,22 @@ func icon(name: String, px: int = 32) -> Texture2D:
 	var key := "%s@%d" % [name, px]
 	if _icons.has(key):
 		return _icons[key]
-	if not IconData.SVG.has(name):
-		push_warning("Icona mancante: " + name)
-		return null
-	var img := Image.new()
-	img.load_svg_from_string(IconData.SVG[name], px / 48.0)
-	var tex := ImageTexture.create_from_image(img)
+	var tex: Texture2D
+	# versione "ricca" fatta con ComfyUI (tools/ui/comfy), se esiste
+	var ai_path := "res://assets/ui/icons_ai/%s.png" % name
+	if ResourceLoader.exists(ai_path):
+		var ai_img := (load(ai_path) as Texture2D).get_image()
+		if ai_img.is_compressed():
+			ai_img.decompress()
+		ai_img.resize(px, px, Image.INTERPOLATE_LANCZOS)
+		tex = ImageTexture.create_from_image(ai_img)
+	else:
+		if not IconData.SVG.has(name):
+			push_warning("Icona mancante: " + name)
+			return null
+		var img := Image.new()
+		img.load_svg_from_string(IconData.SVG[name], px / 48.0)
+		tex = ImageTexture.create_from_image(img)
 	_icons[key] = tex
 	return tex
 

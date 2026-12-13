@@ -19,6 +19,8 @@ var _region_label: Label
 var _boost_chip: PanelContainer
 var _boost_sep: Control
 # barra di costruzione
+const Thumbs = preload("res://scripts/ui/thumbs.gd")
+var _thumbs: Node   # miniature 3D degli edifici
 var _build_buttons := {}   # tipo -> Button (con meta "icon", "name", "cost", "lock")
 var _minigame_btn: Button
 var _bulldoze_btn: Button
@@ -70,6 +72,8 @@ func _ready() -> void:
 	_build_top_right(root)
 	_build_objectives(root)
 	_build_info_panel(root)
+	_thumbs = Thumbs.new()
+	add_child(_thumbs)
 	_build_build_bar(root)
 	_build_debug(root)
 
@@ -234,7 +238,9 @@ func _build_info_panel(root: Control) -> void:
 	title_row.add_theme_constant_override("separation", 10)
 	iv.add_child(title_row)
 	_info_icon = TextureRect.new()
-	_info_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_info_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_info_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_info_icon.custom_minimum_size = Vector2(32, 32)
 	_info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(_info_icon)
 	_info_title = Ui.label("", "SectionLabel", true)
@@ -311,45 +317,57 @@ func _build_info_panel(root: Control) -> void:
 
 
 ## Pulsante della barra di costruzione 92x104: icona 32, nome su massimo 2 righe, costo
-func _make_build_button(icon_name: String, toggle := true) -> Button:
+func _make_build_button(icon_name: String, toggle := true, type := "") -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "BuildButton"
-	b.custom_minimum_size = Vector2(92, 104)
+	# gli edifici sono più larghi (miniatura 3D, nome su due righe, due costi);
+	# gli strumenti (seleziona, ruspa, vista, minigiochi) più stretti
+	var w := 112 if type != "" else 88
+	b.custom_minimum_size = Vector2(w, 140)
+	b.clip_contents = true
 	b.toggle_mode = toggle
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_top = 8
+	v.offset_top = 6
 	v.offset_bottom = -8
-	v.offset_left = 3
-	v.offset_right = -3
-	v.add_theme_constant_override("separation", 0)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.offset_left = 4
+	v.offset_right = -4
+	v.add_theme_constant_override("separation", 1)
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN if type != "" else BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var ic := TextureRect.new()
-	ic.texture = Ui.icon(icon_name, 32)
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	ic.custom_minimum_size = Vector2(0, 32)
+	var thumb: Texture2D = _thumbs.get_texture(type) if type != "" else null
+	if thumb != null:
+		ic.texture = thumb
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(0, 50)
+	else:
+		ic.texture = Ui.icon(icon_name, 32)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.custom_minimum_size = Vector2(0, 36)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
 	var name_l := Ui.label("", "")
 	name_l.add_theme_font_override("font", Ui.font("Nunito", 800))
-	name_l.add_theme_font_size_override("font_size", 15)
-	name_l.add_theme_constant_override("line_spacing", -3)
+	name_l.add_theme_font_size_override("font_size", 14)
+	name_l.add_theme_constant_override("line_spacing", -4)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_l.max_lines_visible = 2
-	name_l.custom_minimum_size = Vector2(84, 0)
+	name_l.custom_minimum_size = Vector2(w - 8, 0)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_l)
-	var cost := HBoxContainer.new()
+	# costi uno sotto l'altro: monete e (se servono) materiali
+	var cost := VBoxContainer.new()
 	cost.alignment = BoxContainer.ALIGNMENT_CENTER
-	cost.add_theme_constant_override("separation", 3)
+	cost.add_theme_constant_override("separation", -2)
 	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(cost)
 	var lock := TextureRect.new()
 	lock.texture = Ui.icon("lock", 18)
-	lock.position = Vector2(68, 4)
+	lock.position = Vector2(w - 24, 4)
 	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lock.visible = false
 	b.add_child(lock)
@@ -361,8 +379,14 @@ func _make_build_button(icon_name: String, toggle := true) -> Button:
 
 
 ## Riempie la riga del costo: icona moneta + numero, icona materiali + numero (o un testo)
+## Miniatura 3D dell'edificio, o la sua icona se il modello manca
+func _building_tex(type: String) -> Texture2D:
+	var t: Texture2D = _thumbs.get_texture(type)
+	return t if t != null else Ui.icon(Ui.BUILDING_ICON.get(type, "house"), 32)
+
+
 func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
-	var cost: HBoxContainer = b.get_meta("cost")
+	var cost: VBoxContainer = b.get_meta("cost")
 	var key := "%s|%s|%s|%s" % [coins, mats, text, b.disabled]
 	if cost.get_meta("key", "") == key:
 		return
@@ -370,29 +394,37 @@ func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
 	for c in cost.get_children():
 		c.queue_free()
 	var col := Ui.DISABLED_TEXT if b.disabled else Ui.TEXT
+	var w := b.custom_minimum_size.x - 8
 	if text != "":
 		var l := Ui.label(text, "")
 		l.add_theme_font_override("font", Ui.font("Nunito", 800))
-		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_font_size_override("font_size", 14)
 		l.add_theme_color_override("font_color", col)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(84, 0)
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.custom_minimum_size = Vector2(w, 0)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cost.add_child(l)
 		return
 	for part in [["coins", coins], ["materials", mats]]:
 		if part[1] <= 0.0 and part[0] == "materials":
 			continue
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 3)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ic := TextureRect.new()
 		ic.texture = Ui.icon(part[0], 16)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cost.add_child(ic)
+		row.add_child(ic)
 		var l := Ui.label(Game.fmt(part[1]), "")
 		l.add_theme_font_override("font", Ui.font("Nunito", 800))
-		l.add_theme_font_size_override("font_size", 15)
+		l.add_theme_font_size_override("font_size", 14)
 		l.add_theme_color_override("font_color", col)
-		cost.add_child(l)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+		cost.add_child(row)
 
 
 func _build_build_bar(root: Control) -> void:
@@ -416,7 +448,7 @@ func _build_build_bar(root: Control) -> void:
 	sel_btn.pressed.connect(func(): city.set_mode(CityView.Mode.SELECT))
 	hb.add_child(sel_btn)
 	for type in B.BUILD_ORDER:
-		var b := _make_build_button(Ui.BUILDING_ICON.get(type, "house"))
+		var b := _make_build_button(Ui.BUILDING_ICON.get(type, "house"), true, type)
 		b.pressed.connect(_on_build_pressed.bind(type))
 		hb.add_child(b)
 		_build_buttons[type] = b
@@ -747,7 +779,7 @@ func _fill_info() -> void:
 	_info_icon.texture = null
 	if city.mode == CityView.Mode.BUILD:
 		var d: Dictionary = B.BUILDINGS[city.build_type]
-		_info_icon.texture = Ui.icon(Ui.BUILDING_ICON.get(city.build_type, "house"), 32)
+		_info_icon.texture = _building_tex(city.build_type)
 		_info_title.text = tr("Costruisci: ") + tr(d["name"])
 		var how := tr("Clicca su un lotto libero del tuo quartiere.")
 		if city.build_type == "strada":
@@ -788,7 +820,7 @@ func _fill_info() -> void:
 	else:
 		var b: Dictionary = e.buildings[pos]
 		var bd: Dictionary = B.BUILDINGS[b["type"]]
-		_info_icon.texture = Ui.icon(Ui.BUILDING_ICON.get(b["type"], "house"), 32)
+		_info_icon.texture = _building_tex(b["type"])
 		if b["type"] == "strada":
 			var viale: bool = b["level"] >= 2
 			_info_title.text = tr("Viale") if viale else tr("Strada")
@@ -826,6 +858,8 @@ func _fill_info() -> void:
 			_vis["move"] = true
 	_actions_row.visible = _vis["move"] or _vis["remove"]
 	_info_icon.visible = _info_icon.texture != null
+	# la miniatura 3D è più larga di un'icona
+	_info_icon.custom_minimum_size = Vector2(62, 36) if _info_icon.texture is ViewportTexture else Vector2(32, 32)
 	_fill_sections(sections)
 
 
