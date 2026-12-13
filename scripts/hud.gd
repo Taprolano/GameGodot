@@ -94,7 +94,6 @@ func _ready() -> void:
 	_notice.modulate.a = 0.0
 	_notice_label = Ui.label("", "ToastLabel")
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice.add_child(_notice_label)
 	root.add_child(_notice)
 
@@ -103,7 +102,9 @@ func _ready() -> void:
 	city.cell_clicked.connect(func(_c): _refresh())
 	city.hover_changed.connect(_refresh_info)
 	if Game.pending_message != "":
-		_show_notice(Game.pending_message)
+		# dopo il primo fotogramma: prima di allora il testo non ha ancora una larghezza
+		# e il riquadro diventava altissimo (un grande semicerchio scuro in basso)
+		_show_notice.call_deferred(Game.pending_message)
 		Game.pending_message = ""
 	_refresh()
 
@@ -527,15 +528,28 @@ func _process(delta: float) -> void:
 
 
 func _show_notice(text: String) -> void:
-	_notice_label.text = text
-	_notice_label.custom_minimum_size = Vector2(0, 0)
-	_notice.reset_size()
-	# una riga se ci sta, altrimenti va a capo a 440 px (come nel mockup)
-	var w := _notice_label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _notice_label.get_theme_font_size("font_size")).x
-	_notice_label.custom_minimum_size = Vector2(minf(w + 2.0, 440.0), 0)
-	_notice.reset_size()
+	# a capo a 440 px (come nel mockup), fatto qui parola per parola: con l'a capo automatico
+	# del Label, al primo avvio la misura usciva altissima (un grande semicerchio scuro in basso)
+	var font := _notice_label.get_theme_font("font")
+	var fs := _notice_label.get_theme_font_size("font_size")
+	var lines: Array = []
+	var cur := ""
+	for word in text.split(" "):
+		var test := word if cur == "" else cur + " " + word
+		if cur != "" and font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 440.0:
+			lines.append(cur)
+			cur = word
+		else:
+			cur = test
+	lines.append(cur)
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_notice_label.custom_minimum_size = Vector2.ZERO
+	_notice_label.text = "\n".join(lines)
+	_notice.size = Vector2.ZERO
+	_notice.size = _notice.get_combined_minimum_size()
 	var vp := get_viewport().get_visible_rect().size
-	_notice.position = Vector2((vp.x - _notice.size.x) / 2.0, vp.y - 224.0)
+	# sopra la barra di costruzione (alta circa 170 px)
+	_notice.position = Vector2((vp.x - _notice.size.x) / 2.0, vp.y - 182.0 - _notice.size.y)
 	_notice_time = 4.0
 
 
