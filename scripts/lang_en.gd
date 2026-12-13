@@ -428,4 +428,9 @@ const EN := {
 	"Sblocca minigiochi + evento subito": "Unlock minigames + instant event",
 	"Città vivace": "Lively city",
 	"-%d%% di attesa tra un evento e l'altro": "-%d%% wait between events",
+	# azzera progressi (opzioni)
+	"Azzera": "Reset",
+	"Azzera progressi": "Reset progress",
+	"Verranno cancellati la città, il prestige, i traguardi, i record dei minigiochi e il tutorial. Non si può annullare. Vuoi continuare?": "Your city, prestige, achievements, minigame records and tutorial will be deleted. This cannot be undone. Continue?",
+	"Sì, azzera tutto": "Yes, reset everything",
 }
