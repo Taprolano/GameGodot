@@ -1,10 +1,11 @@
 extends Node
 ## Autoload "Game": tiene lo stato della partita, fa scorrere il tempo,
-## salva, calcola la produzione offline, gestisce i gettoni dei minigiochi
+## salva, calcola la produzione offline, fa comparire gli eventi dei minigiochi in città
 ## e il prestige (dati "meta" che restano tra una città e l'altra).
 
 signal city_changed          # edifici o quartieri cambiati: ridisegnare la città
 signal notify(text: String)  # messaggio breve da mostrare a schermo
+signal event_changed         # un evento minigioco è comparso o sparito
 
 const Economy = preload("res://scripts/economy.gd")
 const B = preload("res://scripts/balance.gd")
@@ -14,7 +15,10 @@ const LOG_PATH := "user://curva.csv"
 
 var eco: Economy = Economy.new()
 var speed := 1.0              # velocità del tempo (pannello debug)
-var tokens := float(B.TOKENS_MAX)
+# Evento minigioco in città: {"id": minigioco, "pos": Vector2i, "left": secondi} oppure vuoto
+var event := {}
+var event_wait := B.EVENT_WAIT_MIN   # secondi al prossimo evento
+var event_bonus := 0                 # eventi "subito" vinti con gli obiettivi
 var minigame_records := {}    # minigioco -> miglior risultato (0-1)
 var minigames_unlocked := []  # minigiochi sbloccati (restano dopo il prestige)
 var minigame_active := false
@@ -44,9 +48,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var dt := delta * speed
 	eco.tick(dt)
-	if minigame_unlocked() and tokens < tokens_max():
-		tokens = minf(tokens_max(), tokens + dt / B.TOKEN_RECHARGE_SEC)
 	_check_minigame_unlocks()
+	_update_event(dt)
 	if boost_left > 0.0:
 		boost_left -= dt
 		if boost_left <= 0.0:
@@ -135,20 +138,108 @@ func next_minigame_unlock() -> String:
 	return ""
 
 
-func tokens_max() -> int:
-	return B.TOKENS_MAX + int(tree_value("gettoni"))
+# ---------------------------------------------------------------- eventi in città
+func _new_wait() -> float:
+	var w := randf_range(B.EVENT_WAIT_MIN, B.EVENT_WAIT_MAX)
+	return w * maxf(0.1, 1.0 - tree_value("eventi") / 100.0)
 
 
-func can_start_minigame(id: String) -> bool:
-	return minigame_unlocked(id) and tokens >= 1.0 and not minigame_active
+func _update_event(dt: float) -> void:
+	if minigame_active or not minigame_unlocked():
+		return
+	if event.is_empty():
+		event_wait -= dt
+		if event_wait <= 0.0 or event_bonus > 0:
+			_spawn_event()
+		return
+	event["left"] -= dt
+	if event["left"] <= 0.0:
+		event = {}
+		event_wait = _new_wait()
+		event_changed.emit()
+		notify.emit(tr("L'evento in città è finito"))
+	elif not event_spot_ok(event["id"], event["pos"]):
+		# l'edificio è stato spostato o tolto: l'evento sparisce senza costi
+		event = {}
+		event_wait = B.EVENT_RETRY
+		event_changed.emit()
 
 
-func start_minigame(id: String) -> bool:
-	if not can_start_minigame(id):
+## Posti della città dove può comparire il fumetto di un minigioco (primo tipo presente)
+func event_spots(id: String) -> Array:
+	for t in B.MINIGAME_SPOTS.get(id, []):
+		var found: Array = []
+		for p in eco.buildings:
+			if event_spot_ok(id, p, t):
+				found.append(p)
+		if not found.is_empty():
+			return found
+	return []
+
+
+func event_spot_ok(id: String, p: Vector2i, only_type := "") -> bool:
+	if not eco.buildings.has(p):
 		return false
-	tokens -= 1.0
+	var t: String = eco.buildings[p]["type"]
+	for want in B.MINIGAME_SPOTS.get(id, []):
+		if only_type != "" and want != only_type:
+			continue
+		if want == "incrocio":
+			if t == "strada" and _road_exits(p) >= 3:
+				return true
+		elif want == t:
+			return true
+	return false
+
+
+func _road_exits(p: Vector2i) -> int:
+	var n := 0
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if eco.type_at(p + d) == "strada":
+			n += 1
+	return n
+
+
+func _spawn_event() -> void:
+	var choices: Array = []
+	for id in minigames_unlocked:
+		var spots := event_spots(id)
+		if not spots.is_empty():
+			choices.append([id, spots])
+	if choices.is_empty():
+		event_wait = B.EVENT_RETRY
+		return
+	var c: Array = choices.pick_random()
+	event = {"id": c[0], "pos": c[1].pick_random(), "left": B.EVENT_DURATION}
+	if event_bonus > 0:
+		event_bonus -= 1
+	event_changed.emit()
+	notify.emit(tr("Qualcosa succede in città: %s! Clicca il fumetto") % tr(B.MINIGAMES[c[0]]["name"]))
+
+
+## Dà subito un evento (premio degli obiettivi): se ce n'è già uno, arriva appena finisce
+func give_event() -> void:
+	event_bonus += 1
+
+
+## Clic sul fumetto: toglie l'evento e restituisce il minigioco da aprire ("" se non c'è)
+func start_event() -> String:
+	if event.is_empty() or minigame_active:
+		return ""
+	var id: String = event["id"]
+	event = {}
+	event_wait = _new_wait()
 	minigame_active = true
-	return true
+	event_changed.emit()
+	return id
+
+
+## Solo per il pannello debug: fa comparire subito un evento
+func debug_event_now() -> void:
+	if not event.is_empty():
+		event = {}
+	event_wait = 0.0
+	_spawn_event()
 
 
 func _record(id: String, result: float) -> String:
@@ -191,7 +282,9 @@ func finish_minigame_boost(id: String, mult: float, minutes: float, line: String
 # ---------------------------------------------------------------- salvataggio e offline
 func save_game() -> void:
 	var data := eco.to_dict()
-	data["tokens"] = tokens
+	data["event"] = {} if event.is_empty() else {"id": event["id"], "x": event["pos"].x, "y": event["pos"].y, "left": event["left"]}
+	data["event_wait"] = event_wait
+	data["event_bonus"] = event_bonus
 	data["boost"] = [boost_mult, boost_left]
 	data["meta"] = {
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
@@ -220,7 +313,9 @@ func load_game() -> void:
 	prestige_levels = {}
 	var lv: Dictionary = meta.get("prestige_levels", {})
 	for k in lv:
-		if B.PRESTIGE_TREE.has(k):
+		if k == "gettoni":   # vecchio nodo dei gettoni: i livelli comprati passano agli eventi
+			prestige_levels["eventi"] = mini(int(lv[k]), B.PRESTIGE_TREE["eventi"]["max"])
+		elif B.PRESTIGE_TREE.has(k):
 			prestige_levels[k] = int(lv[k])
 	city_number = int(meta.get("city_number", 1))
 	region = meta.get("region", "pianura")
@@ -244,7 +339,12 @@ func load_game() -> void:
 	if not eco.from_dict(data):
 		pending_message = tr("Il salvataggio era di una versione vecchia del prototipo: si riparte da zero")
 		return
-	tokens = float(data.get("tokens", tokens_max()))
+	event = {}
+	var ev = data.get("event", {})
+	if typeof(ev) == TYPE_DICTIONARY and B.MINIGAMES.has(ev.get("id", "")):
+		event = {"id": ev["id"], "pos": Vector2i(int(ev.get("x", 0)), int(ev.get("y", 0))), "left": float(ev.get("left", 0.0))}
+	event_wait = float(data.get("event_wait", B.EVENT_WAIT_MIN))
+	event_bonus = int(data.get("event_bonus", 0))
 	# produzione offline, con un limite di ore
 	var away: float = Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0))
 	away = clampf(away, 0.0, (B.OFFLINE_MAX_HOURS + tree_value("offline")) * 3600.0)
@@ -252,8 +352,12 @@ func load_game() -> void:
 		var before_c := eco.coins
 		var before_m := eco.materials
 		eco.tick(away * B.OFFLINE_EFFICIENCY)
-		if minigame_unlocked():
-			tokens = minf(tokens_max(), tokens + away / B.TOKEN_RECHARGE_SEC)
+		# l'evento in corso scade anche mentre il gioco è chiuso; l'attesa del prossimo scorre
+		if not event.is_empty():
+			event["left"] -= away
+			if event["left"] <= 0.0:
+				event = {}
+		event_wait = maxf(0.0, event_wait - away)
 		var msg := tr("Bentornato! In %s la città ha prodotto %s monete e %s materiali") % [
 			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m)]
 		# lo mostra l'interfaccia appena è pronta
@@ -273,7 +377,9 @@ func reset_game() -> void:
 	boost_left = 0.0
 	apply_mods()
 	eco.reset()
-	tokens = float(tokens_max())
+	event = {}
+	event_wait = B.EVENT_WAIT_MIN
+	event_bonus = 0
 	if FileAccess.file_exists(LOG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_PATH))
 	save_game()
@@ -324,7 +430,8 @@ func do_prestige(new_region: String) -> bool:
 	obj.reset_active()
 	apply_mods()
 	eco.reset()
-	tokens = float(tokens_max())
+	event = {}
+	event_wait = B.EVENT_WAIT_MIN
 	save_game()
 	city_changed.emit()
 	notify.emit(tr("Fondata la città n. %d in %s: +%d punti prestigio") % [city_number, tr(B.REGIONS[region]["name"]), gain])
