@@ -433,4 +433,6 @@ const EN := {
 	"Azzera progressi": "Reset progress",
 	"Verranno cancellati la città, il prestige, i traguardi, i record dei minigiochi e il tutorial. Non si può annullare. Vuoi continuare?": "Your city, prestige, achievements, minigame records and tutorial will be deleted. This cannot be undone. Continue?",
 	"Sì, azzera tutto": "Yes, reset everything",
+	"Non mostrare più": "Don't show again",
+	"Chiudi o apri il pannello": "Close or open the panel",
 }

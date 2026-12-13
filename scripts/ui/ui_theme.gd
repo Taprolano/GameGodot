@@ -328,7 +328,7 @@ func _build_theme() -> Theme:
 	tut.set_border_width_all(3)
 	t.set_stylebox("panel", "TutorialPanel", tut)
 	t.set_type_variation("ToastPanel", "PanelContainer")
-	var toast := box(TEXT, R_PILL)
+	var toast := box(TEXT, 24)   # non a pillola: con testo su più righe diventerebbe un cerchio
 	toast.content_margin_left = 22
 	toast.content_margin_right = 22
 	toast.content_margin_top = 12
