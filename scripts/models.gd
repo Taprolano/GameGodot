@@ -131,6 +131,8 @@ const OWN_FULL_LOT := ["parco", "campo_solare", "porto", "piazza"]
 # verrebbero giganti, perché fit() misura solo la pianta
 const OWN_MAX_HEIGHT := {"casa": 0.75, "negozio": 0.75, "segheria": 0.7, "centrale": 1.0,
 	"torre_acqua": 1.1, "raffineria": 0.9, "belvedere": 2.2}
+# rotazione (gradi) per i modelli che TRELLIS.2 ha girato: il davanti deve guardare +Z (la strada)
+const OWN_YAW := {"negozio": 180.0}
 
 
 static func _own_model(type: String) -> Node3D:
@@ -161,7 +163,10 @@ static func _own_model(type: String) -> Node3D:
 		root.add_child(water)
 		model.scale *= 0.8
 		model.position *= 0.8
-	root.add_child(model)
+	var pivot := Node3D.new()
+	pivot.rotation_degrees.y = OWN_YAW.get(type, 0.0)
+	pivot.add_child(model)
+	root.add_child(pivot)
 	return root
 
 
