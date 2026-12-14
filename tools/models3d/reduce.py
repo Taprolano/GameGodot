@@ -21,10 +21,13 @@ if cut:
     area=collections.Counter()
     for p in me.polygons:
         if p.normal.z>0.95:
-            area[int((p.center.z-z0)/H*100)]+=p.area
+            area[(p.center.z-z0)/H*100 // 0.5 * 0.5]+=p.area
     big=max(area.values())
-    top=min(k for k,v in area.items() if k>=1 and v>0.15*big)
-    zc=z0+(top+1.5)/100*H
+    low=[k for k,v in area.items() if k<30 and v>0.15*big]
+    if not low:
+        sys.exit("piattaforma non trovata: rifare senza 'taglia'")
+    top=min(low)
+    zc=z0+(top+1.0)/100*H
     bm=bmesh.new(); bm.from_mesh(me)
     dead=[f for f in bm.faces if all(v.co.z<zc for v in f.verts)]
     bmesh.ops.delete(bm, geom=dead, context='FACES')
