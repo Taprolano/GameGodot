@@ -2,12 +2,13 @@
 
 Uso: blender -b -P tools/models3d/reduce.py -- in.glb out.glb triangoli lato_texture [taglia]
 Con "taglia" toglie la piattaforma sotto l'edificio (la piu' bassa superficie piana grande),
-cosi' l'edificio poggia sul terreno del gioco. Per parco, campo solare, porto e piazza non va
-usato: li' la piattaforma e' il prato, l'acqua o il selciato.
+cosi' l'edificio poggia sul terreno del gioco. Per parco, campo solare, porto e piazza si usa
+"rasa": tiene la superficie (prato, acqua, selciato) e toglie solo lo spessore sotto.
 """
 import bpy, sys, os, bmesh, collections
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[-5:]
-cut = len(args) > 4 and args[4] == "taglia"
+mode = args[4] if len(args) > 4 else ""
+cut = mode in ("taglia", "rasa")
 src, out, target, texres = args[0], args[1], int(args[2]), int(args[3])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
@@ -27,7 +28,9 @@ if cut:
     if not low:
         sys.exit("piattaforma non trovata: rifare senza 'taglia'")
     top=min(low)
-    zc=z0+(top+1.0)/100*H
+    # taglia: via tutta la piattaforma; rasa: tiene la superficie (prato, acqua, selciato)
+    # e toglie solo lo spessore sotto, cosi' il lotto resta raso a terra
+    zc=z0+(top+1.0)/100*H if mode=="taglia" else z0+(top-0.5)/100*H
     bm=bmesh.new(); bm.from_mesh(me)
     dead=[f for f in bm.faces if all(v.co.z<zc for v in f.verts)]
     bmesh.ops.delete(bm, geom=dead, context='FACES')
