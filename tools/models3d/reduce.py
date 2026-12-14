@@ -1,12 +1,37 @@
 """Riduce un modello TRELLIS.2: decimazione, nuove UV e colore ricotto (bake) dal modello pieno.
 
-Uso: blender -b -P tools/models3d/reduce.py -- in.glb out.glb triangoli lato_texture
+Uso: blender -b -P tools/models3d/reduce.py -- in.glb out.glb triangoli lato_texture [taglia]
+Con "taglia" toglie la piattaforma sotto l'edificio (la piu' bassa superficie piana grande),
+cosi' l'edificio poggia sul terreno del gioco. Per parco, campo solare, porto e piazza non va
+usato: li' la piattaforma e' il prato, l'acqua o il selciato.
 """
-import bpy, sys, os
-src, out, target, texres = sys.argv[-4], sys.argv[-3], int(sys.argv[-2]), int(sys.argv[-1])
+import bpy, sys, os, bmesh, collections
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[-5:]
+cut = len(args) > 4 and args[4] == "taglia"
+src, out, target, texres = args[0], args[1], int(args[2]), int(args[3])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 hi=[o for o in bpy.context.scene.objects if o.type=='MESH'][0]
+bpy.context.view_layer.objects.active=hi; hi.select_set(True)
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+hi.select_set(False)
+if cut:
+    me=hi.data
+    zs=[v.co.z for v in me.vertices]; z0,z1=min(zs),max(zs); H=z1-z0
+    area=collections.Counter()
+    for p in me.polygons:
+        if p.normal.z>0.95:
+            area[int((p.center.z-z0)/H*100)]+=p.area
+    big=max(area.values())
+    top=min(k for k,v in area.items() if k>=1 and v>0.15*big)
+    zc=z0+(top+1.5)/100*H
+    bm=bmesh.new(); bm.from_mesh(me)
+    dead=[f for f in bm.faces if all(v.co.z<zc for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
+    loose=[v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bm.to_mesh(me); bm.free()
+    print("taglio a", round(top,1), "% dell'altezza, facce tolte", len(dead))
 # make low copy
 lo=hi.copy(); lo.data=hi.data.copy(); bpy.context.collection.objects.link(lo); lo.name="low"
 bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active=lo; lo.select_set(True)
