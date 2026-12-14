@@ -19,17 +19,26 @@ hi.select_set(False)
 if cut:
     me=hi.data
     zs=[v.co.z for v in me.vertices]; z0,z1=min(zs),max(zs); H=z1-z0
-    area=collections.Counter()
+    xs=[v.co.x for v in me.vertices]; ys=[v.co.y for v in me.vertices]
+    W, D = max(xs)-min(xs), max(ys)-min(ys)
+    area=collections.Counter(); ext={}
     for p in me.polygons:
         if p.normal.z>0.95:
-            area[(p.center.z-z0)/H*100 // 0.5 * 0.5]+=p.area
-    big=max(area.values())
-    low=[k for k,v in area.items() if k<30 and v>0.15*big]
-    if not low:
-        sys.exit("piattaforma non trovata: rifare senza 'taglia'")
-    top=min(low)
+            k=(p.center.z-z0)/H*100 // 0.5 * 0.5
+            area[k]+=p.area
+            e=ext.setdefault(k,[9,-9,9,-9])
+            e[0]=min(e[0],p.center.x); e[1]=max(e[1],p.center.x); e[2]=min(e[2],p.center.y); e[3]=max(e[3],p.center.y)
+    # una piattaforma vera arriva ai bordi della pianta, sta in basso e ha una certa superficie
+    limit = 12 if mode == "taglia" else 30
+    low=[k for k,v in area.items() if k<limit and v>0.05*W*D
+         and ext[k][1]-ext[k][0]>0.85*W and ext[k][3]-ext[k][2]>0.85*D]
+    top=min(low) if low else None
+    if top is None:
+        print("piattaforma non trovata: modello lasciato intero")
+        cut=False
     # taglia: via tutta la piattaforma; rasa: tiene la superficie (prato, acqua, selciato)
     # e toglie solo lo spessore sotto, cosi' il lotto resta raso a terra
+if cut:
     zc=z0+(top+1.0)/100*H if mode=="taglia" else z0+(top-0.5)/100*H
     bm=bmesh.new(); bm.from_mesh(me)
     dead=[f for f in bm.faces if all(v.co.z<zc for v in f.verts)]
