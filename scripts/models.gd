@@ -89,6 +89,9 @@ static func _aabb(node: Node, xf: Transform3D) -> AABB:
 
 ## Edificio: restituisce null se il modello manca
 static func building(type: String, level: int, pos: Vector2i, milestones: int) -> Node3D:
+	var own := _own_model(type)
+	if own != null:
+		return own
 	var root := Node3D.new()
 	var model: Node3D = null
 	match type:
@@ -115,6 +118,49 @@ static func building(type: String, level: int, pos: Vector2i, milestones: int) -
 	if size > 0.92:
 		model.scale.y *= size / 0.92
 		model.position.y *= size / 0.92
+	root.add_child(model)
+	return root
+
+
+## Modelli nostri (TRELLIS.2 + Blender, tools/models3d): assets/models/<tipo>/base.glb.
+## Se il file c'è, sostituisce il modello Kenney. I lotti interi (prato, banchina, piazza)
+## occupano tutto il lotto, gli edifici stanno dentro 0.92 come i Kenney.
+const OWN_DIR := "res://assets/models/"
+const OWN_FULL_LOT := ["parco", "campo_solare", "porto", "piazza"]
+# altezza massima in lotti: i modelli alti e stretti (torre, grattacielo) altrimenti
+# verrebbero giganti, perché fit() misura solo la pianta
+const OWN_MAX_HEIGHT := {"casa": 0.75, "negozio": 0.75, "segheria": 0.7, "centrale": 1.0,
+	"torre_acqua": 1.1, "raffineria": 0.9, "belvedere": 2.2}
+
+
+static func _own_model(type: String) -> Node3D:
+	var path := OWN_DIR + type + "/base.glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var model := instance(path)
+	if model == null:
+		return null
+	fit(model, 0.98 if OWN_FULL_LOT.has(type) else 0.92)
+	var h: float = _aabb(model, Transform3D.IDENTITY).size.y
+	var max_h: float = OWN_MAX_HEIGHT.get(type, 10.0)
+	if h > max_h:
+		model.scale *= max_h / h
+		model.position *= max_h / h
+	var root := Node3D.new()
+	if type == "porto":
+		# TRELLIS.2 perde l'acqua: la mettiamo noi intorno alla banchina
+		var water := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(1.0, 1.0)
+		water.mesh = pm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.16, 0.45, 0.85)
+		mat.roughness = 0.15
+		water.material_override = mat
+		water.position.y = 0.004
+		root.add_child(water)
+		model.scale *= 0.8
+		model.position *= 0.8
 	root.add_child(model)
 	return root
 
