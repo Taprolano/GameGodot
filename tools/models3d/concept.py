@@ -46,12 +46,14 @@ CONCEPTS = {
     "centrale_base": ("A modern power plant: a compact turbine building with two cooling "
                       "towers releasing white steam and a small electrical substation.",
                       "electric purple"),
-    "parco_base": ("A city park: lawn, clumps of trees and winding paths.", "fresh green"),
+    "parco_base": ("A city park with NO buildings at all: a lawn, clumps of round trees, "
+                   "winding paths and a small pond.", "fresh green"),
     "campo_solare_base": ("A solar farm: neat rows of solar panels on a lawn with a small "
                           "inverter cabin.", "bright blue"),
     "torre_acqua_base": ("A modern concrete water tower with a large tank on top.", "cyan"),
-    "porto_base": ("A container port quay: a ship-to-shore crane and stacks of shipping "
-                   "containers by the water's edge.", "red"),
+    "porto_base": ("A container port lot with NO office building: half of the lot is "
+                   "blue water, the other half is a concrete quay with one big gantry crane "
+                   "and three tall stacks of large shipping containers.", "red"),
     "raffineria_base": ("A refinery: round storage tanks, pipes and one tall "
                         "distillation column.", "bright orange and white"),
     "piazza_base": ("A market square with market stalls with colorful awnings and a "
