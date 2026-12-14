@@ -29,7 +29,7 @@ if cut:
             e=ext.setdefault(k,[9,-9,9,-9])
             e[0]=min(e[0],p.center.x); e[1]=max(e[1],p.center.x); e[2]=min(e[2],p.center.y); e[3]=max(e[3],p.center.y)
     # una piattaforma vera arriva ai bordi della pianta, sta in basso e ha una certa superficie
-    limit = 12 if mode == "taglia" else 30
+    limit = 12 if mode == "taglia" else 60
     low=[k for k,v in area.items() if k<limit and v>0.05*W*D
          and ext[k][1]-ext[k][0]>0.85*W and ext[k][3]-ext[k][2]>0.85*D]
     top=min(low) if low else None
