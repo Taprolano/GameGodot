@@ -20,11 +20,13 @@ import bmesh
 from mathutils import Matrix, Vector
 
 # --- tavolozza: colori "normali", niente neon -------------------------------
-WALLS = [(0.93, 0.89, 0.80), (0.96, 0.94, 0.90), (0.86, 0.72, 0.55), (0.80, 0.86, 0.90),
-         (0.92, 0.80, 0.62), (0.78, 0.84, 0.72), (0.90, 0.75, 0.70)]
-ROOFS = [(0.70, 0.30, 0.22), (0.45, 0.28, 0.22), (0.35, 0.38, 0.45), (0.55, 0.22, 0.20),
-         (0.30, 0.32, 0.36)]
-TRIMS = [(0.98, 0.98, 0.97), (0.42, 0.30, 0.22), (0.30, 0.33, 0.38)]
+WALLS = [(0.90, 0.85, 0.74), (0.93, 0.92, 0.88), (0.84, 0.70, 0.54), (0.74, 0.81, 0.88),
+         (0.88, 0.76, 0.60), (0.74, 0.80, 0.68), (0.88, 0.72, 0.68)]
+ROOFS = [(0.72, 0.32, 0.24), (0.48, 0.30, 0.24), (0.36, 0.40, 0.48), (0.58, 0.24, 0.22),
+         (0.32, 0.34, 0.38), (0.30, 0.48, 0.42)]
+TRIMS = [(0.97, 0.97, 0.95), (0.44, 0.32, 0.24), (0.34, 0.38, 0.46)]
+BAND = (0.36, 0.38, 0.46)      # fascia alla base e tra i piani, uguale per tutte (come un kit)
+BUSHES = [(0.36, 0.60, 0.30), (0.28, 0.50, 0.26), (0.42, 0.64, 0.32)]
 DOORS = [(0.50, 0.30, 0.18), (0.25, 0.40, 0.55), (0.60, 0.20, 0.18), (0.30, 0.45, 0.30)]
 GLASS = (0.55, 0.72, 0.85)
 PLINTH = (0.55, 0.55, 0.55)
@@ -74,6 +76,15 @@ class Builder:
         for f in {f for v in res["verts"] for f in v.link_faces}:
             f.material_index = mi
 
+    def blob(self, cx, cy, cz, r, rgb, squash=0.85):
+        """Cespuglio: icosfera grezza schiacciata."""
+        res = bmesh.ops.create_icosphere(self.bm, subdivisions=1, radius=1.0)
+        m = Matrix.Translation((cx, cy, cz)) @ Matrix.Diagonal((r, r, r * squash, 1.0))
+        bmesh.ops.transform(self.bm, matrix=m, verts=res["verts"])
+        mi = self._mi(rgb)
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            f.material_index = mi
+
     def poly(self, pts, rgb):
         """Solido convesso da una lista di vertici (scafo convesso)."""
         verts = [self.bm.verts.new(p) for p in pts]
@@ -102,75 +113,98 @@ class Builder:
 
 # --- pezzi --------------------------------------------------------------------
 
-def gable_roof(b, x0, y0, x1, y1, z, rise, over, rgb, ridge_x=True):
-    """Tetto a due falde. ridge_x: colmo parallelo a X."""
-    x0 -= over; x1 += over; y0 -= over; y1 += over
-    t = 0.12  # spessore della falda
-    if ridge_x:
-        ym = (y0 + y1) / 2
-        for ya, yb in ((y0, ym), (y1, ym)):
-            b.poly([(x0, ya, z), (x1, ya, z), (x0, yb, z + rise), (x1, yb, z + rise),
-                    (x0, ya, z + t), (x1, ya, z + t), (x0, yb, z + rise + t), (x1, yb, z + rise + t)], rgb)
+FH = 2.8      # altezza di un piano
+BASE = 0.45   # altezza della fascia alla base
+ROOF_T = 0.3  # spessore del tetto
+OVER = 0.45   # sporgenza del tetto
+
+
+def face_box(b, face, wall, u0, u1, v0, v1, z0, z1, rgb):
+    """Scatola appoggiata a un muro: u lungo il muro, v verso l'esterno."""
+    if face == "-y":
+        b.box(u0, wall - v0, z0, u1, wall - v1, z1, rgb)
+    elif face == "+y":
+        b.box(u0, wall + v0, z0, u1, wall + v1, z1, rgb)
+    elif face == "-x":
+        b.box(wall - v0, u0, z0, wall - v1, u1, z1, rgb)
     else:
-        xm = (x0 + x1) / 2
-        for xa, xb in ((x0, xm), (x1, xm)):
-            b.poly([(xa, y0, z), (xa, y1, z), (xb, y0, z + rise), (xb, y1, z + rise),
-                    (xa, y0, z + t), (xa, y1, z + t), (xb, y0, z + rise + t), (xb, y1, z + rise + t)], rgb)
+        b.box(wall + v0, u0, z0, wall + v1, u1, z1, rgb)
 
 
-def gable_wall(b, x0, y0, x1, y1, z, rise, rgb, ridge_x=True):
-    """Triangoli di muro sotto le falde (timpani)."""
+def window(b, face, wall, cu, cz, w, h, frame):
+    """Cornice spessa a 4 lati, vetro rientrato, traversa e davanzale."""
+    f, d = 0.16, 0.16
+    u0, u1, z0, z1 = cu - w / 2, cu + w / 2, cz - h / 2, cz + h / 2
+    face_box(b, face, wall, u0 - f, u1 + f, 0, d, z1, z1 + f, frame)          # sopra
+    face_box(b, face, wall, u0 - f, u1 + f, 0, d, z0 - f, z0, frame)          # sotto
+    face_box(b, face, wall, u0 - f, u0, 0, d, z0, z1, frame)                  # sinistra
+    face_box(b, face, wall, u1, u1 + f, 0, d, z0, z1, frame)                  # destra
+    face_box(b, face, wall, u0 - f - 0.08, u1 + f + 0.08, 0, d + 0.1, z0 - f - 0.1, z0 - f, frame)  # davanzale
+    face_box(b, face, wall, u0, u1, 0, 0.03, z0, z1, GLASS)                   # vetro, rientrato
+    face_box(b, face, wall, u0, u1, 0, 0.1, (z0 + z1) / 2 - 0.04, (z0 + z1) / 2 + 0.04, frame)  # traversa
+
+
+def windows_on(b, face, wall, a0, a1, floors, frame, avoid=()):
+    n = max(1, int((a1 - a0) / 2.4))
+    for fl in range(floors):
+        cz = BASE + fl * FH + 1.45
+        for i in range(n):
+            c = a0 + (a1 - a0) * (i + 0.5) / n
+            if fl == 0 and any(abs(c - a) < 1.3 for a in avoid):
+                continue
+            window(b, face, wall, c, cz, 0.9, 1.1, frame)
+
+
+def gable(b, x0, y0, x1, y1, z, rise, wall_rgb, roof_rgb, ridge_x):
+    """Timpani + tetto a due falde con spessore e sporgenza."""
     if ridge_x:
         ym = (y0 + y1) / 2
         b.poly([(x0, y0, z), (x0, y1, z), (x0, ym, z + rise),
-                (x1, y0, z), (x1, y1, z), (x1, ym, z + rise)], rgb)
+                (x1, y0, z), (x1, y1, z), (x1, ym, z + rise)], wall_rgb)
     else:
         xm = (x0 + x1) / 2
         b.poly([(x0, y0, z), (x1, y0, z), (xm, y0, z + rise),
-                (x0, y1, z), (x1, y1, z), (xm, y1, z + rise)], rgb)
-
-
-def hip_roof(b, x0, y0, x1, y1, z, rise, over, rgb):
-    """Tetto a padiglione (4 falde)."""
-    x0 -= over; x1 += over; y0 -= over; y1 += over
-    inset = min(x1 - x0, y1 - y0) / 2
-    cx0, cx1 = x0 + inset, x1 - inset
-    cy0, cy1 = y0 + inset, y1 - inset
-    if cx1 - cx0 < 0.01:
-        cx0 = cx1 = (x0 + x1) / 2
-    if cy1 - cy0 < 0.01:
-        cy0 = cy1 = (y0 + y1) / 2
-    b.poly([(x0, y0, z), (x1, y0, z), (x0, y1, z), (x1, y1, z),
-            (cx0, cy0, z + rise), (cx1, cy0, z + rise), (cx0, cy1, z + rise), (cx1, cy1, z + rise)], rgb)
-
-
-def flat_roof(b, x0, y0, x1, y1, z, rgb, trim):
-    b.box(x0 - 0.1, y0 - 0.1, z, x1 + 0.1, y1 + 0.1, z + 0.15, trim)
-    b.box(x0 + 0.1, y0 + 0.1, z + 0.15, x1 - 0.1, y1 - 0.1, z + 0.2, rgb)
-
-
-def window(b, cx, cz, face, x_or_y, w, h, trim):
-    """Finestra su una faccia: cornice + vetro sporgenti di poco.
-    face: '-y', '+y', '-x', '+x'; x_or_y = coordinata del muro."""
-    d, f = 0.06, 0.08  # sporgenza, spessore cornice
-    if face in ("-y", "+y"):
-        s = -1 if face == "-y" else 1
-        y = x_or_y
-        b.box(cx - w / 2 - f, y, cz - h / 2 - f, cx + w / 2 + f, y + s * d, cz + h / 2 + f, trim)
-        b.box(cx - w / 2, y, cz - h / 2, cx + w / 2, y + s * (d + 0.02), cz + h / 2, GLASS)
+                (x0, y1, z), (x1, y1, z), (xm, y1, z + rise)], wall_rgb)
+    t = ROOF_T
+    # la falda scende oltre il muro della stessa pendenza della sporgenza
+    if ridge_x:
+        k = rise / ((y1 - y0) / 2)
+        X0, X1 = x0 - OVER * 0.6, x1 + OVER * 0.6
+        ym = (y0 + y1) / 2
+        for ya, s in ((y0 - OVER, 1), (y1 + OVER, -1)):
+            za = z - OVER * k
+            b.poly([(X0, ya, za), (X1, ya, za), (X0, ym, z + rise), (X1, ym, z + rise),
+                    (X0, ya, za + t), (X1, ya, za + t), (X0, ym, z + rise + t), (X1, ym, z + rise + t)], roof_rgb)
     else:
-        s = -1 if face == "-x" else 1
-        x = x_or_y
-        b.box(x, cx - w / 2 - f, cz - h / 2 - f, x + s * d, cx + w / 2 + f, cz + h / 2 + f, trim)
-        b.box(x, cx - w / 2, cz - h / 2, x + s * (d + 0.02), cx + w / 2, cz + h / 2, GLASS)
+        k = rise / ((x1 - x0) / 2)
+        Y0, Y1 = y0 - OVER * 0.6, y1 + OVER * 0.6
+        xm = (x0 + x1) / 2
+        for xa in (x0 - OVER, x1 + OVER):
+            za = z - OVER * k
+            b.poly([(xa, Y0, za), (xa, Y1, za), (xm, Y0, z + rise), (xm, Y1, z + rise),
+                    (xa, Y0, za + t), (xa, Y1, za + t), (xm, Y0, z + rise + t), (xm, Y1, z + rise + t)], roof_rgb)
 
 
-def windows_row(b, a0, a1, cz, face, wall, n, w, h, trim, skip=None):
-    for i in range(n):
-        c = a0 + (a1 - a0) * (i + 0.5) / n
-        if skip is not None and abs(c - skip) < w:
-            continue
-        window(b, c, cz, face, wall, w, h, trim)
+def hip(b, x0, y0, x1, y1, z, rise, roof_rgb):
+    """Tetto a padiglione con spessore (bordo verticale) e sporgenza."""
+    x0 -= OVER; x1 += OVER; y0 -= OVER; y1 += OVER
+    b.box(x0, y0, z - 0.05, x1, y1, z - 0.05 + ROOF_T, roof_rgb)
+    z += ROOF_T - 0.05
+    inset = min(x1 - x0, y1 - y0) / 2
+    cx0, cx1, cy0, cy1 = x0 + inset, x1 - inset, y0 + inset, y1 - inset
+    b.poly([(x0, y0, z), (x1, y0, z), (x0, y1, z), (x1, y1, z),
+            (cx0, cy0, z + rise), (cx1, cy0, z + rise), (cx0, cy1, z + rise), (cx1, cy1, z + rise)], roof_rgb)
+
+
+def body(b, x0, y0, x1, y1, floors, wall_rgb):
+    """Corpo: fascia scura alla base, muri, fascia tra i piani. Ritorna la quota della gronda."""
+    b.box(x0 - 0.12, y0 - 0.12, 0, x1 + 0.12, y1 + 0.12, BASE, BAND)
+    top = BASE + floors * FH
+    b.box(x0, y0, BASE, x1, y1, top, wall_rgb)
+    for fl in range(1, floors):
+        z = BASE + fl * FH
+        b.box(x0 - 0.1, y0 - 0.1, z - 0.1, x1 + 0.1, y1 + 0.1, z + 0.1, BAND)
+    return top
 
 
 # --- casa -----------------------------------------------------------------------
@@ -180,81 +214,89 @@ def build(seed):
     b = Builder()
     wall = r.choice(WALLS)
     roof = r.choice(ROOFS)
-    trim = r.choice(TRIMS)
-    door = r.choice(DOORS)
+    frame = r.choice(TRIMS)
+    door_rgb = r.choice(DOORS)
 
-    W = r.choice([6.0, 7.0, 8.0])          # larghezza (X)
-    D = r.choice([5.5, 6.0, 7.0])          # profondita' (Y)
+    W = r.choice([7.0, 8.0, 9.0])
+    D = r.choice([5.5, 6.0, 6.5])
     floors = r.choice([1, 2, 2])
-    fh = 2.8                               # altezza di un piano
-    H = floors * fh
-    roof_type = r.choice(["gable", "gable", "hip", "flat"])
+    shape = r.choice(["L", "L", "T", "simple"])
     x0, x1, y0, y1 = -W / 2, W / 2, -D / 2, D / 2
 
-    # zoccolo e corpo
-    b.box(x0 - 0.1, y0 - 0.1, 0, x1 + 0.1, y1 + 0.1, 0.3, PLINTH)
-    b.box(x0, y0, 0.3, x1, y1, H + 0.3, wall)
-    top = H + 0.3
-    # fascia tra i piani
-    if floors == 2 and r.random() < 0.6:
-        b.box(x0 - 0.05, y0 - 0.05, fh + 0.25, x1 + 0.05, y1 + 0.05, fh + 0.4, trim)
-
-    # porta sul davanti (-Y), con gradino e pensilina
-    dx = r.choice([-W / 4, 0.0, W / 4]) if floors == 2 else r.choice([-W / 4, W / 4])
-    b.box(dx - 0.7, y0 - 0.5, 0, dx + 0.7, y0, 0.18, PLINTH)
-    b.box(dx - 0.55, y0 - 0.02, 0.3, dx + 0.55, y0 - 0.08, 2.4, trim)
-    b.box(dx - 0.45, y0 - 0.02, 0.3, dx + 0.45, y0 - 0.12, 2.3, door)
-    porch = r.random() < 0.5
-    if porch:
-        b.box(dx - 1.0, y0 - 1.3, 2.6, dx + 1.0, y0, 2.75, roof)
-        for px in (dx - 0.9, dx + 0.9):
-            b.box(px - 0.08, y0 - 1.2, 0.18, px + 0.08, y0 - 1.04, 2.6, trim)
+    # corpo principale, colmo lungo X
+    top = body(b, x0, y0, x1, y1, floors, wall)
+    rise = r.choice([1.8, 2.2, 2.6])
+    if shape == "simple" and r.random() < 0.5:
+        hip(b, x0, y0, x1, y1, top, rise * 0.75, roof)
     else:
-        b.box(dx - 0.8, y0 - 0.6, 2.55, dx + 0.8, y0, 2.68, trim)
+        gable(b, x0, y0, x1, y1, top, rise, wall, roof, True)
 
-    # finestre: piano terra sul davanti saltando la porta, poi tutti i lati
-    nf = 3 if W >= 7 else 2
-    ns = 2 if D >= 6 else 1
-    ww, wh = 1.0, 1.2
-    for fl in range(floors):
-        cz = 0.3 + fl * fh + 1.5
-        windows_row(b, x0, x1, cz, "-y", y0, nf, ww, wh, trim, skip=dx if fl == 0 else None)
-        windows_row(b, x0, x1, cz, "+y", y1, nf, ww, wh, trim)
-        windows_row(b, y0, y1, cz, "-x", x0, ns, ww, wh, trim)
-        windows_row(b, y0, y1, cz, "+x", x1, ns, ww, wh, trim)
-
-    # tetto
-    rise = r.choice([1.6, 2.0, 2.4])
-    ridge_x = r.random() < 0.6
-    if roof_type == "gable":
-        gable_wall(b, x0, y0, x1, y1, top, rise, wall, ridge_x)
-        gable_roof(b, x0, y0, x1, y1, top, rise, 0.35, roof, ridge_x)
-    elif roof_type == "hip":
-        hip_roof(b, x0, y0, x1, y1, top, rise * 0.8, 0.35, roof)
+    # ala: davanti (L) o sul lato (T), con il timpano verso fuori
+    door_x = 0.0
+    wing_front = None
+    if shape == "L":
+        side = r.choice([-1, 1])
+        ww = round(W * 0.42, 1)
+        p = r.choice([2.0, 2.6])
+        wx0, wx1 = (x1 - ww, x1) if side > 0 else (x0, x0 + ww)
+        wf = r.choice([floors, 1])
+        wy0, wy1 = y0 - p, y0 + D * 0.55
+        wtop = body(b, wx0, wy0, wx1, wy1, wf, wall)
+        gable(b, wx0, wy0, wx1, wy1, wtop, min(rise, top + rise - wtop - 0.3) if wf < floors else rise * 0.9,
+              wall, roof, False)
+        windows_on(b, "-y", wy0, wx0, wx1, wf, frame)
+        windows_on(b, "-x" if side < 0 else "+x", wx0 if side < 0 else wx1, wy0, y0, wf, frame)
+        door_x = (x0 + wx0) / 2 if side > 0 else (wx1 + x1) / 2
+        wing_front = (wx0, wx1)
+    elif shape == "T":
+        side = r.choice([-1, 1])
+        ww = r.choice([3.2, 3.6])
+        wx0, wx1 = (x1 - 0.2, x1 + ww) if side > 0 else (x0 - ww, x0 + 0.2)
+        wy0, wy1 = y0 + 0.5, y1 - 0.5
+        wtop = body(b, wx0, wy0, wx1, wy1, 1, wall)
+        gable(b, wx0, wy0, wx1, wy1, wtop, min(1.6, (wy1 - wy0) / 2), wall, roof, True)
+        windows_on(b, "-y", wy0, wx0 + 0.3, wx1 - 0.3, 1, frame)
+        door_x = r.choice([-W / 4, W / 4])
     else:
-        flat_roof(b, x0, y0, x1, y1, top, roof, trim)
+        door_x = r.choice([-W / 4, 0.0, W / 4]) if floors == 2 else r.choice([-W / 4, W / 4])
+
+    # porta con cornice, gradino e pensilina
+    face_box(b, "-y", y0, door_x - 0.7, door_x + 0.7, 0, 0.55, 0, 0.22, BAND)
+    face_box(b, "-y", y0, door_x - 0.62, door_x + 0.62, 0, 0.12, BASE, 2.55, frame)
+    face_box(b, "-y", y0, door_x - 0.48, door_x + 0.48, 0, 0.16, BASE, 2.42, door_rgb)
+    face_box(b, "-y", y0, door_x - 0.95, door_x + 0.95, 0, 1.0, 2.75, 2.92, roof)
+
+    # finestre del corpo principale (davanti saltando la porta e l'ala)
+    if wing_front:
+        a0, a1 = (x0, wing_front[0]) if wing_front[0] > x0 else (wing_front[1], x1)
+        windows_on(b, "-y", y0, a0, a1, floors, frame, avoid=(door_x,))
+    else:
+        windows_on(b, "-y", y0, x0, x1, floors, frame, avoid=(door_x,))
+    windows_on(b, "+y", y1, x0, x1, floors, frame)
+    windows_on(b, "-x", x0, y0, y1, floors, frame)
+    windows_on(b, "+x", x1, y0, y1, floors, frame)
 
     # comignolo
-    if roof_type != "flat" and r.random() < 0.7:
-        cx = r.choice([x0 + 1.2, x1 - 1.2])
-        cy = r.choice([y0 + 1.5, y1 - 1.5]) if ridge_x else 0.0
-        b.box(cx - 0.35, cy - 0.35, top, cx + 0.35, cy + 0.35, top + rise + 0.8, CHIMNEY)
-        b.box(cx - 0.45, cy - 0.45, top + rise + 0.8, cx + 0.45, cy + 0.45, top + rise + 0.95, PLINTH)
+    if r.random() < 0.7:
+        cx = r.choice([x0 + 1.3, x1 - 1.3])
+        b.box(cx - 0.4, 0.6, top, cx + 0.4, 1.4, top + rise + 0.9, CHIMNEY)
+        b.box(cx - 0.5, 0.5, top + rise + 0.9, cx + 0.5, 1.5, top + rise + 1.1, BAND)
 
-    # garage di lato (un piano, tetto piatto)
-    if r.random() < 0.5:
-        side = r.choice([-1, 1])
-        gw = 3.2
-        gx0 = x1 if side > 0 else x0 - gw
-        gx1 = gx0 + gw
-        gy0, gy1 = y0 + 0.4, y0 + 0.4 + min(D - 0.4, 5.5)
-        b.box(gx0 - 0.05 * side, gy0 - 0.1, 0, gx1, gy1 + 0.1, 0.3, PLINTH)
-        b.box(gx0, gy0, 0.3, gx1, gy1, 2.9, wall)
-        b.box(gx0 - 0.1, gy0 - 0.2, 2.9, gx1 + 0.1, gy1 + 0.1, 3.05, trim)
-        b.box(gx0 + 0.4, gy0 - 0.06, 0.3, gx1 - 0.4, gy0, 2.4, (0.85, 0.85, 0.85))
-        for k in range(4):  # righe della serranda
-            z = 0.7 + k * 0.45
-            b.box(gx0 + 0.4, gy0 - 0.09, z, gx1 - 0.4, gy0 - 0.06, z + 0.05, (0.7, 0.7, 0.7))
+    # pluviale all'angolo davanti
+    gx = x0 + 0.1 if door_x > 0 else x1 - 0.1
+    if not wing_front or not (wing_front[0] - 0.2 <= gx <= wing_front[1] + 0.2):
+        b.box(gx - 0.08, y0 - 0.2, 0.2, gx + 0.08, y0 - 0.04, top, BAND)
+
+    # cespugli davanti, lontani dalla porta
+    for _ in range(r.choice([2, 3, 4])):
+        for _try in range(10):
+            bx = r.uniform(x0 + 0.5, x1 - 0.5)
+            if abs(bx - door_x) > 1.4 and not (wing_front and wing_front[0] - 0.6 < bx < wing_front[1] + 0.6):
+                break
+        else:
+            continue
+        rr = r.uniform(0.45, 0.65)
+        b.blob(bx, y0 - 0.65, rr * 0.8, rr, r.choice(BUSHES))
 
     return b.finish("casa_%d" % seed)
 
