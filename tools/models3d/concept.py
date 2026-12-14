@@ -25,11 +25,11 @@ ri.SUBFOLDER = "incremetropolis_3d_v3"
 SIZE = 1024
 
 STYLE = (
-    "A single stylized 3D game building on its own square lot, modern and realistic in "
+    "A single stylized 3D game {kind} on its own square lot, modern and realistic in "
     "shape, isometric three-quarter view from above, the whole lot visible and centered, "
     "soft even studio light. Vivid saturated colors, the main color is {color}, with a "
     "subtle cyberpunk touch: a few thin glowing neon accent strips and small screens. "
-    "Clean shapes with details built into the building itself. One compact building: no "
+    "Clean shapes with details built into the {kind} itself. One compact {kind}: no "
     "small loose objects around it, no vehicles, no crates, no furniture. Plain pure white "
     "background, no shadow on the background, no text, no letters, no people."
 )
@@ -47,7 +47,7 @@ CONCEPTS = {
                       "towers releasing white steam and a small electrical substation.",
                       "electric purple"),
     "parco_base": ("A city park with NO buildings at all: a lawn, clumps of round trees, "
-                   "winding paths and a small pond.", "fresh green"),
+                   "winding paths and a small pond.", "fresh green", "park tile"),
     "campo_solare_base": ("A solar farm: neat rows of solar panels on a lawn with a small "
                           "inverter cabin.", "bright blue"),
     "torre_acqua_base": ("A modern concrete water tower with a large tank on top.", "cyan"),
@@ -97,8 +97,9 @@ def main():
     jobs = [(s, n) for s in seeds for n in names]  # prima un'immagine per edificio, poi le altre
     t0 = time.time()
     for i, (s, n) in enumerate(jobs, 1):
-        desc, color = CONCEPTS[n]
-        ri.PROMPT = desc + " " + STYLE.format(color=color)
+        desc, color = CONCEPTS[n][:2]
+        kind = CONCEPTS[n][2] if len(CONCEPTS[n]) > 2 else "building"
+        ri.PROMPT = desc + " " + STYLE.format(color=color, kind=kind)
         pid = ri.queue(ri.graph(img, "%s_s%04d" % (n, s), False, s))
         st = ri.wait(pid)
         print("[%d/%d] %s seme %d: %s (%.0f s)" % (i, len(jobs), n, s, st, time.time() - t0), flush=True)
