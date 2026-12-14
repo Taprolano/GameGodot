@@ -1,2 +1,4 @@
 .godot/
 export/
+*.uid
+*.import
