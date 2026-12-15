@@ -84,7 +84,7 @@ def ac_unit(b, x, y, z):
     b.box(x - 0.35, y - 0.42, z + 0.15, x + 0.35, y - 0.4, z + 0.55, DARK)
 
 
-def build(seed):
+def build(seed, br=frozenset()):
     r = random.Random(seed * 7919 + 13)
     b = k.Builder()
     wall = r.choice(SHOP_WALLS)
@@ -148,6 +148,10 @@ def build(seed):
             b.box(px - 0.35, y0 - 0.95, 0, px + 0.35, y0 - 0.35, 0.55, DARK)
             b.blob(px, y0 - 0.65, 0.85, 0.42, r.choice(k.BUSHES))
 
+    if br:
+        import aggiunte
+        aggiunte.negozio(b, seed, br, {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "top": top,
+                                       "accent": accent, "door_x": door_x})
     return b.finish("negozio_%d" % seed)
 
 

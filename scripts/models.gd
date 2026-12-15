@@ -95,8 +95,9 @@ static func _aabb(node: Node, xf: Transform3D) -> AABB:
 
 
 ## Edificio: restituisce null se il modello manca
-static func building(type: String, level: int, pos: Vector2i, milestones: int) -> Node3D:
-	var own := _own_model(type, pos)
+## "branches" = indici (0..2) dei rami completati di quel tipo: scelgono il modello potenziato
+static func building(type: String, level: int, pos: Vector2i, milestones: int, branches: Array = []) -> Node3D:
+	var own := _own_model(type, pos, branches)
 	if own != null:
 		return own
 	var root := Node3D.new()
@@ -143,22 +144,60 @@ const OWN_VARIANTS := {"casa": 12, "negozio": 12, "segheria": 4, "centrale": 3, 
 	"torre_acqua": 2, "raffineria": 2, "campo_solare": 1, "piazza": 2, "porto": 3, "belvedere": 3}
 
 
-static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO) -> Node3D:
+# misure del modello base di ogni variante (servono per mettere in scala quelli potenziati)
+static var _base_boxes := {}
+
+
+## I modelli potenziati dei rami sono vNN_b<maschera>.glb (maschera = somma di 1<<ramo):
+## il modello base con in più i pezzi dei rami completati. Sono messi in scala come il base,
+## così la casa resta della stessa grandezza e le aggiunte stanno intorno; si rimpicciolisce
+## solo se le aggiunte uscirebbero dal lotto.
+static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO, branches: Array = []) -> Node3D:
 	if not OWN_VARIANTS.has(type):
 		return null
 	var n: int = OWN_VARIANTS[type]
-	var path := OWN_DIR + type + "/v%02d.glb" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
-	if not ResourceLoader.exists(path):
+	var base := OWN_DIR + type + "/v%02d" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
+	if not ResourceLoader.exists(base + ".glb"):
 		return null
+	var mask := 0
+	for i in branches:
+		mask |= 1 << int(i)
+	var path := base + ".glb"
+	if mask != 0 and ResourceLoader.exists(base + "_b%d.glb" % mask):
+		path = base + "_b%d.glb" % mask
 	var model := instance(path)
 	if model == null:
 		return null
-	fit(model, 0.98 if OWN_FULL_LOT.has(type) else 0.92)
-	var h: float = _aabb(model, Transform3D.IDENTITY).size.y
+	var bb: AABB
+	if path == base + ".glb":
+		bb = _aabb(model, Transform3D.IDENTITY)
+		_base_boxes[base] = bb
+	elif _base_boxes.has(base):
+		bb = _base_boxes[base]
+	else:
+		var tmp := instance(base + ".glb")
+		bb = _aabb(tmp, Transform3D.IDENTITY)
+		tmp.free()
+		_base_boxes[base] = bb
+	var side := maxf(bb.size.x, bb.size.z)
+	if side < 0.001:
+		return null
+	var full := OWN_FULL_LOT.has(type)
+	var k := (0.98 if full else 0.92) / side
 	var max_h: float = OWN_MAX_HEIGHT.get(type, 10.0)
-	if h > max_h:
-		model.scale *= max_h / h
-		model.position *= max_h / h
+	if bb.size.y * k > max_h:
+		k *= max_h / (bb.size.y * k)
+	var c := bb.get_center()
+	if path != base + ".glb":
+		# le aggiunte non devono uscire dal lotto (misurato dal centro del base) né crescere troppo in alto
+		var box := _aabb(model, Transform3D.IDENTITY)
+		var ext := 2.0 * maxf(maxf(c.x - box.position.x, box.end.x - c.x), maxf(c.z - box.position.z, box.end.z - c.z))
+		if ext * k > 0.98:
+			k = 0.98 / ext
+		if box.size.y * k > max_h * 1.25:
+			k = max_h * 1.25 / box.size.y
+	model.scale = Vector3.ONE * k
+	model.position = Vector3(-c.x * k, -bb.position.y * k, -c.z * k)
 	var root := Node3D.new()
 	root.add_child(model)
 	return root

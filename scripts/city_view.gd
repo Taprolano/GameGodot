@@ -576,12 +576,12 @@ func _spec_looks() -> Array:
 
 
 func _make_building_model(pos: Vector2i, type: String, level: int) -> Node3D:
-	# per ora ogni ramo completato fa crescere l'edificio; i modelli diversi per ramo arriveranno
-	# con la grafica nuova (Game.eco.branches_completed(type) dice quali rami sono completi)
-	var milestones: int = _eco().branches_completed(type).size()
+	# ogni ramo completato aggiunge i suoi pezzi al modello (assets/models/<tipo>/vNN_b<maschera>.glb)
+	var branches: Array = _eco().branches_completed(type)
+	var milestones: int = branches.size()
 	if type == "negozio" and _eco().spec_stage("turismo") >= 3:
 		milestones += 1   # città turistica completa: i negozi diventano grattacieli prima
-	var node := Models.building(type, level, pos, milestones)
+	var node := Models.building(type, level, pos, milestones, branches)
 	if node == null:
 		return null
 	for bd in Models.BUILDING_DECOS:

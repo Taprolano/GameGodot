@@ -13,7 +13,10 @@ diventa +Z, cioe' la strada.
 """
 import math
 import random
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # per aggiunte.py
 
 import bpy  # prima di bmesh: con il modulo bpy, bmesh arriva solo dopo
 import bmesh
@@ -211,7 +214,8 @@ def body(b, x0, y0, x1, y1, floors, wall_rgb):
 
 # --- casa -----------------------------------------------------------------------
 
-def build(seed):
+def build(seed, br=frozenset()):
+    """br: rami completi (0, 1, 2), vedi aggiunte.py. Il caso non cambia con i rami."""
     r = random.Random(seed)
     b = Builder()
     wall = r.choice(WALLS)
@@ -222,6 +226,8 @@ def build(seed):
     W = r.choice([7.0, 8.0, 9.0])
     D = r.choice([5.5, 6.0, 6.5])
     floors = r.choice([1, 2, 2])
+    if 0 in br:   # ramo "Più abitanti": un piano in più
+        floors += 1
     shape = r.choice(["L", "L", "T", "simple"])
     x0, x1, y0, y1 = -W / 2, W / 2, -D / 2, D / 2
 
@@ -236,6 +242,7 @@ def build(seed):
     # ala: davanti (L) o sul lato (T), con il timpano verso fuori
     door_x = 0.0
     wing_front = None
+    xmin, xmax, front = x0, x1, y0
     if shape == "L":
         side = r.choice([-1, 1])
         ww = round(W * 0.42, 1)
@@ -254,6 +261,7 @@ def build(seed):
         windows_on(b, "-x" if side < 0 else "+x", wx0 if side < 0 else wx1, wy0, y0, wf, frame)
         door_x = (x0 + wx0) / 2 if side > 0 else (wx1 + x1) / 2
         wing_front = (wx0, wx1)
+        front = wy0
     elif shape == "T":
         side = r.choice([-1, 1])
         ww = r.choice([3.2, 3.6])
@@ -263,6 +271,7 @@ def build(seed):
         gable(b, wx0, wy0, wx1, wy1, wtop, min(1.6, (wy1 - wy0) / 2), wall, roof, True)
         windows_on(b, "-y", wy0, wx0 + 0.3, wx1 - 0.3, 1, frame)
         door_x = r.choice([-W / 4, W / 4])
+        xmin, xmax = min(x0, wx0), max(x1, wx1)
     else:
         door_x = r.choice([-W / 4, 0.0, W / 4]) if floors == 2 else r.choice([-W / 4, W / 4])
 
@@ -304,6 +313,10 @@ def build(seed):
         rr = r.uniform(0.45, 0.65)
         b.blob(bx, y0 - 0.65, rr * 0.8, rr, r.choice(BUSHES))
 
+    if br:
+        import aggiunte
+        aggiunte.casa(b, seed, br, {"xmin": xmin, "xmax": xmax, "front": front, "y0": y0, "y1": y1,
+                                    "door_x": door_x})
     return b.finish("casa_%d" % seed)
 
 
@@ -313,18 +326,21 @@ def main(build_fn=None, prefix="casa"):
     argv = sys.argv[sys.argv.index("--") + 1:]
     out = argv[0].rstrip("/\\")
     seeds = [int(s) for s in argv[1].split(",")]
+    # terzo argomento facoltativo: maschere dei rami (0 = base, 1..7 = rami completi in bit)
+    masks = [int(m) for m in argv[2].split(",")] if len(argv) > 2 else list(range(8))
     for seed in seeds:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        _mats.clear()
-        ob = build_fn(seed)
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True)
-        bpy.context.view_layer.objects.active = ob
-        path = "%s/%s_%d.glb" % (out, prefix, seed)
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
-                                  export_apply=True)
-        tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-        print("fatto", path, "triangoli", tris)
+        for mask in masks:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            _mats.clear()
+            ob = build_fn(seed, frozenset(i for i in range(3) if mask >> i & 1))
+            bpy.ops.object.select_all(action="DESELECT")
+            ob.select_set(True)
+            bpy.context.view_layer.objects.active = ob
+            path = "%s/%s_%d%s.glb" % (out, prefix, seed, "_b%d" % mask if mask else "")
+            bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
+                                      export_apply=True)
+            tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+            print("fatto", path, "triangoli", tris)
 
 
 # importato dagli altri script (negozio.py...) non parte da solo
