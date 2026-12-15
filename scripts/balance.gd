@@ -396,7 +396,7 @@ const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0,
 		"desc": "Guida il furgone e prendi i pacchi. Evita i sacchi della spazzatura.", "script": "res://scripts/minigames/mg_catch.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0,
-		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
+		"desc": "Clic su un incrocio per cambiare il suo semaforo. Non fermare l'ambulanza.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
 		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0,
@@ -441,8 +441,18 @@ const CATCH_HARD_SPEED_MULT := 1.4     # con tutti i quartieri cade tutto 1,4 vo
 const CATCH_VAN_SPEED := 1100.0        # pixel al secondo del furgone
 # Traffico
 const TRAFFIC_DURATION := 30.0
-const TRAFFIC_TARGET := 20          # auto passate per il premio pieno
-const TRAFFIC_CRASH_PENALTY := 3    # ogni scontro vale come 3 auto in meno
+const TRAFFIC_TARGET := 25             # punti per il premio pieno (1 punto per auto passata)
+const TRAFFIC_CRASH_PENALTY := 3       # punti tolti per ogni scontro
+const TRAFFIC_LIVES := 3               # code arrivate al bordo prima che la partita finisca
+const TRAFFIC_SPAWN_EVERY := 0.8       # secondi tra un'auto e l'altra (in media)
+const TRAFFIC_SPEED := 170.0           # pixel al secondo
+const TRAFFIC_STRAIGHT_CHANCE := 0.5   # probabilità di andare dritto (il resto metà destra, metà sinistra)
+const TRAFFIC_RUSH_START := 0.75       # l'ora di punta comincia a 3/4 della partita
+const TRAFFIC_RUSH_MULT := 0.5         # nell'ora di punta le auto arrivano il doppio più spesso
+const TRAFFIC_AMBULANCE_CHANCE := 0.08 # probabilità che un'auto nuova sia un'ambulanza
+const TRAFFIC_AMBULANCE_PENALTY := 3   # punti tolti ogni volta che l'ambulanza si ferma
+const TRAFFIC_AMBULANCE_BONUS := 3     # punti per un'ambulanza che esce dallo schermo
+const TRAFFIC_HARD_MULT := 0.7         # con tutti i quartieri le auto arrivano x0.7 del tempo
 # Tubi
 const PIPES_SIZE := 5
 const PIPES_TARGETS := 3
