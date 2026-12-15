@@ -57,7 +57,7 @@ func _init() -> void:
 func _maybe_prestige(t: float) -> void:
 	var stalled := _rate_10min_ago > 0.0 and eco.coins_rate < _rate_10min_ago * (1.0 + PRESTIGE_STALL)
 	_rate_10min_ago = eco.coins_rate
-	if eco.districts.size() < B.PRESTIGE_UNLOCK_DISTRICTS or not stalled:
+	if not eco.prestige_ready() or not stalled:
 		return
 	var gain := B.prestige_gain(eco.coins_total)
 	print("[%s] PRESTIGE città %d dopo %s: monete totali %s, monete/s %.1f, +%d punti" % [
