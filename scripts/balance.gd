@@ -277,9 +277,6 @@ const EVENT_RETRY := 10.0              # se in città non c'è un posto adatto, 
 const MINIGAME_DURATION := 30.0        # secondi di una partita
 const MINIGAME_TARGET_SCORE := 25      # pacchi presi per avere il premio massimo
 const MINIGAME_MAX_MINUTES := 5.0      # premio massimo = 5 minuti di produzione attuale
-const MINIGAME_SPAWN_EVERY := 0.7      # secondi tra un pacco e l'altro
-const MINIGAME_FALL_SPEED := 220.0     # pixel al secondo
-const MINIGAME_HIT_MARGIN := 20.0      # pixel intorno al pacco che contano ancora come presa
 
 # --- Grafica -------------------------------------------------------------
 const CARS_PER_ROAD := 0.3     # macchine per lotto di strada collegato
@@ -397,7 +394,7 @@ static func tree_cost(node: String, current_level: int) -> int:
 # Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0,
-		"desc": "Prendi i pacchi che cadono dai camion.", "script": "res://scripts/minigames/mg_catch.gd"},
+		"desc": "Guida il furgone e prendi i pacchi. Evita i sacchi della spazzatura.", "script": "res://scripts/minigames/mg_catch.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0,
 		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
@@ -428,6 +425,20 @@ const MINIGAME_SPOTS := {
 }
 const MINIGAME_ORDER := ["pacchi", "traffico", "tubi", "blackout", "mercato", "piano", "drone", "bici"]
 
+# Raccolta veloce: furgoncino che prende i pacchi
+const CATCH_DURATION := 30.0
+const CATCH_TARGET := 60               # punti per il premio pieno
+const CATCH_POINTS := 1                # punti di un pacco normale (il fragile vale il doppio)
+const CATCH_FRAGILE_CHANCE := 0.2      # probabilità che un oggetto sia un pacco fragile
+const CATCH_TRASH_CHANCE := 0.15       # probabilità di un sacco della spazzatura (città piccola)
+const CATCH_TRASH_CHANCE_HARD := 0.25  # ... con tutti i quartieri
+const CATCH_TRASH_PENALTY := 3         # punti tolti prendendo un sacco
+const CATCH_STREAK_STEP := 5           # prese di fila per salire di moltiplicatore
+const CATCH_MULT_MAX := 3
+const CATCH_SPAWN_EVERY := 0.6         # secondi tra un oggetto e l'altro (scende fino al 60% a fine partita)
+const CATCH_FALL_SPEED := 260.0        # pixel al secondo (sale del 30% a fine partita)
+const CATCH_HARD_SPEED_MULT := 1.4     # con tutti i quartieri cade tutto 1,4 volte più veloce
+const CATCH_VAN_SPEED := 1100.0        # pixel al secondo del furgone
 # Traffico
 const TRAFFIC_DURATION := 30.0
 const TRAFFIC_TARGET := 20          # auto passate per il premio pieno
