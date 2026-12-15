@@ -5,6 +5,7 @@ extends Node3D
 const CameraRig = preload("res://scripts/camera_rig.gd")
 const CityView = preload("res://scripts/city_view.gd")
 const Hud = preload("res://scripts/hud.gd")
+const DayNight = preload("res://scripts/day_night.gd")
 
 
 func _ready() -> void:
@@ -41,6 +42,12 @@ func _ready() -> void:
 	city.env = env
 	city.sun = sun
 	add_child(city)
+
+	# ciclo giorno/notte (dopo la città, che decide i colori di giorno)
+	var dn := DayNight.new()
+	dn.env = env
+	dn.sun = sun
+	add_child(dn)
 
 	var hud := Hud.new()
 	hud.city = city

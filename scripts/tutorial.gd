@@ -74,7 +74,7 @@ func _show() -> void:
 	_next.visible = s[2] == ""
 	_next.text = tr("Fine") if Game.tutorial_step == STEPS.size() - 1 else tr("Avanti")
 	# centrato sotto la barra in alto
-	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 92)
+	position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, 52)
 
 
 func _process(_delta: float) -> void:

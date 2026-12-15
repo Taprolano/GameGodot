@@ -28,6 +28,13 @@ const ENTRANCE := Vector2i(0, 4)
 const ENTRANCE_ENERGY := 30.0
 const ENTRANCE_ENERGY_RADIUS := 5
 
+# --- Data in gioco e ciclo giorno/notte -----------------------------------
+# Un giorno in città dura DAY_SECONDS secondi di gioco; ogni città nuova parte dal
+# 1 gennaio 2000 alle 7 del mattino (solo grafica: non cambia le regole).
+const DAY_SECONDS := 300.0
+const DAY_START := 7.0 / 24.0
+const START_UNIX := 946684800   # 1 gennaio 2000, 00:00 UTC
+
 # --- Economia di base ----------------------------------------------------
 const START_COINS := 100.0
 const TAX_PER_CITIZEN := 0.1   # monete al secondo per ogni abitante
