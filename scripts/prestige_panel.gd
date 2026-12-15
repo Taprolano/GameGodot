@@ -6,7 +6,8 @@ const B = preload("res://scripts/balance.gd")
 
 var _points_chip: PanelContainer
 var _found_label: Label
-var _region_buttons := {}   # regione -> Button
+var _region_buttons := {}
+var _region_desc := {}   # regione -> Button
 var _tree_rows := {}        # nodo -> {"name", "level", "effect", "button", "max"}
 
 
@@ -83,6 +84,7 @@ func _ready() -> void:
 		tv.add_child(dl)
 		grid.add_child(b)
 		_region_buttons[r] = b
+		_region_desc[r] = dl
 
 	cols.add_child(VSeparator.new())
 
@@ -146,10 +148,12 @@ func _refresh() -> void:
 	if Game.prestige_available():
 		_found_label.text = tr("Fondando ora guadagni %d punti prestigio.\n(I punti crescono con le monete guadagnate in questa città: %s)") % [gain, Game.fmt(Game.eco.coins_total)]
 	else:
-		_found_label.text = tr("Disponibile quando hai comprato %d quartieri (ora ne hai %d).\nPunti che guadagneresti adesso: %d") % [
-			B.PRESTIGE_UNLOCK_DISTRICTS, Game.eco.districts.size(), gain]
+		_found_label.text = tr("Disponibile quando hai comprato tutti i %d quartieri della regione (ora ne hai %d).\nPunti che guadagneresti adesso: %d") % [
+			Game.eco.districts_total(), Game.eco.districts.size(), gain]
 	for r in _region_buttons:
-		_region_buttons[r].disabled = not Game.prestige_available()
+		var open := Game.region_open(r)
+		_region_buttons[r].disabled = not Game.prestige_available() or not open
+		(_region_desc[r] as Label).text = tr(B.REGIONS[r]["desc"]) if open else tr("Si sblocca dalla città n. %d") % B.REGIONS[r]["city"]
 	Ui.set_chip_text(_points_chip, tr("Punti prestigio: %d") % Game.prestige_points)
 	_points_chip.tooltip_text = tr("Punti prestigio: %d     Città fondate: %d     Regione attuale: %s") % [
 		Game.prestige_points, Game.city_number, tr(B.REGIONS[Game.region]["name"])]
@@ -166,7 +170,10 @@ func _refresh() -> void:
 		var maxed: bool = lvl >= d["max"]
 		btn.visible = not maxed
 		(row["max"] as Control).visible = maxed
-		if not maxed:
+		if not Game.tree_open(node):
+			btn.text = tr("Dalla città n. %d") % d["city"]
+			btn.disabled = true
+		elif not maxed:
 			var c := B.tree_cost(node, lvl)
 			btn.text = tr("Compra: %d punti") % c
 			btn.disabled = Game.prestige_points < c

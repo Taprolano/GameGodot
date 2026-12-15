@@ -14,6 +14,7 @@ var play_time := 0.0        # secondi di gioco
 var buildings := {}         # Vector2i -> {"type": String, "level": int}
 var districts := {}         # Vector2i -> true (quartieri comprati)
 var spec_nodes := {}        # nodi di specializzazione comprati in questa città: id -> true
+var spec_start := -1.0      # monete totali quando si sono aperte le specializzazioni (-1 = non ancora)
 var branches := {}          # tipo di edificio -> [gradi ramo 1, ramo 2, ramo 3] (valgono per tutti gli edifici del tipo)
 var legacy_refund := Vector2.ZERO   # rimborso dei vecchi livelli trovati nel salvataggio (lo mostra game.gd)
 
@@ -27,6 +28,9 @@ var mods := {
 	"entrance_energy": 0.0,  # si somma all'energia dell'ingresso
 	"start_coins": 0.0,      # monete in più all'inizio
 	"blocked": [],           # quartieri che non esistono in questa regione
+	"no_competition": false, # regola della regione: i negozi non si fanno concorrenza
+	"cluster_mult": 1.0,     # regola della regione: moltiplica il bonus zona industriale
+	"group_size": B.GROUP_SIZE,  # regola della regione: edifici uguali che servono per un isolato
 }
 
 # --- Valori calcolati (non salvati) ---
@@ -60,6 +64,7 @@ func reset() -> void:
 	buildings = {B.ENTRANCE: {"type": "strada", "level": 1}}
 	districts = {Vector2i(0, 0): true}
 	spec_nodes = {}
+	spec_start = -1.0
 	branches = {}
 	recompute()
 
@@ -108,8 +113,24 @@ func buy_district(d: Vector2i) -> String:
 		return tr("Servono %d materiali") % ceili(c)
 	materials -= c
 	districts[d] = true
+	if spec_start < 0.0 and spec_open():
+		spec_start = coins_total
 	recompute()
 	return ""
+
+
+## Quartieri che esistono in questa regione (4, in Montagna 3)
+func districts_total() -> int:
+	var n := 0
+	for d in B.DISTRICT_COSTS:
+		if district_exists(d):
+			n += 1
+	return n
+
+
+## Il prestige si sblocca quando hai comprato tutti i quartieri della regione
+func prestige_ready() -> bool:
+	return districts.size() >= districts_total()
 
 
 func type_at(pos: Vector2i) -> String:
@@ -140,7 +161,7 @@ func spec_open() -> bool:
 
 
 func spec_points_left() -> int:
-	return B.spec_points_earned(coins_total) - spec_nodes.size()
+	return maxi(0, B.spec_points_earned(coins_total, spec_start) - spec_nodes.size())
 
 
 ## Alberi in cui hai comprato almeno un nodo
@@ -450,7 +471,7 @@ func _compute_groups() -> void:
 
 
 func _group_mult(pos: Vector2i) -> float:
-	return 1.0 + B.GROUP_BONUS if group_size.get(pos, 1) >= B.GROUP_SIZE else 1.0
+	return 1.0 + B.GROUP_BONUS if group_size.get(pos, 1) >= mods.get("group_size", B.GROUP_SIZE) else 1.0
 
 
 func _customers(pos: Vector2i, max_steps: int) -> int:
@@ -629,7 +650,9 @@ func recompute() -> void:
 
 	# 5) produzione
 	var prod: float = mods["prod"] * (1.0 + spec_value("prod"))
-	coins_rate = citizens * B.TAX_PER_CITIZEN * (1.0 + spec_value("tax") + bval("casa", "tax")) * hm * prod
+	# case felici: con "happy_tax" (specializzazione ecologica) pagano più tasse sopra felicità 50
+	var happy_tax := 1.0 + spec_value("happy_tax") * maxf(0.0, (happiness - 50.0) / 50.0)
+	coins_rate = citizens * B.TAX_PER_CITIZEN * (1.0 + spec_value("tax") + bval("casa", "tax")) * happy_tax * hm * prod
 	materials_rate = 0.0
 	for pos in active:
 		var b: Dictionary = buildings[pos]
@@ -654,7 +677,7 @@ func recompute() -> void:
 					var o: Vector2i = pos + Vector2i(dx, dy)
 					if o != pos and active.has(o) and buildings[o]["type"] == b["type"]:
 						rivals += 1
-			if rivals > 0 and d["competition_malus"] - bval(t, "competition_less") > 0.0001:
+			if rivals > 0 and not mods.get("no_competition", false) and d["competition_malus"] - bval(t, "competition_less") > 0.0001:
 				var cm: float = maxf(0.0, d["competition_malus"] - bval(t, "competition_less"))
 				var rf: float = maxf(d["competition_min"], 1.0 - cm * rivals)
 				f *= rf
@@ -676,7 +699,7 @@ func recompute() -> void:
 					if o != pos and active.has(o) and buildings[o]["type"] == b["type"]:
 						mates += 1
 			if mates > 0:
-				var mf: float = 1.0 + (d["cluster_bonus"] + spec_value("cluster") + bval(t, "cluster")) * mates
+				var mf: float = 1.0 + (d["cluster_bonus"] + spec_value("cluster") + bval(t, "cluster")) * mods.get("cluster_mult", 1.0) * mates
 				f *= mf
 				notes.append(tr("%s: zona industriale (%d vicine)") % [_pct(mf), mates])
 			var v: float = d["materials"] * (1.0 + bval(t, "materials")) * gm * f * wm * pm * hm * prod * mods["materials"] * (1.0 + spec_value("materials"))
@@ -697,6 +720,15 @@ func recompute() -> void:
 				var vc: float = vis * hm * prod
 				coins_rate += vc
 				notes.append(tr("+%.1f monete/s dai visitatori") % vc)
+
+	# energia in avanzo venduta (ramo "Energia in vendita" della centrale)
+	var sell := bval("centrale", "surplus_coins")
+	if sell > 0.0 and count_of("centrale") > 0 and energy_prod > energy_use:
+		var sc: float = (energy_prod - energy_use) / 10.0 * sell * hm * prod
+		coins_rate += sc
+		for pos in active:
+			if buildings[pos]["type"] == "centrale":
+				building_notes[pos].append(tr("+%.1f monete/s in tutto dall'energia in avanzo venduta") % sc)
 
 	# 6) edifici non collegati
 	for pos in buildings:
@@ -780,7 +812,7 @@ func to_dict() -> Dictionary:
 		"version": B.SAVE_VERSION,
 		"coins": coins, "materials": materials, "coins_total": coins_total,
 		"play_time": play_time, "buildings": bl, "districts": dl,
-		"spec": spec_nodes.keys(),
+		"spec": spec_nodes.keys(), "spec_start": spec_start,
 		"branches": branches,
 	}
 
@@ -826,5 +858,7 @@ func from_dict(data: Dictionary) -> bool:
 	for id in data.get("spec", []):
 		if B.SPEC_NODES.has(id):
 			spec_nodes[id] = true
+	# salvataggi di prima: i punti si contano da adesso
+	spec_start = float(data.get("spec_start", coins_total if spec_open() else -1.0))
 	recompute()
 	return true

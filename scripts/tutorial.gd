@@ -20,7 +20,7 @@ const STEPS := [
 	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la fabbrica (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti.", ""],
 	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
 	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto: cliccalo prima che sparisca per giocare un minigioco e avere minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate.", ""],
-	["Il prestige", "Quando hai comprato 3 quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],
+	["Il prestige", "Quando hai comprato tutti i quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],
 ]
 
 var _title: Label

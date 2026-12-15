@@ -239,7 +239,7 @@ def centrale(r, b, br=frozenset()):
         cyl(b, tx, ty, 6.2, 6.5, 1.45, 1.48, band, 16)
         cyl(b, tx, ty, 6.8, 6.95, 1.3, 1.3, DARK, 16)
         steam(b, tx, ty, 6.9, 1.2)
-    if 1 in br:   # Rete più lunga: traliccio dell'alta tensione
+    if 1 in br:   # Energia in vendita: traliccio dell'alta tensione
         ag.pylon(b, -5.0, 6.6, 11.0, s=0.8)
     if 2 in br:   # Filtri: cappe filtranti sul camino e sulla sala, alberi
         for z in (4.0, 8.0):
