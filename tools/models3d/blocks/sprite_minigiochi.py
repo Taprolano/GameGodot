@@ -211,10 +211,11 @@ def garbage(b):
 
 def road_side(b):
     """Pezzo di strada visto di lato, ripetibile in orizzontale (largo 2, alto 0.5)."""
-    b.box(-1, -1, 0, 1, 1, 0.3, (0.50, 0.46, 0.42))
-    b.box(-1, -1, 0.3, 1, 1, 0.42, ASPHALT)
-    b.box(-1, -1.02, 0.34, -0.5, -1.0, 0.38, WHITE)
-    b.box(0.0, -1.02, 0.34, 0.5, -1.0, 0.38, WHITE)
+    b.box(-1, -1, 0, 1, 1, 0.08, (0.50, 0.46, 0.42))
+    b.box(-1, -1, 0.08, 1, 1, 0.42, ASPHALT)
+    b.box(-1, -1.02, 0.36, 1, -1.0, 0.42, SIDEWALK)                 # bordo del marciapiede
+    b.box(-0.8, -1.02, 0.22, -0.3, -1.0, 0.27, WHITE)               # mezzeria
+    b.box(0.2, -1.02, 0.22, 0.7, -1.0, 0.27, WHITE)
 
 
 # nome -> (funzione, vista, misura nel gioco in pixel)
