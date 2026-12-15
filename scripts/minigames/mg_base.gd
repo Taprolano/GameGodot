@@ -77,7 +77,7 @@ func _ready() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	bar.add_child(h)
-	var left := Ui.icon_row(Ui.MINIGAME_ICON.get(game_id, "mg_wheel"), tr(B.MINIGAMES[game_id]["name"]) if B.MINIGAMES.has(game_id) else "", "SectionLabel", 40, 14)
+	var left := Ui.icon_row(Ui.MINIGAME_ICON.get(game_id, "mg_catch"), tr(B.MINIGAMES[game_id]["name"]) if B.MINIGAMES.has(game_id) else "", "SectionLabel", 40, 14)
 	left.custom_minimum_size.x = 360
 	h.add_child(left)
 	_title = left.get_child(1)
@@ -191,14 +191,6 @@ func finish() -> void:
 	running = false
 	var text: String = Game.finish_minigame(game_id, clampf(_result(), 0.0, 1.0), _result_text())
 	_show_result(text)
-
-
-## Per i minigiochi che danno un bonus a tempo invece dei minuti di produzione
-func finish_boost(mult: float, minutes: float, line: String) -> void:
-	if not running:
-		return
-	running = false
-	_show_result(Game.finish_minigame_boost(game_id, mult, minutes, line))
 
 
 func _show_result(text: String) -> void:

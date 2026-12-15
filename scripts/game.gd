@@ -21,8 +21,6 @@ var event_wait := B.EVENT_WAIT_MIN   # secondi al prossimo evento
 var minigame_records := {}    # minigioco -> miglior risultato (0-1)
 var minigames_unlocked := []  # minigiochi sbloccati (restano dopo il prestige)
 var minigame_active := false
-var boost_mult := 1.0         # bonus a tempo della Lotteria
-var boost_left := 0.0         # secondi di gioco rimasti del bonus
 var pending_message := ""  # messaggio di bentornato
 
 # --- Meta: resta dopo il prestige ---
@@ -49,13 +47,6 @@ func _process(delta: float) -> void:
 	eco.tick(dt)
 	_check_minigame_unlocks()
 	_update_event(dt)
-	if boost_left > 0.0:
-		boost_left -= dt
-		if boost_left <= 0.0:
-			boost_left = 0.0
-			boost_mult = 1.0
-			apply_mods()
-			notify.emit(tr("Il bonus della lotteria è finito"))
 	_objective_timer += delta
 	if _objective_timer >= 1.0:
 		_objective_timer = 0.0
@@ -264,26 +255,11 @@ func finish_minigame(id: String, result: float, line: String) -> String:
 		line, roundi(result * 100), minutes, fmt(c), fmt(m), record]
 
 
-func finish_minigame_boost(id: String, mult: float, minutes: float, line: String) -> String:
-	# premio = produzione moltiplicata per un po' (se c'è già un bonus, tiene il più forte)
-	minigame_active = false
-	obj.minigames_played += 1
-	minutes *= 1.0 + tree_value("minigiochi") / 100.0 + eco.spec_value("minigame")
-	if mult >= boost_mult:
-		boost_mult = mult
-		boost_left = maxf(boost_left, minutes * 60.0)
-	apply_mods()
-	_record(id, mult / 3.0)
-	save_game()
-	return tr("%s\nProduzione x%.1f per %.0f minuti") % [line, mult, minutes]
-
-
 # ---------------------------------------------------------------- salvataggio e offline
 func save_game() -> void:
 	var data := eco.to_dict()
 	data["event"] = {} if event.is_empty() else {"id": event["id"], "x": event["pos"].x, "y": event["pos"].y, "left": event["left"]}
 	data["event_wait"] = event_wait
-	data["boost"] = [boost_mult, boost_left]
 	data["meta"] = {
 		"prestige_points": prestige_points, "prestige_levels": prestige_levels,
 		"city_number": city_number, "region": region,
@@ -327,12 +303,10 @@ func load_game() -> void:
 	minigame_records = {}
 	var rec: Dictionary = meta.get("minigame_records", {})
 	for id in rec:
-		minigame_records[id] = float(rec[id])
+		if B.MINIGAMES.has(id):
+			minigame_records[id] = float(rec[id])
 	obj.from_dict(meta.get("objectives", {}))
 	tutorial_step = int(meta.get("tutorial_step", 0))
-	var bo: Array = data.get("boost", [1.0, 0.0])
-	boost_mult = float(bo[0])
-	boost_left = float(bo[1])
 	apply_mods()
 	if not eco.from_dict(data):
 		pending_message = tr("Il salvataggio era di una versione vecchia del prototipo: si riparte da zero")
@@ -376,8 +350,6 @@ func reset_game() -> void:
 	minigames_unlocked = []
 	minigame_records = {}
 	obj = Objectives.new()
-	boost_mult = 1.0
-	boost_left = 0.0
 	apply_mods()
 	eco.reset()
 	event = {}
@@ -402,7 +374,7 @@ func apply_mods() -> void:
 	# traduce albero e regione nei modificatori dell'economia
 	var r: Dictionary = B.REGIONS[region]
 	eco.mods = {
-		"prod": (1.0 + tree_value("produzione") / 100.0) * boost_mult * obj.achievement_mult(),
+		"prod": (1.0 + tree_value("produzione") / 100.0) * obj.achievement_mult(),
 		"cost": maxf(0.1, 1.0 - tree_value("costi") / 100.0),
 		"materials": r["materials"] * (1.0 + tree_value("materiali") / 100.0),
 		"shop": r["shop"],

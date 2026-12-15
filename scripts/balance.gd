@@ -394,13 +394,10 @@ static func tree_cost(node: String, current_level: int) -> int:
 # ===== Minigiochi =========================================================
 # Si sbloccano uno alla volta quando le monete guadagnate (nella città attuale)
 # superano "unlock"; una volta sbloccati restano anche dopo il prestige.
-# Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1),
-# tranne la Lotteria che dà un bonus a tempo.
+# Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0,
 		"desc": "Prendi i pacchi che cadono dai camion.", "script": "res://scripts/minigames/mg_catch.gd"},
-	"ruota": {"name": "Ruota della fiera", "kind": "Fortuna", "unlock": 8000.0,
-		"desc": "Gira la ruota: ogni spicchio ha un premio diverso.", "script": "res://scripts/minigames/mg_wheel.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0,
 		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
@@ -411,8 +408,6 @@ const MINIGAMES := {
 		"desc": "Scambia merci vicine per allinearne tre uguali.", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0,
 		"desc": "Incastra le forme degli edifici nella griglia senza lasciare buchi.", "script": "res://scripts/minigames/mg_plan.gd"},
-	"lotteria": {"name": "Lotteria cittadina", "kind": "Fortuna", "unlock": 800000.0,
-		"desc": "Gratta le caselle: tre simboli uguali danno un bonus a tempo.", "script": "res://scripts/minigames/mg_lottery.gd"},
 	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0,
 		"desc": "Trova le differenze tra due foto del tuo quartiere.", "script": "res://scripts/minigames/mg_drone.gd"},
 	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0,
@@ -423,20 +418,16 @@ const MINIGAMES := {
 # Se in città non c'è nessuno di questi, il minigioco non esce finché non ci sarà.
 const MINIGAME_SPOTS := {
 	"pacchi": ["negozio"],
-	"ruota": ["parco", "piazza", "negozio"],
 	"traffico": ["incrocio", "strada"],
 	"tubi": ["torre_acqua", "casa"],
 	"blackout": ["centrale", "raffineria", "campo_solare"],
 	"mercato": ["piazza", "negozio"],
 	"piano": ["casa"],
-	"lotteria": ["negozio"],
 	"drone": ["belvedere", "parco", "casa"],
 	"bici": ["casa"],
 }
-const MINIGAME_ORDER := ["pacchi", "ruota", "traffico", "tubi", "blackout", "mercato", "piano", "lotteria", "drone", "bici"]
+const MINIGAME_ORDER := ["pacchi", "traffico", "tubi", "blackout", "mercato", "piano", "drone", "bici"]
 
-# Ruota della fiera: risultato (0-1) di ogni spicchio
-const WHEEL_PRIZES := [0.2, 0.5, 0.3, 1.0, 0.2, 0.6, 0.4, 0.8]
 # Traffico
 const TRAFFIC_DURATION := 30.0
 const TRAFFIC_TARGET := 20          # auto passate per il premio pieno
@@ -457,13 +448,6 @@ const MARKET_TARGET := 60           # merci tolte per il premio pieno
 # Piano del quartiere
 const PLAN_SIZE := 6
 const PLAN_DURATION := 60.0
-# Lotteria: simbolo -> [moltiplicatore produzione, minuti]
-const LOTTERY_PRIZES := {
-	"Moneta": [1.5, 5.0],
-	"Casa": [2.0, 5.0],
-	"Stella": [2.0, 10.0],
-	"Corona": [3.0, 10.0],
-}
 # Foto dal drone
 const DRONE_DIFFERENCES := 5
 const DRONE_DURATION := 45.0
