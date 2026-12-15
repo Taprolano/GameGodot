@@ -218,6 +218,95 @@ def road_side(b):
     b.box(0.2, -1.02, 0.22, 0.7, -1.0, 0.27, WHITE)
 
 
+# --- Traffico (vista dall'alto, muso verso +X = destra dell'immagine) ------------------------
+CAR_COLORS = {"rossa": (0.90, 0.30, 0.28), "blu": (0.28, 0.52, 0.88), "gialla": (0.98, 0.80, 0.24),
+              "verde": (0.36, 0.74, 0.42), "viola": (0.66, 0.50, 0.90)}
+
+
+def car_top(b, col, roof=None, ambulance=False, wrecked=False):
+    L, W = 1.0, 0.52
+    for x in (-0.6, 0.6):
+        for y in (-W - 0.02, W - 0.06):
+            b.box(x - 0.2, y, 0.0, x + 0.2, y + 0.08, 0.28, (0.16, 0.16, 0.18))
+    b.box(-L, -W, 0.12, L, W, 0.5, col)
+    b.box(-L - 0.03, -W + 0.08, 0.12, -L, W - 0.08, 0.3, (0.78, 0.80, 0.84))      # paraurti
+    b.box(L, -W + 0.08, 0.12, L + 0.03, W - 0.08, 0.3, (0.78, 0.80, 0.84))
+    r = roof or tuple(c * 0.85 for c in col)
+    b.box(-0.55, -W + 0.06, 0.5, 0.35, W - 0.06, 0.82, r)                        # abitacolo
+    b.poly([(0.35, -W + 0.08, 0.82), (0.35, W - 0.08, 0.82), (0.62, -W + 0.08, 0.5), (0.62, W - 0.08, 0.5),
+            (0.35, -W + 0.08, 0.5), (0.35, W - 0.08, 0.5)], GLASS)                # parabrezza davanti
+    b.box(-0.68, -W + 0.1, 0.5, -0.55, W - 0.1, 0.75, (0.40, 0.56, 0.72))        # lunotto
+    for y in (-W + 0.1, W - 0.25):
+        b.box(L - 0.02, y, 0.3, L + 0.04, y + 0.15, 0.42, YELLOW)                 # fari
+    if ambulance:
+        b.box(-L + 0.05, -W - 0.005, 0.25, L - 0.05, W + 0.005, 0.33, RED)        # fascia rossa
+        b.box(-0.1, -0.1, 0.82, 0.1, 0.1, 0.86, RED)                              # croce
+        b.box(-0.25, -0.035, 0.82, 0.25, 0.035, 0.86, RED)
+        b.box(-0.035, -0.25, 0.82, 0.035, 0.25, 0.86, RED)
+        b.box(0.12, -0.32, 0.82, 0.3, -0.06, 0.94, (0.20, 0.50, 0.95))            # lampeggiante
+        b.box(0.12, 0.06, 0.82, 0.3, 0.32, 0.94, RED)
+    if wrecked:
+        b.poly([(0.6, -W, 0.5), (1.0, -W, 0.5), (0.9, 0.0, 0.62), (0.6, 0.1, 0.55),
+                (0.6, -W, 0.4), (1.0, -W, 0.4)], tuple(c * 0.6 for c in col))     # cofano piegato
+        for i, (x, y, rr) in enumerate(((0.5, 0.1, 0.32), (0.2, -0.1, 0.26), (0.75, -0.2, 0.22))):
+            sphere(b, (x, y, 1.0 + i * 0.15), rr, SMOKE if i else (0.55, 0.55, 0.6))
+        prism(b, [(0.85, 0.55), (1.05, 0.55), (0.95, 0.75)], -0.3, -0.25, ORANGE)
+
+
+def tow_truck(b):
+    b.box(-1.6, -0.6, 0.12, 1.6, 0.6, 0.45, (0.30, 0.32, 0.38))
+    for x in (-1.1, -0.4, 1.1):
+        for y in (-0.66, 0.58):
+            b.box(x - 0.22, y, 0.0, x + 0.22, y + 0.08, 0.3, (0.16, 0.16, 0.18))
+    b.box(0.5, -0.58, 0.45, 1.6, 0.58, 1.05, ORANGE)                              # cabina davanti (+x)
+    b.poly([(1.35, -0.5, 1.05), (1.35, 0.5, 1.05), (1.6, -0.5, 0.7), (1.6, 0.5, 0.7),
+            (1.35, -0.5, 0.7), (1.35, 0.5, 0.7)], GLASS)
+    b.box(0.8, -0.2, 1.05, 1.1, 0.2, 1.15, YELLOW)                                # lampeggiante
+    b.box(-1.6, -0.55, 0.45, 0.45, 0.55, 0.55, (0.86, 0.56, 0.22))               # pianale
+    b.box(-0.4, -0.1, 0.55, 0.3, 0.1, 1.0, (0.40, 0.42, 0.48))                    # gru
+    b.box(-1.5, -0.08, 0.9, 0.0, 0.08, 1.0, (0.40, 0.42, 0.48))
+    b.box(-1.55, -0.04, 0.5, -1.5, 0.04, 0.95, DARK)
+    b.box(-1.65, -0.15, 0.4, -1.5, 0.15, 0.5, DARK)                               # gancio
+
+
+def arrow(b, kind):
+    """Freccia di svolta bianca su una piastrina, nel verso di marcia (+X).
+    destra = verso il basso dell'immagine (svolta in senso orario)."""
+    col = WHITE
+    # pezzi ad altezze un po' diverse: dove si sovrappongono non devono avere facce allo stesso livello
+    if kind == "dritto":
+        b.box(-0.6, -0.12, 0.0, 0.2, 0.12, 0.12, col)
+        b.poly([(0.15, -0.38, 0.0), (0.65, 0.0, 0.0), (0.15, 0.38, 0.0), (0.15, -0.38, 0.14), (0.65, 0.0, 0.14),
+                (0.15, 0.38, 0.14)], col)
+    else:
+        s = -1 if kind == "destra" else 1
+        b.box(-0.6, -0.12, 0.0, 0.12, 0.12, 0.12, col)
+        b.box(-0.12, min(-0.12 * s, s * 0.3), 0.0, 0.12, max(-0.12 * s, s * 0.3), 0.13, col)
+        b.poly([(-0.38, s * 0.25, 0.0), (0.38, s * 0.25, 0.0), (0.0, s * 0.72, 0.0),
+                (-0.38, s * 0.25, 0.14), (0.38, s * 0.25, 0.14), (0.0, s * 0.72, 0.14)], col)
+
+
+def traffic_light_top(b, vertical_green):
+    """Semaforo d'angolo: luce in alto per le auto verticali, in basso per le orizzontali."""
+    b.box(-0.5, -1.0, 0, 0.5, 1.0, 0.35, (0.24, 0.26, 0.30))
+    b.box(-0.42, -0.92, 0.35, 0.42, 0.92, 0.4, (0.32, 0.34, 0.40))
+    for y, green in ((0.45, vertical_green), (-0.45, not vertical_green)):
+        col = GREEN if green else RED
+        cyl(b, 0, y, 0.35, 0.5, 0.33, 0.33, (0.18, 0.18, 0.2), 20)
+        cyl(b, 0, y, 0.5, 0.56, 0.27, 0.27, col, 20)
+        b.box(-0.36, y + 0.3, 0.5, 0.36, y + 0.4, 0.62, (0.18, 0.18, 0.2))         # visiera
+
+
+def road_tile(b, cross):
+    b.box(-1, -1, 0, 1, 1, 0.1, ASPHALT)
+    if cross:
+        return
+    x = -0.9
+    while x < 0.9:
+        b.box(x, -0.04, 0.1, x + 0.35, 0.04, 0.12, WHITE)
+        x += 0.6
+
+
 # nome -> (funzione, vista, misura nel gioco in pixel)
 SPRITES = {
     "blackout/centrale": (lambda b: plant(b), "top", (200, 150)),
@@ -238,9 +327,20 @@ SPRITES.update({
     "catch/pacco_fragile": (lambda b: package(b, True), "side", (64, 52)),
     "catch/sacco_spazzatura": (garbage, "side", (64, 52)),
     "catch/strada": (road_side, "side_flat", (128, 32)),
+    "traffic/ambulanza": (lambda b: car_top(b, WHITE, ambulance=True), "down", (46, 26)),
+    "traffic/auto_incidentata": (lambda b: car_top(b, (0.62, 0.62, 0.66), wrecked=True), "down", (46, 26)),
+    "traffic/carro_attrezzi": (tow_truck, "down", (82, 36)),
+    "traffic/semaforo_verticale_verde": (lambda b: traffic_light_top(b, True), "down", (30, 56)),
+    "traffic/semaforo_orizzontale_verde": (lambda b: traffic_light_top(b, False), "down", (30, 56)),
+    "traffic/strada": (lambda b: road_tile(b, False), "down_flat", (80, 80)),
+    "traffic/incrocio": (lambda b: road_tile(b, True), "down_flat", (80, 80)),
 })
+for _c, _rgb in CAR_COLORS.items():
+    SPRITES["traffic/auto_%s" % _c] = ((lambda c: lambda b: car_top(b, c))(_rgb), "down", (46, 26))
+for _a in ("dritto", "destra", "sinistra"):
+    SPRITES["traffic/freccia_%s" % _a] = ((lambda a: lambda b: arrow(b, a))(_a), "down", (26, 26))
 
-VIEWS = {"top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
+VIEWS = {"down": (89.9, 0), "down_flat": (89.9, 0), "top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
 
 
 def setup(view, size):
@@ -316,7 +416,7 @@ def main():
         fn(b)
         ob = b.finish(name.split("/")[-1])
         co = setup(view, size)
-        flat = view == "side_flat"
+        flat = view in ("side_flat", "down_flat")
         frame(co, ob, size, 1.0 if flat else 1.12)
         path = "%s/%s.png" % (out, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
