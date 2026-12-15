@@ -20,15 +20,17 @@ import bmesh
 from mathutils import Matrix, Vector
 
 # --- tavolozza: colori "normali", niente neon -------------------------------
-WALLS = [(0.90, 0.85, 0.74), (0.93, 0.92, 0.88), (0.84, 0.70, 0.54), (0.74, 0.81, 0.88),
-         (0.88, 0.76, 0.60), (0.74, 0.80, 0.68), (0.88, 0.72, 0.68)]
-ROOFS = [(0.72, 0.32, 0.24), (0.48, 0.30, 0.24), (0.36, 0.40, 0.48), (0.58, 0.24, 0.22),
-         (0.32, 0.34, 0.38), (0.30, 0.48, 0.42)]
+# Mauro 15 dic: "un po' di colore in piu'" -> muri pastello decisi, niente bianco
+WALLS = [(0.96, 0.80, 0.50), (0.60, 0.78, 0.92), (0.95, 0.64, 0.54), (0.68, 0.84, 0.58),
+         (0.98, 0.88, 0.62), (0.84, 0.60, 0.46), (0.78, 0.68, 0.90), (0.56, 0.82, 0.78)]
+ROOFS = [(0.82, 0.30, 0.22), (0.24, 0.38, 0.64), (0.18, 0.54, 0.52), (0.56, 0.30, 0.20),
+         (0.36, 0.38, 0.46), (0.30, 0.54, 0.28), (0.62, 0.22, 0.34)]
 TRIMS = [(0.97, 0.97, 0.95), (0.44, 0.32, 0.24), (0.34, 0.38, 0.46)]
 BAND = (0.36, 0.38, 0.46)      # fascia alla base e tra i piani, uguale per tutte (come un kit)
 BUSHES = [(0.36, 0.60, 0.30), (0.28, 0.50, 0.26), (0.42, 0.64, 0.32)]
-DOORS = [(0.50, 0.30, 0.18), (0.25, 0.40, 0.55), (0.60, 0.20, 0.18), (0.30, 0.45, 0.30)]
-GLASS = (0.55, 0.72, 0.85)
+DOORS = [(0.55, 0.30, 0.16), (0.16, 0.36, 0.64), (0.78, 0.18, 0.16), (0.22, 0.50, 0.28),
+         (0.92, 0.70, 0.12)]
+GLASS = (0.32, 0.52, 0.74)   # piu' scuro: al sole non deve sbiadire
 PLINTH = (0.55, 0.55, 0.55)
 CHIMNEY = (0.62, 0.40, 0.32)
 
@@ -240,10 +242,14 @@ def build(seed):
         p = r.choice([2.0, 2.6])
         wx0, wx1 = (x1 - ww, x1) if side > 0 else (x0, x0 + ww)
         wf = r.choice([floors, 1])
-        wy0, wy1 = y0 - p, y0 + D * 0.55
+        wy0, wy1 = y0 - p, y0 + D * 0.3
         wtop = body(b, wx0, wy0, wx1, wy1, wf, wall)
-        gable(b, wx0, wy0, wx1, wy1, wtop, min(rise, top + rise - wtop - 0.3) if wf < floors else rise * 0.9,
-              wall, roof, False)
+        # colmo dell'ala sotto la falda principale nel punto dove l'ala finisce,
+        # cosi' il suo tetto non buca quello principale
+        y_end = wy1 + OVER * 0.6
+        main_h = top + rise * (1 - abs(y_end) / (D / 2)) - 0.15
+        wrise = min((wx1 - wx0) / 2 * 0.9, main_h - wtop)
+        gable(b, wx0, wy0, wx1, wy1, wtop, wrise, wall, roof, False)
         windows_on(b, "-y", wy0, wx0, wx1, wf, frame)
         windows_on(b, "-x" if side < 0 else "+x", wx0 if side < 0 else wx1, wy0, y0, wf, frame)
         door_x = (x0 + wx0) / 2 if side > 0 else (wx1 + x1) / 2
