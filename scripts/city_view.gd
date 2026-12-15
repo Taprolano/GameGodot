@@ -1,6 +1,6 @@
 extends Node3D
 ## Disegna la città in 3D con forme semplici (segnaposto al posto dei modelli veri)
-## e gestisce i clic sulla mappa: costruire, selezionare, spostare, togliere strade.
+## e gestisce i clic sulla mappa: costruire, selezionare, spostare, togliere strade ed edifici.
 ## Mostra anche: stima verde/rossa dei lotti mentre costruisci, viste a colori, macchine.
 
 signal cell_clicked(pos: Vector2i)
@@ -38,6 +38,7 @@ var _select_box: MeshInstance3D
 var _mat_cache := {}
 var _painting := false
 var _last_paint := Vector2i(-1, -1)
+var _bulldoze_roads := true   # ruspa: trascinando toglie solo il genere del primo lotto (strade o edifici)
 var _heat_queue: Array = []
 var _heat_values := {}          # Vector2i -> valore stimato
 var _cars: Array = []           # {"node", "from", "to", "t"}
@@ -159,6 +160,7 @@ func _on_click(cell: Vector2i) -> void:
 				Game.build(build_type, cell)
 		Mode.BULLDOZE:
 			_painting = true
+			_bulldoze_roads = _eco().type_at(cell) == "strada"
 			_paint(cell)
 		Mode.MOVE:
 			if Game.move(selected, cell):
@@ -192,8 +194,8 @@ func _paint(cell: Vector2i) -> void:
 	_last_paint = cell
 	if mode == Mode.BUILD and not _eco().buildings.has(cell):
 		Game.build(build_type, cell)
-	elif mode == Mode.BULLDOZE and _eco().type_at(cell) == "strada":
-		Game.remove_road(cell)
+	elif mode == Mode.BULLDOZE and _eco().buildings.has(cell) and (_eco().type_at(cell) == "strada") == _bulldoze_roads:
+		Game.remove_at(cell)
 
 
 func set_mode(m: Mode, type: String = "") -> void:

@@ -362,9 +362,9 @@ func _build_info_panel(root: Control) -> void:
 	_move_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_move_btn.pressed.connect(func(): city.set_mode(CityView.Mode.MOVE))
 	_actions_row.add_child(_move_btn)
-	_remove_btn = Ui.button(tr("Togli strada (rimborso completo)"), "", "bulldozer", 40, 20)
+	_remove_btn = Ui.button(tr("Togli (rimborso completo)"), "", "bulldozer", 40, 20)
 	_remove_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_remove_btn.pressed.connect(func(): Game.remove_road(city.selected))
+	_remove_btn.pressed.connect(func(): Game.remove_at(city.selected))
 	_actions_row.add_child(_remove_btn)
 	_district_btn = Ui.button("", "PrimaryButton", "", 40)
 	_district_btn.pressed.connect(func(): Game.buy_district(Game.eco.district_of(city.selected)))
@@ -568,7 +568,7 @@ func _build_build_bar(root: Control) -> void:
 		_build_buttons[type] = b
 	_bulldoze_btn = _make_build_button("bulldozer")
 	(_bulldoze_btn.get_meta("name") as Label).text = tr("Ruspa")
-	_bulldoze_btn.tooltip_text = tr("Ruspa\n(togli strade)")
+	_bulldoze_btn.tooltip_text = tr("Ruspa\n(togli strade ed edifici)")
 	_bulldoze_btn.pressed.connect(func(): city.set_mode(CityView.Mode.BULLDOZE))
 	hb.add_child(_bulldoze_btn)
 	_overlay_btn = _make_build_button("view", false)
@@ -915,7 +915,7 @@ func _fill_info() -> void:
 	elif city.mode == CityView.Mode.BULLDOZE:
 		_info_icon.texture = Ui.icon("bulldozer", 32)
 		_info_title.text = tr("Ruspa")
-		_info_text.text = tr("Clicca o trascina sulle strade per toglierle.\nTi vengono restituiti i soldi spesi.\nL'ingresso non si può togliere.\nEsc per smettere.")
+		_info_text.text = tr("Clicca o trascina su strade o edifici per toglierli.\nTrascinando togli solo strade o solo edifici, come il primo lotto.\nTi viene restituito tutto quello che hai speso.\nL'ingresso non si può togliere.\nEsc per smettere.")
 	elif not e.in_grid(pos):
 		welcome = true
 		_info_title.text = tr("Benvenuto")
@@ -967,6 +967,7 @@ func _fill_info() -> void:
 				_fill_branches(b["type"])
 				_vis["branches"] = true
 			_vis["move"] = true
+			_vis["remove"] = true
 	_actions_row.visible = _vis["move"] or _vis["remove"]
 	# benvenuto: si nasconde se chiuso in questa partita o con "Non mostrare più"
 	var show_panel: bool = not (welcome and (_welcome_closed or Settings.get_ui("welcome_hidden", false)))

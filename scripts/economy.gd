@@ -368,6 +368,34 @@ func remove_road(pos: Vector2i) -> String:
 	return ""
 
 
+func remove_refund(pos: Vector2i) -> Vector2:
+	# rimborso completo: per gli edifici è il costo dell'ultimo costruito di quel tipo,
+	# così ricostruirlo costa esattamente quanto restituito
+	if not buildings.has(pos):
+		return Vector2.ZERO
+	var type: String = buildings[pos]["type"]
+	if type == "strada":
+		var r: Vector2 = B.build_cost("strada", 0) * mods["cost"]
+		if buildings[pos]["level"] >= 2:
+			r += B.upgrade_cost("strada", 1) * mods["cost"]
+		return r
+	return B.build_cost(type, maxi(count_of(type) - 1, 0)) * mods["cost"]
+
+
+func remove_at(pos: Vector2i) -> String:
+	# togliere strade o edifici (anche quelli unici) restituisce tutto quello che sono costati
+	if not buildings.has(pos):
+		return tr("Qui non c'è niente da togliere")
+	if pos == B.ENTRANCE:
+		return tr("L'ingresso della città non si può togliere")
+	var refund := remove_refund(pos)
+	coins += refund.x
+	materials += refund.y
+	buildings.erase(pos)
+	recompute()
+	return ""
+
+
 # ---------------------------------------------------------------- calcolo produzione
 static func _dist(a: Vector2i, b: Vector2i) -> int:
 	# distanza "a quadrati": i lotti in diagonale contano come vicini
