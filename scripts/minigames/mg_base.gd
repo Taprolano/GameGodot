@@ -39,6 +39,10 @@ func _on_press(_pos: Vector2) -> void:
 func _on_drag(_pos: Vector2) -> void:
 	pass
 
+## Tasto del mouse (o dito) sollevato: serve ai minigiochi con "tieni premuto"
+func _on_release(_pos: Vector2) -> void:
+	pass
+
 func _on_key(_key: Key) -> void:
 	pass
 
@@ -158,8 +162,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			_on_press(mb.position)
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_on_press(mb.position)
+			else:
+				_on_release(mb.position)
 			accept_event()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -223,6 +230,15 @@ func _show_result(text: String) -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(queue_free)
 	v.add_child(close)
+
+
+## Grandezza della città da 0 (un solo quartiere) a 1 (tutti i quartieri):
+## i minigiochi la usano per diventare più difficili
+func city_level() -> float:
+	var total := B.DISTRICT_COSTS.size()
+	if total <= 1:
+		return 0.0
+	return clampf(float(Game.eco.districts.size() - 1) / float(total - 1), 0.0, 1.0)
 
 
 # ---------------- aiuti per il disegno ----------------

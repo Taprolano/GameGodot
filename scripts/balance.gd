@@ -403,7 +403,7 @@ const MINIGAMES := {
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
 		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0,
-		"desc": "Ricollega i cavi che saltano prima che il quartiere si spenga.", "script": "res://scripts/minigames/mg_blackout.gd"},
+		"desc": "Ripara i guasti prima che le case si spengano.", "script": "res://scripts/minigames/mg_blackout.gd"},
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0,
 		"desc": "Scambia merci vicine per allinearne tre uguali.", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0,
@@ -436,10 +436,21 @@ const TRAFFIC_CRASH_PENALTY := 3    # ogni scontro vale come 3 auto in meno
 const PIPES_SIZE := 5
 const PIPES_TARGETS := 3
 const PIPES_DURATION := 45.0
-# Blackout
+# Blackout: guasti da riparare prima che la casa si spenga.
+# Prima metà della partita un guasto alla volta, dalla metà anche due insieme.
 const BLACKOUT_DURATION := 30.0
-const BLACKOUT_FUSE := 3.0          # secondi per ricollegare un cavo prima che si spenga
-const BLACKOUT_TARGET := 15         # cavi ricollegati per il premio pieno
+const BLACKOUT_TARGET := 15            # guasti riparati per il premio pieno
+const BLACKOUT_TIME_CABLE := 3.0       # secondi per riparare un cavo staccato (1 clic)
+const BLACKOUT_TIME_TRANSFORMER := 3.5 # secondi per un trasformatore bruciato (tieni premuto)
+const BLACKOUT_TIME_PLANT := 5.0       # secondi per un guasto alla centrale (interruttori 1-2-3)
+const BLACKOUT_HOLD := 1.0             # secondi da tenere premuto sul trasformatore
+const BLACKOUT_CHANCE_TRANSFORMER := 0.3   # probabilità che il guasto sia un trasformatore
+const BLACKOUT_CHANCE_PLANT := 0.15        # probabilità che il guasto sia alla centrale
+const BLACKOUT_PLANT_HOUSES := 3       # case che si spengono se la centrale non viene riparata
+const BLACKOUT_DARK_TIME := 3.0        # secondi che una casa resta al buio
+const BLACKOUT_GAP_MIN := 0.4          # pausa (secondi) prima del guasto successivo
+const BLACKOUT_GAP_MAX := 1.0
+const BLACKOUT_HARD_MULT := 0.6        # città con tutti i quartieri: tempi e pause x0.6
 # Mercato
 const MARKET_SIZE := 7
 const MARKET_KINDS := 5
