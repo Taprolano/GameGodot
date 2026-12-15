@@ -48,6 +48,7 @@ SIDEWALK = (0.88, 0.86, 0.80)
 ROOFS = {"rosso": (0.91, 0.45, 0.35), "azzurro": (0.37, 0.66, 0.83), "giallo": (0.95, 0.70, 0.20),
          "verde": (0.48, 0.78, 0.49)}
 WALL = (0.96, 0.90, 0.78)
+GRASS_T = (0.66, 0.84, 0.56)
 
 
 # --- Blackout ---------------------------------------------------------------------------
@@ -307,6 +308,64 @@ def road_tile(b, cross):
         x += 0.6
 
 
+# --- Tubi (vista dall'alto; una cella = quadrato 2x2) -------------------------------------
+# Lati aperti nel verso base (il gioco ruota di 90 gradi): E = destra, W = sinistra,
+# S = basso dell'immagine, N = alto.
+PIPE_SIDES = {"dritto": "EW", "curva": "ES", "t": "EWS", "croce": "EWSN", "tappo": "E"}
+SIDE_XY = {"E": (1, 0), "W": (-1, 0), "S": (0, -1), "N": (0, 1)}
+PIPE_DRY = ((0.66, 0.70, 0.76), (0.50, 0.54, 0.60))
+PIPE_WET = ((0.36, 0.66, 0.96), (0.20, 0.46, 0.80))
+
+
+def pipe_tile(b, wet):
+    b.box(-1, -1, 0, 1, 1, 0.1, (0.86, 0.80, 0.68) if not wet else (0.72, 0.84, 0.92))
+    b.box(-0.94, -0.94, 0.1, 0.94, 0.94, 0.14, (0.92, 0.87, 0.76) if not wet else (0.80, 0.90, 0.97))
+    if wet:
+        for x, y in ((-0.5, 0.55), (0.55, -0.45), (-0.3, -0.6)):
+            sphere(b, (x, y, 0.14), 0.12, (0.56, 0.78, 0.96), sz=0.2)
+
+
+def pipe(b, kind, wet):
+    col, ring = PIPE_WET if wet else PIPE_DRY
+    r = 0.36
+    sides = PIPE_SIDES[kind]
+    cyl(b, 0, 0, 0.0, 0.5, r + 0.04, r + 0.04, ring, 16)                     # snodo al centro
+    for sd in sides:
+        dx, dy = SIDE_XY[sd]
+        mid = (dx * 0.5, dy * 0.5, 0.36)
+        hcyl(b, "x" if dx else "y", mid, 1.0, r, col, 16)
+        # flangia sul bordo della cella
+        hcyl(b, "x" if dx else "y", (dx * 0.9, dy * 0.9, 0.36), 0.14, r + 0.08, ring, 16)
+    if kind == "tappo":
+        cyl(b, 0, 0, 0.5, 0.62, 0.3, 0.3, ring, 16)
+        cyl(b, 0, 0, 0.62, 0.7, 0.12, 0.12, RED, 10)                         # rubinetto
+    if wet:
+        sphere(b, (0.1, 0.1, 0.55), 0.1, (0.80, 0.92, 1.0))
+
+
+def pipe_house(b, wet):
+    house(b, ROOFS["azzurro"], True)
+    # prato verde con l'acqua, secco (giallo-marrone) senza
+    b.box(-1.3, -1.2, -0.02, 1.3, 1.1, 0.0, GRASS_T if wet else (0.86, 0.76, 0.50))
+    if wet:   # secchio pieno e pozzanghera
+        cyl(b, 1.25, -0.6, 0, 0.3, 0.2, 0.24, (0.36, 0.66, 0.96), 12)
+        sphere(b, (1.25, -0.6, 0.3), 0.16, (0.56, 0.80, 0.98), sz=0.3)
+        sphere(b, (-1.0, -1.0, 0.0), 0.25, (0.48, 0.74, 0.96), sz=0.15)
+    else:
+        cyl(b, 1.25, -0.6, 0, 0.3, 0.2, 0.24, (0.70, 0.66, 0.60), 12)
+
+
+def water_tank(b):
+    for x, y in ((-0.6, -0.4), (0.6, -0.4), (-0.6, 0.4), (0.6, 0.4)):
+        b.box(x - 0.07, y - 0.07, 0, x + 0.07, y + 0.07, 1.3, (0.60, 0.62, 0.68))
+    b.box(-0.7, -0.5, 0.6, 0.7, -0.44, 0.66, (0.60, 0.62, 0.68))
+    cyl(b, 0, 0, 1.3, 2.5, 0.85, 0.85, (0.40, 0.70, 0.92), 20)
+    cyl(b, 0, 0, 1.75, 1.85, 0.86, 0.86, WHITE, 20)
+    cyl(b, 0, 0, 2.5, 2.9, 0.88, 0.1, (0.30, 0.56, 0.82), 20)
+    hcyl(b, "x", (0.9, 0, 0.3), 0.4, 0.18, PIPE_WET[0], 12)
+    cyl(b, 0.72, 0, 0.3, 1.35, 0.15, 0.15, PIPE_WET[0], 12)
+
+
 # nome -> (funzione, vista, misura nel gioco in pixel)
 SPRITES = {
     "blackout/centrale": (lambda b: plant(b), "top", (200, 150)),
@@ -337,10 +396,17 @@ SPRITES.update({
 })
 for _c, _rgb in CAR_COLORS.items():
     SPRITES["traffic/auto_%s" % _c] = ((lambda c: lambda b: car_top(b, c))(_rgb), "down", (46, 26))
+for _w, _wn in ((False, "asciutta"), (True, "bagnata")):
+    SPRITES["pipes/mattonella_%s" % _wn] = ((lambda w: lambda b: pipe_tile(b, w))(_w), "down_flat", (64, 64))
+    for _k in PIPE_SIDES:
+        SPRITES["pipes/%s_%s" % (_k, "bagnato" if _w else "asciutto")] = ((lambda k, w: lambda b: pipe(b, k, w))(_k, _w), "down_cell", (64, 64))
+SPRITES["pipes/casa_senza_acqua"] = (lambda b: pipe_house(b, False), "top_house", (64, 64))
+SPRITES["pipes/casa_con_acqua"] = (lambda b: pipe_house(b, True), "top_house", (64, 64))
+SPRITES["pipes/serbatoio"] = (water_tank, "front_tank", (70, 100))
 for _a in ("dritto", "destra", "sinistra"):
     SPRITES["traffic/freccia_%s" % _a] = ((lambda a: lambda b: arrow(b, a))(_a), "down", (26, 26))
 
-VIEWS = {"down": (89.9, 0), "down_flat": (89.9, 0), "top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
+VIEWS = {"down": (89.9, 0), "down_flat": (89.9, 0), "down_cell": (89.9, 0), "front_tank": (30, 0), "top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
 
 
 def setup(view, size):
@@ -417,12 +483,17 @@ def main():
         ob = b.finish(name.split("/")[-1])
         co = setup(view, size)
         flat = view in ("side_flat", "down_flat")
-        frame(co, ob, size, 1.0 if flat else 1.12)
+        if view == "down_cell":
+            bpy.context.view_layer.update()
+            co.location = Vector((0, 0, 20))
+            co.data.ortho_scale = 2.0
+        else:
+            frame(co, ob, size, 1.0 if flat else 1.12)
         path = "%s/%s.png" % (out, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         bpy.context.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
-        if not flat:   # il pezzo di strada si ripete: niente contorno
+        if not flat and view != "down_cell":   # i pezzi che si affiancano: niente contorno
             img = Image.open(path).convert("RGBA")
             img = outline(img, width=4)
             if name.endswith("_accesa"):

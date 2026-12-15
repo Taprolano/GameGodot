@@ -17,6 +17,19 @@ const CAR_COLORS := [Color("#E8735A"), Color("#5FA8D3"), Color("#F2B233"), Color
 const ROAD := Color("#59626B")
 const GRASS := Color("#BFE3C0")
 const DIRS := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
+## Sprite dai modellini 3D (tools/models3d/blocks/sprite_minigiochi.py), visti dall'alto con il
+## muso verso +X. Se un file manca si disegna come prima con le forme semplici.
+const SPRITES := "res://assets/ui/minigames/traffic/%s.png"
+const CAR_SPRITES := ["auto_rossa", "auto_blu", "auto_gialla", "auto_verde", "auto_viola"]
+const TURN_SPRITES := {-1: "freccia_sinistra", 0: "freccia_dritto", 1: "freccia_destra"}
+var _tex_cache := {}
+
+
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
 
 ## Incroci: centro, semaforo (true = verde alle orizzontali), scontro in corso
 var _cross: Array = []      # {"c": Vector2, "h_green": bool, "wreck": Array}
@@ -306,6 +319,10 @@ func _draw_game() -> void:
 ## Semaforo all'angolo: luce in alto per le verticali, in basso per le orizzontali
 func _draw_light(p: Vector2, h_green: bool) -> void:
 	var box := Rect2(p - Vector2(15, 28), Vector2(30, 56))
+	var tex := _tex("semaforo_orizzontale_verde" if h_green else "semaforo_verticale_verde")
+	if tex != null:
+		draw_texture_rect(tex, box, false)
+		return
 	draw_rect(box, Ui.TEXT)
 	draw_circle(p + Vector2(0, -13), 10.0, Ui.NEG_FILL if h_green else Ui.POS_FILL)
 	draw_circle(p + Vector2(0, 13), 10.0, Ui.POS_FILL if h_green else Ui.NEG_FILL)
@@ -318,6 +335,17 @@ func _draw_car(car: Dictionary, blink: bool, wrecked := false) -> void:
 	var d: Vector2 = car["dir"]
 	draw_set_transform(car["pos"], d.angle(), Vector2.ONE)
 	var body := Rect2(-CAR / 2.0, CAR)
+	var sprite: String = "auto_incidentata" if wrecked else ("ambulanza" if car["amb"] else CAR_SPRITES[maxi(0, CAR_COLORS.find(car["col"])) % CAR_SPRITES.size()])
+	var tex := _tex(sprite)
+	if tex != null:
+		draw_texture_rect(tex, body, false)
+		if car["amb"] and not wrecked and blink:
+			draw_circle(Vector2(CAR.x * 0.08, 0), 7.0, Color(Ui.PRIMARY, 0.6))   # lampeggiante acceso
+		var arrow_tex := _tex(TURN_SPRITES.get(car["turn"], "freccia_dritto"))
+		if not car["amb"] and not wrecked and arrow_tex != null:
+			draw_texture_rect(arrow_tex, Rect2(Vector2(-CAR.x * 0.3, -CAR.y * 0.42), Vector2(CAR.y, CAR.y) * 0.84), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var col: Color = Ui.WHITE if car["amb"] else car["col"]
 	if wrecked:
 		col = col.darkened(0.45)
@@ -351,6 +379,11 @@ func _arrow(a: Vector2, b: Vector2) -> void:
 
 func _draw_tow(p: Vector2, blink: bool) -> void:
 	var body := Rect2(p - Vector2(34, 14), Vector2(48, 28))
+	var tex := _tex("carro_attrezzi")
+	if tex != null:
+		draw_texture_rect(tex, Rect2(p - Vector2(41, 18), Vector2(82, 36)), false)
+		draw_circle(p + Vector2(0, -2), 6.0, Color(Ui.WARN if blink else Ui.HIGHLIGHT, 0.7))
+		return
 	draw_rect(body, Ui.WARN)
 	draw_rect(body, Ui.TEXT, false, 2.0)
 	draw_rect(Rect2(p + Vector2(14, -8), Vector2(20, 22)), Ui.WARN.darkened(0.15))
