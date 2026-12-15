@@ -2,3 +2,4 @@
 export/
 *.uid
 *.import
+__pycache__/
