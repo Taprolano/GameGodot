@@ -1,0 +1,334 @@
+"""Sprite dei minigiochi: modellini 3D a blocchi (stile degli edifici) fotografati con
+Blender (Cycles) su fondo trasparente, con il contorno scuro aggiunto da
+tools/ui/contorno_icone.py (funzione outline).
+
+Pezzi e viste presi dalle liste del thread dei minigiochi:
+- blackout (vista dall'alto): centrale con 2 torri di raffreddamento (normale e guasta),
+  case con tetto a due falde in 4 colori (accese e spente), palo, cavo staccato con
+  scintilla, trasformatore bruciato che fuma, 3 interruttori numerati con 4 stati.
+- catch / Pacchi (vista di lato): furgoncino col cassone aperto e la cabina a destra,
+  pacco, pacco fragile, sacco della spazzatura, pezzo di strada ripetibile.
+
+Uso:  python -c "import sys,runpy; sys.argv=['x','--',OUT]; runpy.run_path('sprite_minigiochi.py', run_name='__main__')"
+      (argomento facoltativo dopo OUT: nomi da fare, separati da virgola, es. "blackout/")
+Esce: OUT/<gioco>/<pezzo>.png gia' con il contorno, alla misura doppia di quella del gioco.
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ui"))
+import casa as k  # noqa: E402
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+from edifici import cyl  # noqa: E402
+from kit import hcyl  # noqa: E402
+from icone import sphere, prism, INK  # noqa: E402,F401
+
+WHITE = (0.98, 0.98, 0.96)
+DARK = (0.24, 0.26, 0.32)
+CONCRETE = (0.84, 0.82, 0.76)
+GREY = (0.60, 0.65, 0.69)
+TOWER = (0.90, 0.91, 0.93)
+TOWER_IN = (0.66, 0.70, 0.76)
+STEAM = (0.96, 0.97, 0.99)
+YELLOW = (1.0, 0.86, 0.30)
+RED = (0.92, 0.28, 0.26)
+GREEN = (0.30, 0.78, 0.42)
+ORANGE = (0.98, 0.56, 0.20)
+SOOT = (0.18, 0.18, 0.20)
+SMOKE = (0.42, 0.42, 0.46)
+WOOD = (0.86, 0.62, 0.38)
+WOOD_D = (0.66, 0.44, 0.26)
+GLASS = (0.56, 0.78, 0.96)
+ASPHALT = (0.38, 0.40, 0.47)
+SIDEWALK = (0.88, 0.86, 0.80)
+# i 4 colori dei tetti del Blackout (ROOFS in mg_blackout.gd)
+ROOFS = {"rosso": (0.91, 0.45, 0.35), "azzurro": (0.37, 0.66, 0.83), "giallo": (0.95, 0.70, 0.20),
+         "verde": (0.48, 0.78, 0.49)}
+WALL = (0.96, 0.90, 0.78)
+
+
+# --- Blackout ---------------------------------------------------------------------------
+def plant(b, broken=False):
+    b.box(-1.6, -1.1, 0, 1.6, 1.1, 0.06, CONCRETE)                 # piazzale
+    b.box(-1.4, 0.0, 0.06, 1.4, 0.9, 0.7, GREY)                     # sala macchine
+    b.box(-1.45, -0.05, 0.7, 1.45, 0.95, 0.78, (0.48, 0.52, 0.58))
+    for x in (-1.0, -0.3, 0.4, 1.1):
+        b.box(x - 0.18, -0.02, 0.2, x + 0.18, 0.02, 0.5, (0.56, 0.78, 0.96))
+    for x in (-0.75, 0.75):                                         # torri di raffreddamento
+        cyl(b, x, -0.45, 0.06, 0.9, 0.62, 0.42, TOWER, 20)
+        cyl(b, x, -0.45, 0.9, 1.25, 0.42, 0.5, TOWER, 20)
+        cyl(b, x, -0.45, 1.2, 1.26, 0.4, 0.48, TOWER_IN, 20)
+        cyl(b, x, -0.45, 0.55, 0.62, 0.53, 0.5, (0.86, 0.36, 0.30), 20)
+        if broken:
+            for i in range(3):
+                sphere(b, (x + 0.1 * i, -0.45 + 0.05 * i, 1.4 + i * 0.22), 0.28 - i * 0.05, SMOKE)
+        else:
+            for i in range(2):
+                sphere(b, (x, -0.45, 1.38 + i * 0.25), 0.3 - i * 0.07, STEAM)
+    if broken:
+        for x in (-1.2, 1.2):
+            cyl(b, x, 0.95, 0.78, 0.9, 0.1, 0.08, RED, 12)
+        prism(b, [(-0.2, 0.0), (0.2, 0.0), (0.0, 0.35)], 1.0, 1.05, YELLOW)
+
+
+def house(b, roof, lit):
+    w, d = 1.0, 0.75
+    b.box(-w, -d, 0, w, d, 0.7, WALL if lit else (0.72, 0.70, 0.66))
+    r = roof if lit else tuple(c * 0.6 + 0.12 for c in roof)
+    # tetto a due falde: colmo lungo x
+    b.poly([(-w - 0.12, -d - 0.12, 0.7), (w + 0.12, -d - 0.12, 0.7), (-w - 0.12, 0, 1.25), (w + 0.12, 0, 1.25)], r)
+    b.poly([(-w - 0.12, d + 0.12, 0.7), (w + 0.12, d + 0.12, 0.7), (-w - 0.12, 0, 1.25), (w + 0.12, 0, 1.25)],
+           tuple(c * 0.82 for c in r))
+    b.box(-w - 0.13, -0.04, 1.22, w + 0.13, 0.04, 1.3, tuple(c * 0.7 for c in r))
+    b.box(0.45, 0.2, 0.9, 0.65, 0.4, 1.45, (0.62, 0.40, 0.32))     # comignolo
+    win = YELLOW if lit else (0.30, 0.34, 0.42)
+    for x in (-0.6, 0.6):
+        b.box(x - 0.18, -d - 0.02, 0.3, x + 0.18, -d, 0.55, win)
+    b.box(-0.15, -d - 0.02, 0, 0.15, -d, 0.5, (0.55, 0.30, 0.16))
+
+
+def pole(b):
+    cyl(b, 0, 0, 0, 1.6, 0.09, 0.07, (0.50, 0.34, 0.22), 8)
+    b.box(-0.7, -0.06, 1.35, 0.7, 0.06, 1.45, (0.50, 0.34, 0.22))
+    for x in (-0.55, 0.0, 0.55):
+        cyl(b, x, 0, 1.45, 1.58, 0.05, 0.04, WHITE, 8)
+
+
+def broken_cable(b):
+    # due capi di cavo staccati e una scintilla in mezzo
+    hcyl(b, "x", (-0.75, 0, 0.1), 0.9, 0.06, DARK, 8)
+    hcyl(b, "x", (0.75, 0, 0.1), 0.9, 0.06, DARK, 8)
+    for x in (-0.3, 0.3):
+        hcyl(b, "x", (x, 0, 0.1), 0.06, 0.05, (0.86, 0.56, 0.30), 8)  # rame
+    for a in range(6):
+        an = a * math.tau / 6
+        prism(b, [(0, 0.1), (math.cos(an) * 0.42, 0.1 + math.sin(an) * 0.42), (math.cos(an + 0.3) * 0.12, 0.1 + math.sin(an + 0.3) * 0.12)],
+              -0.04, 0.04, YELLOW)
+    sphere(b, (0, 0, 0.1), 0.14, (1.0, 0.98, 0.80))
+
+
+def transformer(b):
+    b.box(-0.6, -0.45, 0, 0.6, 0.45, 0.9, (0.36, 0.38, 0.40))
+    for x in (-0.45, -0.15, 0.15, 0.45):
+        b.box(x - 0.06, -0.5, 0.1, x + 0.06, -0.45, 0.8, (0.30, 0.32, 0.34))   # alette
+    for x in (-0.35, 0.0, 0.35):
+        cyl(b, x, 0, 0.9, 1.15, 0.08, 0.06, (0.52, 0.34, 0.26), 10)
+    b.box(-0.45, -0.46, 0.45, 0.1, -0.44, 0.85, SOOT)                         # bruciatura
+    prism(b, [(-0.15, 0.62), (0.15, 0.62), (0.0, 0.75)], -0.47, -0.46, YELLOW)
+    for i, (x, r) in enumerate(((-0.2, 0.3), (0.15, 0.34), (-0.05, 0.26), (0.25, 0.2))):
+        sphere(b, (x, 0, 1.3 + i * 0.3), r, SMOKE if i < 2 else (0.58, 0.58, 0.62))
+    for x in (-0.3, 0.3):
+        sphere(b, (x, -0.3, 1.0), 0.1, ORANGE)
+
+
+SWITCH_STATE = {   # lucina, leva su?, colore del fondo
+    "spento": ((0.50, 0.52, 0.56), False, (0.70, 0.72, 0.76)),
+    "prossimo": (YELLOW, False, (0.98, 0.92, 0.70)),
+    "premuto": (GREEN, True, (0.78, 0.92, 0.80)),
+    "sbagliato": (RED, False, (0.98, 0.78, 0.76)),
+}
+
+
+def switch(b, n, state):
+    light, up, plate = SWITCH_STATE[state]
+    b.box(-0.6, -0.6, 0, 0.6, 0.6, 0.2, plate)
+    b.box(-0.52, -0.42, 0.2, 0.52, 0.42, 0.32, DARK)
+    # numero grande sulla scatola, a sinistra (segmenti a blocchi, come un display)
+    digit(b, n, -0.42, -0.3, 0.32, 0.6, WHITE)
+    lx = 0.22
+    b.box(lx - 0.08, -0.08, 0.32, lx + 0.08, 0.08, 0.38, (0.5, 0.5, 0.55))
+    # leva: inclinata in avanti (giu') o indietro (su)
+    tip = (lx, 0.3 if up else -0.3, 0.72)
+    b.poly([(lx - 0.05, -0.05, 0.35), (lx + 0.05, -0.05, 0.35), (lx - 0.05, 0.05, 0.35), (lx + 0.05, 0.05, 0.35),
+            (tip[0] - 0.05, tip[1] - 0.05, tip[2]), (tip[0] + 0.05, tip[1] - 0.05, tip[2]),
+            (tip[0] - 0.05, tip[1] + 0.05, tip[2]), (tip[0] + 0.05, tip[1] + 0.05, tip[2])], (0.6, 0.62, 0.66))
+    sphere(b, tip, 0.12, RED if state != "premuto" else GREEN)
+    sphere(b, (0.44, 0.5, 0.24), 0.1, light)
+
+
+SEG = {1: "bc", 2: "abged", 3: "abgcd"}
+
+
+def digit(b, n, x, y, z, h, rgb):
+    """Cifra a 7 segmenti fatta di blocchi, sdraiata sulla piastra (vista dall'alto)."""
+    w, t = h * 0.55, h * 0.17
+    segs = {"a": (x, y + h, x + w, y + h - t), "g": (x, y + h / 2 + t / 2, x + w, y + h / 2 - t / 2),
+            "d": (x, y + t, x + w, y), "b": (x + w - t, y + h, x + w, y + h / 2),
+            "c": (x + w - t, y + h / 2, x + w, y), "e": (x, y + h / 2, x + t, y), "f": (x, y + h, x + t, y + h / 2)}
+    for i, s in enumerate(SEG[n]):
+        x0, y0, x1, y1 = segs[s]
+        # altezze un po' diverse: i segmenti si sovrappongono agli angoli
+        b.box(min(x0, x1), min(y0, y1), z, max(x0, x1), max(y0, y1), z + 0.02 + i * 0.004, rgb)
+
+
+# --- Pacchi --------------------------------------------------------------------------
+def van(b):
+    L = 2.0
+    b.box(-L, -0.5, 0.25, 0.9, 0.5, 0.42, (0.30, 0.32, 0.38))      # telaio
+    # cassone aperto in alto (sponde)
+    b.box(-L, -0.5, 0.42, 0.75, 0.5, 0.5, (0.94, 0.56, 0.22))
+    for y in (-0.5, 0.45):
+        b.box(-L, y, 0.5, 0.75, y + 0.05, 1.05, (0.98, 0.66, 0.30))
+    b.box(-L, -0.5, 0.5, -L + 0.05, 0.5, 1.05, (0.98, 0.66, 0.30))
+    b.box(0.7, -0.5, 0.5, 0.75, 0.5, 1.05, (0.98, 0.66, 0.30))
+    b.box(-L + 0.1, -0.51, 0.62, 0.65, -0.5, 0.68, WHITE)          # fascia
+    # cabina a destra (+x)
+    b.box(0.8, -0.5, 0.42, 2.0, 0.5, 1.4, (0.30, 0.56, 0.86))
+    b.poly([(1.4, -0.48, 1.4), (1.95, -0.48, 1.4), (1.4, -0.48, 0.95), (2.0, -0.48, 0.95),
+            (1.4, -0.51, 1.4), (1.95, -0.51, 1.4), (1.4, -0.51, 0.95), (2.0, -0.51, 0.95)], GLASS)
+    b.box(0.95, -0.51, 0.95, 1.3, -0.5, 1.3, GLASS)
+    b.box(1.95, -0.45, 0.45, 2.05, 0.45, 0.6, (0.78, 0.80, 0.84))  # paraurti
+    b.box(1.98, -0.4, 0.68, 2.02, -0.2, 0.8, YELLOW)                # faro
+    b.box(-L - 0.02, -0.4, 0.45, -L, -0.25, 0.6, RED)
+    for x in (-1.35, 1.35):
+        hcyl(b, "y", (x, 0, 0.25), 1.0, 0.25, (0.16, 0.16, 0.18), 16)
+        hcyl(b, "y", (x, -0.02, 0.25), 1.02, 0.12, (0.78, 0.80, 0.84), 12)
+
+
+def package(b, fragile=False):
+    b.box(-0.9, -0.6, 0, 0.9, 0.6, 1.3, WOOD)
+    b.box(-0.12, -0.62, 0, 0.12, 0.62, 1.32, WOOD_D)                # nastro
+    b.box(-0.92, -0.62, 0.95, 0.92, -0.6, 1.02, WOOD_D)
+    if fragile:
+        b.box(-0.92, -0.63, 0.35, 0.92, -0.6, 0.6, RED)             # fascia rossa
+        # bicchiere stilizzato
+        b.poly([(0.3, -0.65, 1.05), (0.75, -0.65, 1.05), (0.42, -0.65, 0.75), (0.63, -0.65, 0.75),
+                (0.3, -0.64, 1.05), (0.75, -0.64, 1.05), (0.42, -0.64, 0.75), (0.63, -0.64, 0.75)], RED)
+        b.box(0.505, -0.65, 0.68, 0.545, -0.64, 0.78, RED)
+        b.box(0.4, -0.65, 0.64, 0.65, -0.64, 0.68, RED)
+
+
+def garbage(b):
+    sphere(b, (0, 0, 0.55), 0.72, (0.22, 0.24, 0.30), sz=0.78, seg=12)
+    cyl(b, 0, 0, 1.05, 1.25, 0.2, 0.12, (0.22, 0.24, 0.30), 10)
+    for s in (-1, 1):
+        prism(b, [(s * 0.05, 1.22), (s * 0.35, 1.4), (s * 0.3, 1.15)], -0.06, 0.06, (0.30, 0.32, 0.38))
+    b.box(-0.2, -0.72, 0.5, 0.2, -0.65, 0.56, (0.40, 0.42, 0.48))
+
+
+def road_side(b):
+    """Pezzo di strada visto di lato, ripetibile in orizzontale (largo 2, alto 0.5)."""
+    b.box(-1, -1, 0, 1, 1, 0.3, (0.50, 0.46, 0.42))
+    b.box(-1, -1, 0.3, 1, 1, 0.42, ASPHALT)
+    b.box(-1, -1.02, 0.34, -0.5, -1.0, 0.38, WHITE)
+    b.box(0.0, -1.02, 0.34, 0.5, -1.0, 0.38, WHITE)
+
+
+# nome -> (funzione, vista, misura nel gioco in pixel)
+SPRITES = {
+    "blackout/centrale": (lambda b: plant(b), "top", (200, 150)),
+    "blackout/centrale_guasta": (lambda b: plant(b, True), "top", (200, 150)),
+    "blackout/palo": (pole, "top", (40, 40)),
+    "blackout/cavo_staccato": (broken_cable, "top", (64, 40)),
+    "blackout/trasformatore_bruciato": (transformer, "top", (64, 80)),
+}
+for _c in ROOFS:
+    SPRITES["blackout/casa_%s_accesa" % _c] = ((lambda c: lambda b: house(b, ROOFS[c], True))(_c), "top_house", (96, 80))
+    SPRITES["blackout/casa_%s_spenta" % _c] = ((lambda c: lambda b: house(b, ROOFS[c], False))(_c), "top_house", (96, 80))
+for _n in (1, 2, 3):
+    for _s in SWITCH_STATE:
+        SPRITES["blackout/interruttore_%d_%s" % (_n, _s)] = ((lambda n, s: lambda b: switch(b, n, s))(_n, _s), "top", (64, 64))
+SPRITES.update({
+    "catch/furgoncino": (van, "side", (170, 84)),
+    "catch/pacco": (lambda b: package(b), "side", (64, 52)),
+    "catch/pacco_fragile": (lambda b: package(b, True), "side", (64, 52)),
+    "catch/sacco_spazzatura": (garbage, "side", (64, 52)),
+    "catch/strada": (road_side, "side_flat", (128, 32)),
+})
+
+VIEWS = {"top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
+
+
+def setup(view, size):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 48
+    sc.cycles.use_denoising = False
+    sc.render.resolution_x, sc.render.resolution_y = size[0] * 2, size[1] * 2
+    sc.render.film_transparent = True
+    sc.view_settings.view_transform = "Standard"
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.80, 0.90, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    sc.world = world
+    sun = bpy.data.lights.new("sole", "SUN")
+    sun.energy = 3.2
+    so = bpy.data.objects.new("sole", sun)
+    so.rotation_euler = Vector((0.45, 0.75, -0.9)).to_track_quat("-Z", "Y").to_euler()
+    sc.collection.objects.link(so)
+    cam = bpy.data.cameras.new("cam")
+    cam.type = "ORTHO"
+    co = bpy.data.objects.new("cam", cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    el, az = (math.radians(a) for a in VIEWS[view])
+    d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+    co.location = d * 20
+    co.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    return co
+
+
+def frame(co, ob, size, fill):
+    bpy.context.view_layer.update()
+    inv = co.matrix_world.inverted()
+    pts = [inv @ (ob.matrix_world @ v.co) for v in ob.data.vertices]
+    xs, ys = [p.x for p in pts], [p.y for p in pts]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    co.location = co.matrix_world @ Vector((cx, cy, 0))
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    aspect = size[0] / size[1]
+    # ortho_scale vale per il lato lungo dell'immagine
+    co.data.ortho_scale = (max(w, h * aspect) if aspect >= 1 else max(h, w / aspect)) * fill
+
+
+def glow(img):
+    """Alone giallo attorno alla casa accesa (sotto il disegno)."""
+    from PIL import Image, ImageFilter
+    pad = 14
+    big = Image.new("RGBA", (img.width + pad * 2, img.height + pad * 2), (0, 0, 0, 0))
+    big.paste(img, (pad, pad))
+    a = big.getchannel("A").filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(8))
+    a = a.point(lambda v: int(v * 0.85))
+    halo = Image.new("RGBA", big.size, (255, 214, 80, 255))
+    out = Image.new("RGBA", big.size, (0, 0, 0, 0))
+    out.paste(halo, (0, 0), a)
+    out.alpha_composite(big)
+    return out.resize(img.size, Image.LANCZOS)
+
+
+def main():
+    from contorno_icone import outline  # noqa: E402
+    from PIL import Image
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    out = argv[0].rstrip("/\\")
+    only = argv[1].split(",") if len(argv) > 1 else None
+    for name, (fn, view, size) in SPRITES.items():
+        if only and not any(o in name for o in only):
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        k._mats.clear()
+        b = k.Builder()
+        fn(b)
+        ob = b.finish(name.split("/")[-1])
+        co = setup(view, size)
+        flat = view == "side_flat"
+        frame(co, ob, size, 1.0 if flat else 1.12)
+        path = "%s/%s.png" % (out, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        bpy.context.scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        if not flat:   # il pezzo di strada si ripete: niente contorno
+            img = Image.open(path).convert("RGBA")
+            img = outline(img, width=4)
+            if name.endswith("_accesa"):
+                img = glow(img)
+            img.save(path)
+        print("fatto", name)
+
+
+if __name__ == "__main__":
+    main()
