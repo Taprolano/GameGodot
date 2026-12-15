@@ -6,51 +6,65 @@ extends Node
 
 const IconData = preload("res://scripts/ui/icon_data.gd")
 
-# ---------------------------------------------------------------- colori della guida
-const BACKDROP := Color(0x1A2434B8)        # #1A2434 al 72%
-const PANEL := Color("#FFF8EC")
-const INSET := Color("#F6EAD3")
-const PANEL_BORDER := Color("#E3D3B8")
-const TEXT := Color("#2B3440")
-const TEXT2 := Color("#5B6573")
+const BevelBox = preload("res://scripts/ui/bevel_box.gd")
+
+# ---------------------------------------------------------------- colori
+# Stile "programma anni '90" (omaggio ai city builder classici): grigio in rilievo,
+# angoli vivi, barre del titolo blu scuro. I nomi delle costanti restano quelli della
+# prima guida di stile, così il resto del codice non cambia.
+const BACKDROP := Color(0x10141CA0)
+const PANEL := Color("#C0C0C0")            # grigio classico dei pannelli
+const FACE := Color("#C8C8C8")             # faccia dei pulsanti
+const BEVEL_LIGHT := Color("#F4F4F4")
+const BEVEL_DARK := Color("#7A7A7A")
+const OUTLINE := Color("#1A1A1A")
+const INSET := Color("#B2B2B2")            # zone incassate (sezioni, barre)
+const FIELD := Color("#E8E8E2")            # campi incassati chiari (testi lunghi)
+const PANEL_BORDER := Color("#7A7A7A")
+const TEXT := Color("#141414")
+const TEXT2 := Color("#3C3C3C")
 const WHITE := Color("#FFFFFF")
-const PRIMARY := Color("#2272B8")
-const PRIMARY_DARK := Color("#17548C")
-const PRIMARY_HOVER := Color("#2B82CC")
-const SECONDARY_BORDER := Color("#D8C8AC")
-const SECONDARY_HOVER := Color("#FFFDF7")
-const DISABLED := Color("#E4DED4")
-const DISABLED_DARK := Color("#CFC7BA")
-const DISABLED_TEXT := Color("#6B6458")
-const POS_TEXT := Color("#1E7B45")
-const POS_FILL := Color("#57C17F")
-const POS_BG := Color("#E2F4E6")
-const NEG_TEXT := Color("#B83A33")
-const NEG_FILL := Color("#F0726A")
-const NEG_BG := Color("#FBE3E0")
-const NEG_DARK := Color("#8E2A25")
-const NEG_HOVER := Color("#C8463F")
-const WARN := Color("#F2B233")
-const WARN_TEXT := Color("#8A5A00")
-const WARN_BG := Color("#FFF1CC")
+const PRIMARY := Color("#1C3F94")          # blu delle barre del titolo e del pulsante principale
+const PRIMARY_DARK := Color("#0F2560")
+const PRIMARY_HOVER := Color("#2A52B4")
+const TITLE_BAR := Color("#1C3F94")
+const TITLE_BAR2 := Color("#3A6CC8")
+const SECONDARY_BORDER := Color("#7A7A7A")
+const SECONDARY_HOVER := Color("#D6D6D6")
+const DISABLED := Color("#B4B4B4")
+const DISABLED_DARK := Color("#8C8C8C")
+const DISABLED_TEXT := Color("#6A6A6A")
+const POS_TEXT := Color("#0E6A2C")
+const POS_FILL := Color("#3E9E58")
+const POS_BG := Color("#C9E2CE")
+const NEG_TEXT := Color("#A82820")
+const NEG_FILL := Color("#D8574E")
+const NEG_BG := Color("#EBCBC8")
+const NEG_DARK := Color("#6E1A14")
+const NEG_HOVER := Color("#BE3A31")
+const WARN := Color("#E0A020")
+const WARN_TEXT := Color("#6E4A00")
+const WARN_BG := Color("#EEDDA8")
 const HIGHLIGHT := Color("#FFD84D")
-const PRESTIGE := Color("#7A5BD6")
-const PRESTIGE_DARK := Color("#5B3FB0")
-const PRESTIGE_HOVER := Color("#8667E0")
-const SELECTED_BG := Color("#DDEBF8")
-const SELECTED_HOVER := Color("#F4F9FE")
+const PRESTIGE := Color("#6A4CC4")
+const PRESTIGE_DARK := Color("#3E2A80")
+const PRESTIGE_HOVER := Color("#7A5CD6")
+const SELECTED_BG := Color("#A8A8A8")
+const SELECTED_HOVER := Color("#D0D0D0")
 const CITY_GREEN := Color("#2A7A4B")
 const CITY_INDUSTRIAL := Color("#B8561A")
 const CITY_TOURIST := Color("#1A7896")
-const SHADOW := Color(0.169, 0.204, 0.251, 0.18)   # rgba(43,52,64,.18)
+const TOOLTIP_BG := Color("#FFFFE1")
+const SHADOW := Color(0, 0, 0, 0)          # niente ombre morbide
 
-# ---------------------------------------------------------------- misure della guida
-const R_CHIP := 8
-const R_BUTTON := 14
-const R_ICON_BUTTON := 16
-const R_PANEL := 20
-const R_WINDOW := 28
-const R_PILL := 999
+# ---------------------------------------------------------------- misure
+# angoli vivi ovunque: i raggi restano come costanti perché altri script li usano
+const R_CHIP := 0
+const R_BUTTON := 0
+const R_ICON_BUTTON := 0
+const R_PANEL := 0
+const R_WINDOW := 0
+const R_PILL := 0
 
 # icone degli edifici (chiave del gioco -> chiave dell'icona del brief)
 const BUILDING_ICON := {
@@ -83,17 +97,22 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------- font
-## Fredoka (titoli e numeri) o Nunito (testo), con il peso voluto (font variabili)
-func font(family: String, weight: int) -> Font:
-	var key := "%s%d" % [family, weight]
-	if _fonts.has(key):
-		return _fonts[key]
-	var base: Font = load("res://assets/ui/fonts/%s-Variable.ttf" % family)
-	var fv := FontVariation.new()
-	fv.base_font = base
-	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
-	_fonts[key] = fv
-	return fv
+## Font dell'interfaccia: Barlow Semi Condensed (pulito e compatto), nel peso più vicino
+## a quello chiesto. Il nome della famiglia ("Fredoka", "Nunito") è rimasto dal primo tema
+## ed è ignorato: tutto usa lo stesso carattere.
+func font(_family: String, weight: int) -> Font:
+	var file := "Regular"
+	if weight >= 750:
+		file = "Bold"
+	elif weight >= 650:
+		file = "SemiBold"
+	elif weight >= 500:
+		file = "Medium"
+	if _fonts.has(file):
+		return _fonts[file]
+	var f: Font = load("res://assets/ui/fonts/BarlowSemiCondensed-%s.ttf" % file)
+	_fonts[file] = f
+	return f
 
 
 # ---------------------------------------------------------------- icone
@@ -103,8 +122,11 @@ func icon(name: String, px: int = 32) -> Texture2D:
 	if _icons.has(key):
 		return _icons[key]
 	var tex: Texture2D
-	# versione "ricca" fatta con ComfyUI (tools/ui/comfy), se esiste
-	var ai_path := "res://assets/ui/icons_ai/%s.png" % name
+	# icone 3D a blocchi (tools/models3d/blocks/icone.py + tools/ui/contorno_icone.py),
+	# poi la versione fatta con ComfyUI (tools/ui/comfy), se esistono
+	var ai_path := "res://assets/ui/icons_3d/%s.png" % name
+	if not ResourceLoader.exists(ai_path):
+		ai_path = "res://assets/ui/icons_ai/%s.png" % name
 	if ResourceLoader.exists(ai_path):
 		var ai_img := (load(ai_path) as Texture2D).get_image()
 		if ai_img.is_compressed():
@@ -130,40 +152,33 @@ func svg_texture(svg: String, scale := 1.0) -> Texture2D:
 
 
 # ---------------------------------------------------------------- stylebox
-## Riquadro piatto: fondo, raggio, bordo e "ombra piena" sotto (spessore in px del bordo inferiore in più)
-func box(bg: Color, radius: int, border := Color.TRANSPARENT, border_w := 0, drop := 0, drop_color := Color.TRANSPARENT) -> StyleBoxFlat:
+## Riquadro piatto ad angoli vivi (chip, barre, badge). "radius" è ignorato: stile anni '90.
+## "drop" aggiunge spessore al bordo inferiore, come prima.
+func box(bg: Color, _radius: int, border := Color.TRANSPARENT, border_w := 0, drop := 0, drop_color := Color.TRANSPARENT) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
-	s.set_corner_radius_all(radius)
-	s.corner_detail = 8
-	s.anti_aliasing = true
+	s.anti_aliasing = false
 	if border_w > 0 or drop > 0:
 		s.border_color = border if border_w > 0 else drop_color
 		s.set_border_width_all(border_w)
 		s.border_width_bottom = border_w + drop
-		if drop > 0 and drop_color != border and border_w == 0:
-			s.border_color = drop_color
 	s.border_blend = false
 	return s
 
 
-## Pulsante nei suoi stati: l'ombra piena di 4 px è il bordo inferiore; premuto = ombra 1 px e 3 px più in basso
-func _button_style(bg: Color, dark: Color, radius: int, pressed := false, border_w := 2, pad_h := 22, pad_v := 6) -> StyleBoxFlat:
-	var s := box(bg, radius, dark, border_w, 1 if pressed else 4)
-	s.content_margin_left = pad_h
-	s.content_margin_right = pad_h
-	s.content_margin_top = pad_v + (3 if pressed else 0)
-	s.content_margin_bottom = pad_v
-	if pressed:
-		s.expand_margin_top = -3
-	return s
-
-
-func panel_style(radius := R_PANEL, bg := PANEL, pad := Vector4(20, 18, 20, 22)) -> StyleBoxFlat:
-	var s := box(bg, radius, PANEL_BORDER, 2)
-	s.shadow_color = SHADOW
-	s.shadow_size = 14
-	s.shadow_offset = Vector2(0, 8)
+## Riquadro in rilievo (o incassato) con i colori di rilievo calcolati dal fondo
+func bevel(bg: Color, sunken := false, pad := Vector4(8, 6, 8, 6), outline := true, width := 2) -> StyleBox:
+	var s := BevelBox.new()
+	s.bg = bg
+	if bg.get_luminance() > 0.45:
+		s.light = bg.lerp(Color.WHITE, 0.75)
+		s.dark = bg.darkened(0.42)
+	else:
+		s.light = bg.lightened(0.35)
+		s.dark = bg.darkened(0.5)
+	s.outline = OUTLINE if outline else Color.TRANSPARENT
+	s.width = width
+	s.sunken = sunken
 	s.content_margin_left = pad.x
 	s.content_margin_top = pad.y
 	s.content_margin_right = pad.z
@@ -171,7 +186,22 @@ func panel_style(radius := R_PANEL, bg := PANEL, pad := Vector4(20, 18, 20, 22))
 	return s
 
 
-func _set_button_type(t: Theme, type: String, bg: Color, hover: Color, dark: Color, text: Color, radius := R_BUTTON, pad_h := 22) -> void:
+## Pulsante nei suoi stati: in rilievo; premuto = incassato e contenuto spostato di 1 px
+func _button_style(bg: Color, _dark: Color, _radius: int, pressed := false, _border_w := 2, pad_h := 14, pad_v := 4) -> StyleBox:
+	var s := bevel(bg, pressed, Vector4(pad_h, pad_v, pad_h, pad_v))
+	if pressed:
+		s.content_margin_left += 1
+		s.content_margin_top += 1
+		s.content_margin_right -= 1
+		s.content_margin_bottom -= 1
+	return s
+
+
+func panel_style(_radius := R_PANEL, bg := PANEL, pad := Vector4(12, 10, 12, 12)) -> StyleBox:
+	return bevel(bg, false, pad)
+
+
+func _set_button_type(t: Theme, type: String, bg: Color, hover: Color, dark: Color, text: Color, radius := R_BUTTON, pad_h := 14) -> void:
 	t.set_type_variation(type, "Button")
 	t.set_stylebox("normal", type, _button_style(bg, dark, radius, false, 2, pad_h))
 	t.set_stylebox("hover", type, _button_style(hover, dark, radius, false, 2, pad_h))
@@ -185,192 +215,177 @@ func _set_button_type(t: Theme, type: String, bg: Color, hover: Color, dark: Col
 # ---------------------------------------------------------------- tema
 func _build_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = font("Nunito", 600)
-	t.default_font_size = 17
-	var fredoka := font("Fredoka", 600)
+	t.default_font = font("", 500)
+	t.default_font_size = 16
+	var title_f := font("", 700)
 
 	# --- testi ---
 	t.set_color("font_color", "Label", TEXT)
-	t.set_constant("line_spacing", "Label", 3)
-	_label_type(t, "LogoLabel", font("Fredoka", 700), 104, TEXT)
-	_label_type(t, "TitleLabel", fredoka, 40, TEXT)          # titolo finestra 40/48
-	_label_type(t, "SectionLabel", fredoka, 26, TEXT)        # titolo sezione 26/32
-	_label_type(t, "SubtitleLabel", fredoka, 20, TEXT)       # sottotitolo 20/26
-	_label_type(t, "HudNumber", fredoka, 20, TEXT)           # numeri HUD 20/24
-	_label_type(t, "BigNumber", fredoka, 48, TEXT)           # numeri grandi 48/56
-	_label_type(t, "StrongLabel", font("Nunito", 700), 17, TEXT)
-	_label_type(t, "SmallLabel", font("Nunito", 800), 15, TEXT2)   # testo minimo 15
-	_label_type(t, "PositiveLabel", font("Nunito", 700), 17, POS_TEXT)
-	_label_type(t, "NegativeLabel", font("Nunito", 700), 17, NEG_TEXT)
-	_label_type(t, "SmallPositive", font("Nunito", 800), 15, POS_TEXT)
-	_label_type(t, "ToastLabel", font("Nunito", 700), 17, WHITE)
-	_label_type(t, "BadgeLabel", fredoka, 15, WHITE)
+	t.set_constant("line_spacing", "Label", 1)
+	_label_type(t, "LogoLabel", font("", 800), 104, TEXT)
+	_label_type(t, "TitleLabel", title_f, 28, TEXT)          # titolo finestra
+	_label_type(t, "SectionLabel", title_f, 22, TEXT)        # titolo sezione
+	_label_type(t, "SubtitleLabel", title_f, 17, TEXT)       # sottotitolo
+	_label_type(t, "HudNumber", font("", 700), 17, TEXT)     # numeri HUD
+	_label_type(t, "BigNumber", title_f, 40, TEXT)           # numeri grandi
+	_label_type(t, "StrongLabel", font("", 700), 16, TEXT)
+	_label_type(t, "SmallLabel", font("", 500), 14, TEXT2)
+	_label_type(t, "PositiveLabel", font("", 700), 16, POS_TEXT)
+	_label_type(t, "NegativeLabel", font("", 700), 16, NEG_TEXT)
+	_label_type(t, "SmallPositive", font("", 700), 14, POS_TEXT)
+	_label_type(t, "ToastLabel", font("", 700), 16, WHITE)
+	_label_type(t, "BadgeLabel", font("", 800), 13, WHITE)
+	_label_type(t, "TickerLabel", font("", 600), 15, Color("#9CFF9C"))
 
-	# --- pulsanti: secondario è quello di base, poi primario, negativo, prestigio ---
-	t.set_font("font", "Button", fredoka)
-	t.set_font_size("font_size", "Button", 18)
-	t.set_constant("h_separation", "Button", 10)
+	# --- pulsanti: grigio in rilievo; poi primario (blu), negativo, prestigio, potenziamento ---
+	t.set_font("font", "Button", font("", 700))
+	t.set_font_size("font_size", "Button", 16)
+	t.set_constant("h_separation", "Button", 8)
 	t.set_constant("icon_max_width", "Button", 32)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_stylebox("normal", "Button", _button_style(WHITE, SECONDARY_BORDER, R_BUTTON))
-	t.set_stylebox("hover", "Button", _button_style(SECONDARY_HOVER, SECONDARY_BORDER, R_BUTTON))
-	t.set_stylebox("pressed", "Button", _button_style(WHITE, SECONDARY_BORDER, R_BUTTON, true))
-	t.set_stylebox("hover_pressed", "Button", _button_style(WHITE, SECONDARY_BORDER, R_BUTTON, true))
-	t.set_stylebox("disabled", "Button", _button_style(DISABLED, DISABLED_DARK, R_BUTTON))
+	t.set_stylebox("normal", "Button", _button_style(FACE, OUTLINE, 0))
+	t.set_stylebox("hover", "Button", _button_style(SECONDARY_HOVER, OUTLINE, 0))
+	t.set_stylebox("pressed", "Button", _button_style(FACE, OUTLINE, 0, true))
+	t.set_stylebox("hover_pressed", "Button", _button_style(FACE, OUTLINE, 0, true))
+	t.set_stylebox("disabled", "Button", _button_style(DISABLED, OUTLINE, 0))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(c, "Button", TEXT)
 	t.set_color("font_disabled_color", "Button", DISABLED_TEXT)
-	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.55))
+	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.5))
 	_set_button_type(t, "PrimaryButton", PRIMARY, PRIMARY_HOVER, PRIMARY_DARK, WHITE)
 	_set_button_type(t, "NegativeButton", NEG_TEXT, NEG_HOVER, NEG_DARK, WHITE)
 	_set_button_type(t, "PrestigeButton", PRESTIGE, PRESTIGE_HOVER, PRESTIGE_DARK, WHITE)
-	_set_button_type(t, "UpgradeButton", POS_FILL, Color("#66CA8C"), POS_TEXT, TEXT, R_ICON_BUTTON, 18)
+	_set_button_type(t, "UpgradeButton", POS_FILL, Color("#4EB068"), POS_TEXT, WHITE, 0, 12)
 
-	# pulsante icona in alto a destra (56x56, raggio 16, fondo pannello)
+	# pulsante icona della barra in alto
 	t.set_type_variation("IconButton", "Button")
-	var ib := _button_style(PANEL, PANEL_BORDER, R_ICON_BUTTON, false, 2, 8)
-	ib.border_color = PANEL_BORDER
-	t.set_stylebox("normal", "IconButton", ib)
-	var ibh := _button_style(WHITE, PANEL_BORDER, R_ICON_BUTTON, false, 2, 8)
-	t.set_stylebox("hover", "IconButton", ibh)
-	t.set_stylebox("pressed", "IconButton", _button_style(PANEL, PANEL_BORDER, R_ICON_BUTTON, true, 2, 8))
-	t.set_stylebox("hover_pressed", "IconButton", _button_style(PANEL, PANEL_BORDER, R_ICON_BUTTON, true, 2, 8))
-	t.set_stylebox("disabled", "IconButton", _button_style(DISABLED, DISABLED_DARK, R_ICON_BUTTON, false, 2, 8))
+	t.set_stylebox("normal", "IconButton", _button_style(FACE, OUTLINE, 0, false, 2, 4, 4))
+	t.set_stylebox("hover", "IconButton", _button_style(SECONDARY_HOVER, OUTLINE, 0, false, 2, 4, 4))
+	t.set_stylebox("pressed", "IconButton", _button_style(FACE, OUTLINE, 0, true, 2, 4, 4))
+	t.set_stylebox("hover_pressed", "IconButton", _button_style(FACE, OUTLINE, 0, true, 2, 4, 4))
+	t.set_stylebox("disabled", "IconButton", _button_style(DISABLED, OUTLINE, 0, false, 2, 4, 4))
 
-	# pulsante della barra di costruzione 92x104: normale, hover (bordo blu), selezionato, disattivato
+	# pulsante della barra di costruzione: in rilievo; selezionato = incassato e più scuro
 	t.set_type_variation("BuildButton", "Button")
-	t.set_font_size("font_size", "BuildButton", 15)
+	t.set_font_size("font_size", "BuildButton", 14)
 	t.set_constant("h_separation", "BuildButton", 2)
-	t.set_stylebox("normal", "BuildButton", _button_style(WHITE, SECONDARY_BORDER, R_BUTTON, false, 2, 4, 6))
-	t.set_stylebox("hover", "BuildButton", _button_style(SELECTED_HOVER, PRIMARY, R_BUTTON, false, 2, 4, 6))
-	var sel := _button_style(SELECTED_BG, PRIMARY, R_BUTTON, true, 3, 4, 6)
+	t.set_stylebox("normal", "BuildButton", _button_style(FACE, OUTLINE, 0, false, 2, 2, 2))
+	t.set_stylebox("hover", "BuildButton", _button_style(SECONDARY_HOVER, OUTLINE, 0, false, 2, 2, 2))
+	var sel := _button_style(SELECTED_BG, OUTLINE, 0, true, 2, 2, 2)
 	t.set_stylebox("pressed", "BuildButton", sel)
 	t.set_stylebox("hover_pressed", "BuildButton", sel)
-	t.set_stylebox("disabled", "BuildButton", _button_style(DISABLED, DISABLED_DARK, R_BUTTON, false, 2, 4, 6))
-	# evidenziato dal tutorial: bordo scuro 3 px e alone giallo
+	t.set_stylebox("disabled", "BuildButton", _button_style(DISABLED, OUTLINE, 0, false, 2, 2, 2))
+	# evidenziato dal tutorial: contorno giallo spesso
 	t.set_type_variation("BuildButtonGlow", "BuildButton")
-	var glow := _button_style(WHITE, TEXT, R_BUTTON, false, 3, 4, 6)
-	glow.border_width_bottom = 3
-	glow.shadow_color = Color(HIGHLIGHT, 0.85)
-	glow.shadow_size = 12
+	var glow = _button_style(FACE, OUTLINE, 0, false, 2, 2, 2)
+	glow.outline = HIGHLIGHT
+	glow.outline_w = 4
 	t.set_stylebox("normal", "BuildButtonGlow", glow)
 	t.set_stylebox("hover", "BuildButtonGlow", glow)
 
 	# --- menu a tendina (OptionButton) e sua lista ---
-	t.set_font("font", "OptionButton", font("Nunito", 800))
-	t.set_font_size("font_size", "OptionButton", 17)
-	t.set_icon("arrow", "OptionButton", svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5" fill="none" stroke="#2B3440" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'))
-	t.set_constant("arrow_margin", "OptionButton", 16)
+	t.set_font("font", "OptionButton", font("", 600))
+	t.set_font_size("font_size", "OptionButton", 16)
+	t.set_icon("arrow", "OptionButton", svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M3 5h10l-5 6z" fill="#141414"/></svg>'))
+	t.set_constant("arrow_margin", "OptionButton", 10)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(c, "OptionButton", TEXT)
 	t.set_color("font_disabled_color", "OptionButton", DISABLED_TEXT)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var ob := _button_style(WHITE if st != "hover" else SECONDARY_HOVER, SECONDARY_BORDER, R_BUTTON, false, 2, 16, 10)
-		t.set_stylebox(st, "OptionButton", ob)
-	var pm := panel_style(R_BUTTON, WHITE, Vector4(6, 6, 6, 6))
-	pm.border_color = SECONDARY_BORDER
-	t.set_stylebox("panel", "PopupMenu", pm)
-	var pm_hover := box(SELECTED_BG, 10)
-	pm_hover.set_content_margin_all(8)
+		t.set_stylebox(st, "OptionButton", _button_style(FACE if st != "hover" else SECONDARY_HOVER, OUTLINE, 0, false, 2, 10, 6))
+	t.set_stylebox("panel", "PopupMenu", bevel(PANEL, false, Vector4(4, 4, 4, 4)))
+	var pm_hover := box(TITLE_BAR, 0)
+	pm_hover.set_content_margin_all(6)
 	t.set_stylebox("hover", "PopupMenu", pm_hover)
-	t.set_font("font", "PopupMenu", font("Nunito", 800))
-	t.set_font_size("font_size", "PopupMenu", 17)
+	t.set_font("font", "PopupMenu", font("", 600))
+	t.set_font_size("font_size", "PopupMenu", 16)
 	t.set_color("font_color", "PopupMenu", TEXT)
-	t.set_color("font_hover_color", "PopupMenu", TEXT)
-	t.set_constant("v_separation", "PopupMenu", 12)
-	t.set_constant("item_start_padding", "PopupMenu", 12)
-	t.set_constant("item_end_padding", "PopupMenu", 12)
-	t.set_icon("radio_checked", "PopupMenu", icon("check", 20))
-	t.set_icon("radio_unchecked", "PopupMenu", svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"></svg>'))
-	t.set_icon("checked", "PopupMenu", icon("check", 20))
+	t.set_color("font_hover_color", "PopupMenu", WHITE)
+	t.set_constant("v_separation", "PopupMenu", 8)
+	t.set_constant("item_start_padding", "PopupMenu", 10)
+	t.set_constant("item_end_padding", "PopupMenu", 10)
+	t.set_icon("radio_checked", "PopupMenu", icon("check", 18))
+	t.set_icon("radio_unchecked", "PopupMenu", svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"></svg>'))
+	t.set_icon("checked", "PopupMenu", icon("check", 18))
 
-	# --- interruttore (CheckButton) 76x44 ---
-	var sw_on := '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="47"><rect width="76" height="44" rx="22" fill="#2272B8"/><circle cx="52" cy="22" r="18" fill="#2B3440" fill-opacity="0.25" transform="translate(0 3)"/><circle cx="52" cy="22" r="18" fill="#FFFFFF"/></svg>'
-	var sw_off := '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="47"><rect width="76" height="44" rx="22" fill="#E4DED4"/><circle cx="22" cy="22" r="18" fill="#2B3440" fill-opacity="0.25" transform="translate(0 3)"/><circle cx="22" cy="22" r="18" fill="#FFFFFF"/></svg>'
-	t.set_icon("checked", "CheckButton", svg_texture(sw_on))
-	t.set_icon("unchecked", "CheckButton", svg_texture(sw_off))
-	t.set_icon("checked_disabled", "CheckButton", svg_texture(sw_on))
-	t.set_icon("unchecked_disabled", "CheckButton", svg_texture(sw_off))
+	# --- interruttore (CheckButton) e casella (CheckBox): casella incassata bianca con la spunta ---
+	var box_off := '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><rect x="0" y="0" width="22" height="22" fill="#F4F4F4"/><rect x="0" y="0" width="21" height="21" fill="#7A7A7A"/><rect x="1" y="1" width="20" height="20" fill="#1A1A1A"/><rect x="2" y="2" width="19" height="19" fill="#C8C8C8"/><rect x="3" y="3" width="17" height="17" fill="#FFFFFF"/></svg>'
+	var box_on := box_off.replace('</svg>', '<path d="M6 11.5l3.5 3.5 7-8" fill="none" stroke="#141414" stroke-width="3" stroke-linecap="square"/></svg>')
+	for type in ["CheckButton", "CheckBox"]:
+		t.set_icon("checked", type, svg_texture(box_on))
+		t.set_icon("unchecked", type, svg_texture(box_off))
+		t.set_icon("checked_disabled", type, svg_texture(box_on))
+		t.set_icon("unchecked_disabled", type, svg_texture(box_off))
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			t.set_stylebox(st, type, StyleBoxEmpty.new())
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+			t.set_color(c, type, TEXT)
 	t.set_constant("icon_max_width", "CheckButton", 0)
-	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		t.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
 
 	# --- pannelli ---
 	t.set_stylebox("panel", "PanelContainer", panel_style())
 	t.set_stylebox("panel", "Panel", panel_style())
 	t.set_type_variation("WindowPanel", "PanelContainer")
-	t.set_stylebox("panel", "WindowPanel", panel_style(R_WINDOW, PANEL, Vector4(0, 0, 0, 0)))
+	t.set_stylebox("panel", "WindowPanel", bevel(PANEL, false, Vector4(3, 3, 3, 3)))
+	# barra del titolo blu scuro, testo bianco
 	t.set_type_variation("WindowHeader", "PanelContainer")
-	var wh := box(INSET, 0)
-	wh.corner_radius_top_left = R_WINDOW - 2
-	wh.corner_radius_top_right = R_WINDOW - 2
-	wh.border_color = PANEL_BORDER
-	wh.border_width_bottom = 2
-	wh.content_margin_left = 36
-	wh.content_margin_right = 36
-	wh.content_margin_top = 20
-	wh.content_margin_bottom = 20
+	var wh := box(TITLE_BAR, 0)
+	wh.content_margin_left = 14
+	wh.content_margin_right = 6
+	wh.content_margin_top = 4
+	wh.content_margin_bottom = 4
 	t.set_stylebox("panel", "WindowHeader", wh)
 	t.set_type_variation("InsetPanel", "PanelContainer")
-	var inset := box(INSET, R_PANEL)
-	inset.set_content_margin_all(16)
-	t.set_stylebox("panel", "InsetPanel", inset)
+	t.set_stylebox("panel", "InsetPanel", bevel(INSET, true, Vector4(10, 8, 10, 8), false))
+	t.set_type_variation("FieldPanel", "PanelContainer")
+	t.set_stylebox("panel", "FieldPanel", bevel(FIELD, true, Vector4(10, 8, 10, 8), false))
 	t.set_type_variation("RowPanel", "PanelContainer")
-	var row := box(WHITE, R_BUTTON, PANEL_BORDER, 2)
-	row.content_margin_left = 16
-	row.content_margin_right = 16
-	row.content_margin_top = 10
-	row.content_margin_bottom = 10
-	t.set_stylebox("panel", "RowPanel", row)
+	t.set_stylebox("panel", "RowPanel", bevel(FACE, false, Vector4(10, 6, 10, 6), false))
 	t.set_type_variation("TutorialPanel", "PanelContainer")
-	var tut := panel_style(R_PANEL, PANEL, Vector4(22, 18, 22, 22))
-	tut.border_color = HIGHLIGHT
-	tut.set_border_width_all(3)
+	var tut = bevel(PANEL, false, Vector4(14, 12, 14, 14))
+	tut.outline = HIGHLIGHT
+	tut.outline_w = 3
 	t.set_stylebox("panel", "TutorialPanel", tut)
 	t.set_type_variation("ToastPanel", "PanelContainer")
-	var toast := box(TEXT, 24)   # non a pillola: con testo su più righe diventerebbe un cerchio
-	toast.content_margin_left = 22
-	toast.content_margin_right = 22
-	toast.content_margin_top = 12
-	toast.content_margin_bottom = 12
+	var toast := box(Color("#202020"), 0, OUTLINE, 1)
+	toast.set_content_margin_all(10)
 	t.set_stylebox("panel", "ToastPanel", toast)
 	t.set_type_variation("HudBar", "PanelContainer")
-	t.set_stylebox("panel", "HudBar", panel_style(R_PANEL, PANEL, Vector4(18, 8, 18, 8)))
+	t.set_stylebox("panel", "HudBar", bevel(PANEL, false, Vector4(8, 3, 8, 3)))
 	t.set_type_variation("BuildBar", "PanelContainer")
-	t.set_stylebox("panel", "BuildBar", panel_style(R_PANEL, PANEL, Vector4(10, 10, 10, 12)))
+	t.set_stylebox("panel", "BuildBar", bevel(PANEL, false, Vector4(6, 5, 6, 5)))
+	# riga delle notizie: schermo scuro incassato
+	t.set_type_variation("TickerPanel", "PanelContainer")
+	t.set_stylebox("panel", "TickerPanel", bevel(Color("#101810"), true, Vector4(8, 2, 8, 2), false))
 	t.set_type_variation("TransparentPanel", "PanelContainer")
 	t.set_stylebox("panel", "TransparentPanel", StyleBoxEmpty.new())
 
-	# --- barra di avanzamento: fondo #F6EAD3 con bordo, pieno verde, a pillola ---
-	var pb_bg := box(INSET, R_PILL, PANEL_BORDER, 2)
-	pb_bg.border_width_bottom = 2
-	t.set_stylebox("background", "ProgressBar", pb_bg)
-	var pb_fill := box(POS_FILL, R_PILL)
+	# --- barra di avanzamento: incassata, pieno verde ---
+	t.set_stylebox("background", "ProgressBar", bevel(FIELD, true, Vector4(0, 0, 0, 0), false, 1))
+	var pb_fill := box(POS_FILL, 0)
 	t.set_stylebox("fill", "ProgressBar", pb_fill)
 	t.set_color("font_color", "ProgressBar", TEXT)
 
 	# --- separatori, scroll, tooltip ---
 	var sep := StyleBoxLine.new()
-	sep.color = INSET
-	sep.thickness = 2
+	sep.color = BEVEL_DARK
+	sep.thickness = 1
 	t.set_stylebox("separator", "HSeparator", sep)
 	t.set_constant("separation", "HSeparator", 2)
 	var vsep := StyleBoxLine.new()
-	vsep.color = PANEL_BORDER
-	vsep.thickness = 2
+	vsep.color = BEVEL_DARK
+	vsep.thickness = 1
 	vsep.vertical = true
 	t.set_stylebox("separator", "VSeparator", vsep)
-	t.set_stylebox("scroll", "VScrollBar", StyleBoxEmpty.new())
+	t.set_stylebox("scroll", "VScrollBar", bevel(INSET, true, Vector4(0, 0, 0, 0), false, 1))
 	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		var g := box(SECONDARY_BORDER if st == "grabber" else TEXT2, R_PILL)
-		g.content_margin_left = 5
-		g.content_margin_right = 5
+		var g := bevel(FACE if st == "grabber" else SECONDARY_HOVER, false, Vector4(6, 6, 6, 6), true, 1)
 		t.set_stylebox(st, "VScrollBar", g)
-	var tip := box(TEXT, R_BUTTON)
-	tip.set_content_margin_all(10)
+	var tip := box(TOOLTIP_BG, 0, OUTLINE, 1)
+	tip.set_content_margin_all(6)
 	t.set_stylebox("panel", "TooltipPanel", tip)
-	t.set_color("font_color", "TooltipLabel", WHITE)
-	t.set_font("font", "TooltipLabel", font("Nunito", 700))
+	t.set_color("font_color", "TooltipLabel", TEXT)
+	t.set_font("font", "TooltipLabel", font("", 500))
 	t.set_font_size("font_size", "TooltipLabel", 15)
 	return t
 
@@ -401,13 +416,16 @@ func button(text: String, type := "", icon_name := "", height := 52, icon_px := 
 	var b := Button.new()
 	if type != "":
 		b.theme_type_variation = type
-	b.custom_minimum_size.y = height
-	var size := 18
+	# stile compatto: le altezze della prima guida (40/52/64) diventano 32/40/50
+	var size := 16
 	if height <= 40:
-		size = 16
+		size = 15
 	elif height >= 64:
-		size = 22
-	if size != 18:
+		size = 20
+	height = roundi(height * 0.78)
+	icon_px = maxi(16, roundi(icon_px * 0.8))
+	b.custom_minimum_size.y = height
+	if size != 16:
 		b.add_theme_font_size_override("font_size", size)
 	if icon_name == "":
 		b.text = text
@@ -415,9 +433,9 @@ func button(text: String, type := "", icon_name := "", height := 52, icon_px := 
 	var h := HBoxContainer.new()
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	h.offset_top = 0
-	h.offset_bottom = -4   # lo spessore dell'ombra sotto
+	h.offset_bottom = 0
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 10)
+	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
 	var ic := TextureRect.new()
@@ -437,7 +455,7 @@ func button(text: String, type := "", icon_name := "", height := 52, icon_px := 
 	b.set_meta("label", l)
 	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, 0)
 	# larghezza minima: icona + testo + margini
-	l.resized.connect(func(): b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, h.get_combined_minimum_size().x + 44))
+	l.resized.connect(func(): b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, h.get_combined_minimum_size().x + 28))
 	return b
 
 
@@ -486,11 +504,11 @@ func chip(text: String, kind := "off", icon_name := "") -> PanelContainer:
 			bg = SELECTED_BG
 			fg = PRIMARY_DARK
 	var p := PanelContainer.new()
-	var s := box(bg, R_PILL)
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 3
-	s.content_margin_bottom = 3
+	var s := box(bg, 0, bg.darkened(0.45), 1)
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 1
+	s.content_margin_bottom = 1
 	p.add_theme_stylebox_override("panel", s)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var h := HBoxContainer.new()
@@ -504,26 +522,21 @@ func chip(text: String, kind := "off", icon_name := "") -> PanelContainer:
 		h.add_child(ic)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font("Nunito", 800))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_override("font", font("", 700))
+	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", fg)
 	h.add_child(l)
 	p.set_meta("label", l)
 	return p
 
 
-## Chip grande bianca dell'intestazione delle finestre (es. "Punti prestigio: 5"), testo Fredoka 18
+## Campo incassato chiaro dell'intestazione delle finestre (es. "Punti prestigio: 5")
 func header_chip(text: String, icon_name := "") -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := box(WHITE, R_PILL, PANEL_BORDER, 2)
-	s.content_margin_left = 18
-	s.content_margin_right = 18
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	p.add_theme_stylebox_override("panel", s)
+	p.add_theme_stylebox_override("panel", bevel(FIELD, true, Vector4(10, 3, 10, 3), false))
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var row := icon_row(icon_name, text, "SubtitleLabel", 24, 8)
-	(row.get_child(row.get_child_count() - 1) as Label).add_theme_font_size_override("font_size", 18)
+	var row := icon_row(icon_name, text, "SubtitleLabel", 20, 6)
+	(row.get_child(row.get_child_count() - 1) as Label).add_theme_font_size_override("font_size", 16)
 	p.add_child(row)
 	p.set_meta("label", row.get_child(row.get_child_count() - 1))
 	return p
@@ -547,15 +560,15 @@ func set_chip(p: PanelContainer, text: String, kind: String) -> void:
 ## Pallino viola con un numero, in alto a destra di un pulsante icona
 func badge(parent: Control, kind := "points") -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := box(PRESTIGE if kind == "points" else WHITE, R_PILL, WHITE if kind == "points" else DISABLED_DARK, 2)
-	s.content_margin_left = 6
-	s.content_margin_right = 6
-	s.content_margin_top = 1
-	s.content_margin_bottom = 1
+	var s := box(NEG_TEXT if kind == "points" else FACE, 0, OUTLINE, 1)
+	s.content_margin_left = 4
+	s.content_margin_right = 4
+	s.content_margin_top = 0
+	s.content_margin_bottom = 0
 	p.add_theme_stylebox_override("panel", s)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	p.position = Vector2(parent.custom_minimum_size.x - 18, -8)
+	p.position = Vector2(parent.custom_minimum_size.x - 14, -6)
 	if kind == "points":
 		var l := label("", "BadgeLabel")
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -595,29 +608,33 @@ func make_window(host: Control, title: String, icon_name: String, on_close: Call
 	header.theme_type_variation = "WindowHeader"
 	v.add_child(header)
 	var hh := HBoxContainer.new()
-	hh.add_theme_constant_override("separation", 16)
+	hh.add_theme_constant_override("separation", 12)
 	header.add_child(hh)
-	var t := icon_row(icon_name, title, "TitleLabel", 40, 16)
+	var t := icon_row(icon_name, title, "TitleLabel", 28, 10)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tl: Label = t.get_child(t.get_child_count() - 1)
+	tl.add_theme_color_override("font_color", WHITE)
+	tl.add_theme_font_size_override("font_size", 22)
 	hh.add_child(t)
 	var right := HBoxContainer.new()
-	right.add_theme_constant_override("separation", 16)
+	right.add_theme_constant_override("separation", 10)
 	hh.add_child(right)
 	var close := Button.new()
-	close.icon = icon("close", 28)
-	close.custom_minimum_size = Vector2(52, 52)
+	close.icon = icon("close", 18)
+	close.custom_minimum_size = Vector2(32, 28)
+	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.tooltip_text = tr("Chiudi (Esc)")
 	close.add_theme_constant_override("h_separation", 0)
-	var cs := _button_style(WHITE, SECONDARY_BORDER, R_BUTTON, false, 2, 10)
-	close.add_theme_stylebox_override("normal", cs)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		close.add_theme_stylebox_override(st, _button_style(FACE if st != "hover" else SECONDARY_HOVER, OUTLINE, 0, st.contains("pressed"), 2, 4, 2))
 	close.pressed.connect(on_close)
 	hh.add_child(close)
 	var body_m := MarginContainer.new()
 	body_m.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_m.add_theme_constant_override("margin_left", 36)
-	body_m.add_theme_constant_override("margin_right", 36)
-	body_m.add_theme_constant_override("margin_top", 24)
-	body_m.add_theme_constant_override("margin_bottom", 28)
+	body_m.add_theme_constant_override("margin_left", 20)
+	body_m.add_theme_constant_override("margin_right", 20)
+	body_m.add_theme_constant_override("margin_top", 16)
+	body_m.add_theme_constant_override("margin_bottom", 16)
 	v.add_child(body_m)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)

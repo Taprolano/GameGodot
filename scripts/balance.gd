@@ -27,6 +27,13 @@ const ENTRANCE := Vector2i(0, 4)
 const ENTRANCE_ENERGY := 30.0
 const ENTRANCE_ENERGY_RADIUS := 5
 
+# --- Data in gioco e ciclo giorno/notte -----------------------------------
+# Un giorno in città dura DAY_SECONDS secondi di gioco; ogni città nuova parte dal
+# 1 gennaio 2000 alle 7 del mattino (solo grafica: non cambia le regole).
+const DAY_SECONDS := 300.0
+const DAY_START := 7.0 / 24.0
+const START_UNIX := 946684800   # 1 gennaio 2000, 00:00 UTC
+
 # --- Economia di base ----------------------------------------------------
 const START_COINS := 100.0
 const TAX_PER_CITIZEN := 0.1   # monete al secondo per ogni abitante
@@ -276,9 +283,6 @@ const EVENT_RETRY := 10.0              # se in città non c'è un posto adatto, 
 const MINIGAME_DURATION := 30.0        # secondi di una partita
 const MINIGAME_TARGET_SCORE := 25      # pacchi presi per avere il premio massimo
 const MINIGAME_MAX_MINUTES := 1.5      # premio massimo = 1,5 minuti di produzione attuale
-const MINIGAME_SPAWN_EVERY := 0.7      # secondi tra un pacco e l'altro
-const MINIGAME_FALL_SPEED := 220.0     # pixel al secondo
-const MINIGAME_HIT_MARGIN := 20.0      # pixel intorno al pacco che contano ancora come presa
 
 # --- Grafica -------------------------------------------------------------
 const CARS_PER_ROAD := 0.3     # macchine per lotto di strada collegato
@@ -401,9 +405,9 @@ static func tree_cost(node: String, current_level: int) -> int:
 # Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0, "city": 1,
-		"desc": "Prendi i pacchi che cadono dai camion.", "script": "res://scripts/minigames/mg_catch.gd"},
+		"desc": "Guida il furgone e prendi i pacchi. Evita i sacchi della spazzatura.", "script": "res://scripts/minigames/mg_catch.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0, "city": 1,
-		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
+		"desc": "Clic su un incrocio per cambiare il suo semaforo. Non fermare l'ambulanza.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0, "city": 1,
 		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0, "city": 2,
@@ -432,10 +436,34 @@ const MINIGAME_SPOTS := {
 }
 const MINIGAME_ORDER := ["pacchi", "traffico", "tubi", "blackout", "mercato", "piano", "drone", "bici"]
 
+# Raccolta veloce: furgoncino che prende i pacchi
+const CATCH_DURATION := 30.0
+const CATCH_TARGET := 60               # punti per il premio pieno
+const CATCH_POINTS := 1                # punti di un pacco normale (il fragile vale il doppio)
+const CATCH_FRAGILE_CHANCE := 0.2      # probabilità che un oggetto sia un pacco fragile
+const CATCH_TRASH_CHANCE := 0.15       # probabilità di un sacco della spazzatura (città piccola)
+const CATCH_TRASH_CHANCE_HARD := 0.25  # ... con tutti i quartieri
+const CATCH_TRASH_PENALTY := 3         # punti tolti prendendo un sacco
+const CATCH_STREAK_STEP := 5           # prese di fila per salire di moltiplicatore
+const CATCH_MULT_MAX := 3
+const CATCH_SPAWN_EVERY := 0.6         # secondi tra un oggetto e l'altro (scende fino al 60% a fine partita)
+const CATCH_FALL_SPEED := 260.0        # pixel al secondo (sale del 30% a fine partita)
+const CATCH_HARD_SPEED_MULT := 1.4     # con tutti i quartieri cade tutto 1,4 volte più veloce
+const CATCH_VAN_SPEED := 1100.0        # pixel al secondo del furgone
 # Traffico
 const TRAFFIC_DURATION := 30.0
-const TRAFFIC_TARGET := 20          # auto passate per il premio pieno
-const TRAFFIC_CRASH_PENALTY := 3    # ogni scontro vale come 3 auto in meno
+const TRAFFIC_TARGET := 25             # punti per il premio pieno (1 punto per auto passata)
+const TRAFFIC_CRASH_PENALTY := 3       # punti tolti per ogni scontro
+const TRAFFIC_LIVES := 3               # code arrivate al bordo prima che la partita finisca
+const TRAFFIC_SPAWN_EVERY := 0.8       # secondi tra un'auto e l'altra (in media)
+const TRAFFIC_SPEED := 170.0           # pixel al secondo
+const TRAFFIC_STRAIGHT_CHANCE := 0.5   # probabilità di andare dritto (il resto metà destra, metà sinistra)
+const TRAFFIC_RUSH_START := 0.75       # l'ora di punta comincia a 3/4 della partita
+const TRAFFIC_RUSH_MULT := 0.5         # nell'ora di punta le auto arrivano il doppio più spesso
+const TRAFFIC_AMBULANCE_CHANCE := 0.08 # probabilità che un'auto nuova sia un'ambulanza
+const TRAFFIC_AMBULANCE_PENALTY := 3   # punti tolti ogni volta che l'ambulanza si ferma
+const TRAFFIC_AMBULANCE_BONUS := 3     # punti per un'ambulanza che esce dallo schermo
+const TRAFFIC_HARD_MULT := 0.7         # con tutti i quartieri le auto arrivano x0.7 del tempo
 # Tubi
 const PIPES_SIZE := 5
 const PIPES_TARGETS := 3
