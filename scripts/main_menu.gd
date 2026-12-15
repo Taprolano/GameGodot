@@ -4,6 +4,7 @@ extends Node3D
 ## Voci: Continua, Nuova partita, Opzioni, Esci.
 
 const Models = preload("res://scripts/models.gd")
+const OptionsPanel = preload("res://scripts/ui/options_panel.gd")
 
 ## Titolo provvisorio del gioco: si cambia qui (e in project.godot, config/name)
 const GAME_TITLE := "Incremetropolis"
@@ -54,6 +55,7 @@ func _make_world() -> void:
 	_sun.light_color = Color(1.0, 0.92, 0.8)
 	add_child(_sun)
 	Settings.apply_3d(_env, _sun)
+	Settings.changed.connect(_on_settings_changed)
 
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -67,6 +69,14 @@ func _make_world() -> void:
 	_camera.fov = 45
 	add_child(_camera)
 	_place_camera()
+
+
+func _on_settings_changed() -> void:
+	Settings.apply_3d(_env, _sun)
+
+
+func _exit_tree() -> void:
+	Settings.changed.disconnect(_on_settings_changed)
 
 
 func _make_skyline() -> void:
@@ -263,85 +273,15 @@ func _build_main() -> void:
 		get_tree().quit())
 
 
+## Opzioni: la stessa finestra della partita (scripts/ui/options_panel.gd), con in più "Azzera progressi"
 func _build_options() -> void:
-	var bg := ColorRect.new()
-	bg.color = Ui.BACKDROP
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ui.add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ui.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Ui.panel_style(Ui.R_PANEL, Ui.PANEL, Vector4(40, 36, 40, 36)))
-	panel.custom_minimum_size = Vector2(660, 0)
-	center.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
-	v.add_child(Ui.icon_row("settings", tr("Opzioni"), "TitleLabel", 40, 16))
-
-	var codes := Settings.LANGUAGES.keys()
-	var lang := OptionButton.new()
-	for c in codes:
-		lang.add_item(Settings.LANGUAGES[c])
-	lang.selected = codes.find(Settings.language)
-	lang.item_selected.connect(func(i: int):
-		Settings.language = codes[i]
-		Settings.apply()
-		Settings.save()
-		Game.eco.recompute()   # le note degli edifici vengono riscritte nella nuova lingua
-		_build_ui())   # ridisegna il menu nella nuova lingua
-	_option_row(v, tr("Lingua"), lang)
-
-	var fs := CheckButton.new()
-	fs.button_pressed = Settings.fullscreen
-	fs.toggled.connect(func(on: bool):
-		Settings.fullscreen = on
-		Settings.apply()
-		Settings.save())
-	_option_row(v, tr("Schermo intero"), fs)
-
-	var q := OptionButton.new()
-	for n in Settings.QUALITY_NAMES:
-		q.add_item(tr(n))
-	q.selected = Settings.quality
-	q.item_selected.connect(func(i: int):
-		Settings.quality = i
-		Settings.apply()
-		Settings.apply_3d(_env, _sun)
-		Settings.save())
-	_option_row(v, tr("Qualità grafica"), q)
-
-	# cancella tutto il salvataggio: città, prestige, traguardi, record e tutorial
-	var reset := Ui.button(tr("Azzera"), "NegativeButton", "", 52)
-	reset.custom_minimum_size.x = 260
-	reset.disabled = not FileAccess.file_exists(Game.SAVE_PATH)
-	reset.pressed.connect(_reset_ask)
-	_option_row(v, tr("Azzera progressi"), reset)
-
-	var back := Ui.button(tr("Indietro"), "", "", 64)
-	back.custom_minimum_size.x = 220
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func():
+	var p := OptionsPanel.new()
+	p.on_reset_progress = _reset_ask
+	p.reset_progress_enabled = FileAccess.file_exists(Game.SAVE_PATH)
+	p.closed.connect(func():
 		_options_open = false
-		_build_ui())
-	v.add_child(back)
-
-
-## Riga delle opzioni: nome a sinistra, controllo a destra, linea sotto
-func _option_row(v: VBoxContainer, text: String, control: Control) -> void:
-	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 56
-	v.add_child(row)
-	var l := Ui.label(text, "SubtitleLabel")
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(l)
-	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if control is OptionButton:
-		control.custom_minimum_size = Vector2(260, 52)
-	row.add_child(control)
-	v.add_child(HSeparator.new())
+		_build_ui.call_deferred())
+	_ui.add_child(p)
 
 
 func _continue() -> void:

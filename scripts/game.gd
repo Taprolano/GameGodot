@@ -148,6 +148,13 @@ func _new_wait() -> float:
 func _update_event(dt: float) -> void:
 	if minigame_active or not minigame_unlocked():
 		return
+	if not Settings.show_events:
+		# fumetti spenti nelle opzioni: niente eventi (quello in corso sparisce)
+		if not event.is_empty():
+			event = {}
+			event_wait = _new_wait()
+			event_changed.emit()
+		return
 	if event.is_empty():
 		event_wait -= dt
 		if event_wait <= 0.0:
@@ -479,6 +486,14 @@ static func fmt(v: float) -> String:
 	var a := absf(v)
 	if a < 1000.0:
 		return str(floori(v))
+	if Settings.number_format == 1:
+		# scientifico: 1.25e6
+		var e := floori(log(a) / log(10.0))
+		var m := v / pow(10.0, e)
+		if absf(m) >= 9.995:   # l'arrotondamento a 2 cifre porterebbe a 10.00
+			m /= 10.0
+			e += 1
+		return "%.2fe%d" % [m, e]
 	var units := ["K", "M", "B", "T", "Qa", "Qi"]
 	var i := -1
 	while a >= 1000.0 and i < units.size() - 1:
