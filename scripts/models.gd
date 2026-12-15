@@ -368,6 +368,34 @@ static func _park(pos: Vector2i) -> Node3D:
 	return root if root.get_child_count() > 0 else null
 
 
+# alberi dei boschi: [nome, varianti, misura minima, misura massima]; i tondi escono più spesso
+const WOOD_TREES := [["tree_round", 3, 0.3, 0.42], ["tree_round", 3, 0.3, 0.42], ["pine", 3, 0.26, 0.34],
+	["pine", 3, 0.26, 0.34], ["birch", 2, 0.2, 0.26], ["bush", 3, 0.2, 0.28]]
+# piccole cose sul prato dei lotti vuoti: [nome, varianti, misura]
+const GROUND_BITS := [["tufts", 2, 0.26], ["tufts", 2, 0.26], ["flowers", 2, 0.26], ["rocks", 1, 0.16], ["bush", 3, 0.2]]
+
+
+## Ciuffi d'erba, fiori, sassi o un cespuglio su un lotto vuoto (sempre uguali per lo
+## stesso lotto). null se il lotto resta liscio o se i modelli mancano.
+static func ground_bits(pos: Vector2i) -> Node3D:
+	if not ResourceLoader.exists(OWN_KIT + "nature/tufts_1.glb"):
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(pos.x * 19349663 ^ pos.y * 83492791) + 3
+	if rng.randf() < 0.45:
+		return null
+	var root := Node3D.new()
+	for i in rng.randi_range(1, 2):
+		var bit: Array = GROUND_BITS[rng.randi_range(0, GROUND_BITS.size() - 1)]
+		var n := sized("nature/%s_%d" % [bit[0], rng.randi_range(1, bit[1])], bit[2])
+		if n == null:
+			continue
+		n.position = Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+		n.rotation.y = rng.randf() * TAU
+		root.add_child(n)
+	return root
+
+
 ## Gruppo di alberi messi in modo naturale in un lotto: posizioni sparse ma non
 ## sovrapposte, rotazione e grandezza diverse, i due alberi Kenney mescolati.
 ## "seed" rende il gruppo sempre uguale per lo stesso lotto.
@@ -387,10 +415,17 @@ static func tree_cluster(seed: int, count: int, min_dist := 0.2) -> Node3D:
 				break
 		if ok:
 			spots.append(p)
+	var own_trees := ResourceLoader.exists(OWN_KIT + "nature/tree_round_1.glb")
 	for p in spots:
-		var big := rng.randf() < 0.55
-		var tree := sized("suburban/" + ("tree-large" if big else "tree-small"),
-			rng.randf_range(0.26, 0.4) if big else rng.randf_range(0.2, 0.3))
+		var tree: Node3D
+		if own_trees:
+			# alberi nostri (mondo.py): tondi, pini, betulle e cespugli mescolati
+			var kind: Array = WOOD_TREES[rng.randi_range(0, WOOD_TREES.size() - 1)]
+			tree = sized("nature/%s_%d" % [kind[0], rng.randi_range(1, kind[1])], rng.randf_range(kind[2], kind[3]))
+		else:
+			var big := rng.randf() < 0.55
+			tree = sized("suburban/" + ("tree-large" if big else "tree-small"),
+				rng.randf_range(0.26, 0.4) if big else rng.randf_range(0.2, 0.3))
 		if tree == null:
 			continue
 		tree.position = p
@@ -431,8 +466,27 @@ static func _same(a: Array, b: Array) -> bool:
 	return true
 
 
-## Abitante che cammina (con l'animazione "walk" del pacchetto Mini Characters)
+## Abitanti a blocchi nostri (tools/models3d/blocks/mondo.py): 12 varianti.
+## Braccia e gambe sono nodi separati col perno a spalla e anca: la camminata la fa
+## walk_pose() ruotandoli. Se mancano i file si usano i personaggi Kenney animati.
+const OWN_PEOPLE := 12
+const WALKER_SCALE := 1.35   # i modelli sono alti 0.18 lotti: così stanno bene vicino alle auto
+const LIMBS := ["gamba_s", "gamba_d", "braccio_s", "braccio_d"]
+
+
 static func walker(rng: RandomNumberGenerator) -> Node3D:
+	var own := scene(OWN_KIT + "people/p%02d.glb" % rng.randi_range(1, OWN_PEOPLE))
+	if own != null:
+		var p := own.instantiate() as Node3D
+		var limbs: Array = []
+		for limb_name in LIMBS:
+			limbs.append(p.find_child(limb_name, true, false))
+		p.scale = Vector3.ONE * WALKER_SCALE
+		var holder := Node3D.new()
+		holder.add_child(p)
+		if not limbs.has(null):
+			holder.set_meta("limbs", limbs)
+		return holder
 	var who: String = PEOPLE[rng.randi_range(0, PEOPLE.size() - 1)]
 	var n := instance(ROOT + "characters/character-%s.glb" % who)
 	if n == null:
@@ -464,6 +518,25 @@ static func car(rng: RandomNumberGenerator, length: float, extra: Array = []) ->
 	var root := Node3D.new()
 	root.add_child(n)
 	return root
+
+
+## Camminata fatta dal codice: gambe e braccia oscillano in senso opposto.
+## "phase" cresce col tempo (radianti); amp = ampiezza in radianti (0 = fermo).
+static func walk_pose(holder: Node3D, phase: float, amp := 0.6) -> void:
+	if not holder.has_meta("limbs"):
+		return
+	var limbs: Array = holder.get_meta("limbs")
+	var a := sin(phase) * amp
+	(limbs[0] as Node3D).rotation.x = a
+	(limbs[1] as Node3D).rotation.x = -a
+	(limbs[2] as Node3D).rotation.x = -a * 0.8
+	(limbs[3] as Node3D).rotation.x = a * 0.8
+
+
+## Pezzo nostro senza equivalente Kenney (tools/models3d/blocks/mondo.py), es. "signs/warning"
+static func own(path: String) -> Node3D:
+	var s := scene(OWN_KIT + path + ".glb")
+	return s.instantiate() as Node3D if s != null else null
 
 
 static func traffic_light() -> Node3D:

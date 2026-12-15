@@ -103,8 +103,11 @@ func icon(name: String, px: int = 32) -> Texture2D:
 	if _icons.has(key):
 		return _icons[key]
 	var tex: Texture2D
-	# versione "ricca" fatta con ComfyUI (tools/ui/comfy), se esiste
-	var ai_path := "res://assets/ui/icons_ai/%s.png" % name
+	# icone 3D a blocchi (tools/models3d/blocks/icone.py + tools/ui/contorno_icone.py),
+	# poi la versione fatta con ComfyUI (tools/ui/comfy), se esistono
+	var ai_path := "res://assets/ui/icons_3d/%s.png" % name
+	if not ResourceLoader.exists(ai_path):
+		ai_path = "res://assets/ui/icons_ai/%s.png" % name
 	if ResourceLoader.exists(ai_path):
 		var ai_img := (load(ai_path) as Texture2D).get_image()
 		if ai_img.is_compressed():
