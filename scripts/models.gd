@@ -95,8 +95,9 @@ static func _aabb(node: Node, xf: Transform3D) -> AABB:
 
 
 ## Edificio: restituisce null se il modello manca
-static func building(type: String, level: int, pos: Vector2i, milestones: int) -> Node3D:
-	var own := _own_model(type, pos)
+## "branches" = indici (0..2) dei rami completati di quel tipo: scelgono il modello potenziato
+static func building(type: String, level: int, pos: Vector2i, milestones: int, branches: Array = []) -> Node3D:
+	var own := _own_model(type, pos, branches)
 	if own != null:
 		return own
 	var root := Node3D.new()
@@ -143,22 +144,61 @@ const OWN_VARIANTS := {"casa": 12, "negozio": 12, "segheria": 4, "centrale": 3, 
 	"torre_acqua": 2, "raffineria": 2, "campo_solare": 1, "piazza": 2, "porto": 3, "belvedere": 3}
 
 
-static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO) -> Node3D:
+# scala e centro di ogni variante, calcolati una volta: [scala, centro, quota del suolo]
+static var _fits := {}
+
+
+## Modelli potenziati dei rami: vNN_b<maschera>.glb (maschera = somma di 1<<ramo), cioè il
+## modello base con in più i pezzi dei rami completati. La scala è la stessa per tutte le
+## versioni di una variante e la decide quella con tutti e 3 i rami (vNN_b7), che deve stare
+## nel lotto: così l'edificio non cambia mai grandezza, il base occupa meno del lotto e i rami
+## riempiono lo spazio libero intorno.
+static func _variant_fit(type: String, base: String) -> Array:
+	if _fits.has(base):
+		return _fits[base]
+	var m := instance(base + ".glb")
+	var bb := _aabb(m, Transform3D.IDENTITY)
+	m.free()
+	var side := maxf(bb.size.x, bb.size.z)
+	var c := bb.get_center()
+	var k := (0.98 if OWN_FULL_LOT.has(type) else 0.92) / maxf(side, 0.001)
+	var max_h: float = OWN_MAX_HEIGHT.get(type, 10.0)
+	if bb.size.y * k > max_h:
+		k = max_h / bb.size.y
+	if ResourceLoader.exists(base + "_b7.glb"):
+		var full := instance(base + "_b7.glb")
+		var fb := _aabb(full, Transform3D.IDENTITY)
+		full.free()
+		# distanza massima dal centro del base: le aggiunte non escono dal lotto
+		var ext := 2.0 * maxf(maxf(c.x - fb.position.x, fb.end.x - c.x), maxf(c.z - fb.position.z, fb.end.z - c.z))
+		k = minf(k, 0.98 / maxf(ext, 0.001))
+		if fb.size.y * k > max_h * 1.25:
+			k = max_h * 1.25 / fb.size.y
+	_fits[base] = [k, c, bb.position.y]
+	return _fits[base]
+
+
+static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO, branches: Array = []) -> Node3D:
 	if not OWN_VARIANTS.has(type):
 		return null
 	var n: int = OWN_VARIANTS[type]
-	var path := OWN_DIR + type + "/v%02d.glb" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
-	if not ResourceLoader.exists(path):
+	var base := OWN_DIR + type + "/v%02d" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
+	if not ResourceLoader.exists(base + ".glb"):
 		return null
+	var mask := 0
+	for i in branches:
+		mask |= 1 << int(i)
+	var path := base + ".glb"
+	if mask != 0 and ResourceLoader.exists(base + "_b%d.glb" % mask):
+		path = base + "_b%d.glb" % mask
 	var model := instance(path)
 	if model == null:
 		return null
-	fit(model, 0.98 if OWN_FULL_LOT.has(type) else 0.92)
-	var h: float = _aabb(model, Transform3D.IDENTITY).size.y
-	var max_h: float = OWN_MAX_HEIGHT.get(type, 10.0)
-	if h > max_h:
-		model.scale *= max_h / h
-		model.position *= max_h / h
+	var fit_: Array = _variant_fit(type, base)
+	var k: float = fit_[0]
+	var c: Vector3 = fit_[1]
+	model.scale = Vector3.ONE * k
+	model.position = Vector3(-c.x * k, -float(fit_[2]) * k, -c.z * k)
 	var root := Node3D.new()
 	root.add_child(model)
 	return root
