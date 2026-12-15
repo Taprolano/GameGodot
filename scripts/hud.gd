@@ -16,8 +16,6 @@ var city: CityView
 # barra delle risorse
 var _res := {}             # chiave -> Label (valore) ; chiave_rate -> Label (al secondo)
 var _region_label: Label
-var _boost_chip: PanelContainer
-var _boost_sep: Control
 # barra di costruzione
 const Thumbs = preload("res://scripts/ui/thumbs.gd")
 var _thumbs: Node   # miniature 3D degli edifici
@@ -155,8 +153,6 @@ func _build_resource_bar(root: Control) -> void:
 			sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(sub)
 			_res[item[0] + "_rate"] = sub
-	_boost_chip = Ui.chip("", "warn", "clock")
-	h.add_child(_boost_chip)
 
 
 func _icon_button(root: Control, icon_name: String, x_from_right: float) -> Button:
@@ -794,9 +790,6 @@ func _refresh() -> void:
 	_res["citizens_rate"].text = tr("lavoratori richiesti: %d") % roundi(e.workers_needed)
 	_res["energy"].text = "%d / %d" % [roundi(e.energy_use), roundi(e.energy_prod)]
 	_res["happiness"].text = str(roundi(e.happiness))
-	_boost_chip.visible = Game.boost_left > 0.0
-	if _boost_chip.visible:
-		Ui.set_chip(_boost_chip, tr("Bonus lotteria x%.1f (%s)") % [Game.boost_mult, Game.fmt_time(Game.boost_left)], "warn")
 
 	# --- barra di costruzione ---
 	for type in _build_buttons:
