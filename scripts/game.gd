@@ -104,6 +104,10 @@ func remove_road(pos: Vector2i) -> bool:
 	return _result(eco.remove_road(pos), "")
 
 
+func remove_at(pos: Vector2i) -> bool:
+	return _result(eco.remove_at(pos), "")
+
+
 func buy_spec(id: String) -> bool:
 	return _result(eco.spec_buy(id), tr("Specializzazione: %s") % tr(B.SPEC_NODES[id]["name"]) if B.SPEC_NODES.has(id) else "")
 
