@@ -415,7 +415,7 @@ const MINIGAMES := {
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0, "city": 2,
 		"desc": "Scambia merci vicine per allinearne tre uguali e completa gli ordini dei clienti.", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0, "city": 3,
-		"desc": "Incastra le forme degli edifici nella griglia senza lasciare buchi.", "script": "res://scripts/minigames/mg_plan.gd"},
+		"desc": "Trascina un pezzo nella griglia (R per ruotarlo). Righe e colonne piene si svuotano e danno punti, doppi se tutte dello stesso tipo.", "script": "res://scripts/minigames/mg_plan.gd"},
 	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0, "city": 4,
 		"desc": "Trova le differenze tra le due foto del tuo quartiere e cliccale.", "script": "res://scripts/minigames/mg_drone.gd"},
 	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0, "city": 5,
@@ -504,8 +504,12 @@ const MARKET_ORDER_HARD_MULT := 1.3    # con tutti i quartieri gli ordini sono 1
 const MARKET_ORDER_BONUS := 10         # punti per un ordine completato
 const MARKET_FALL_SPEED := 9.0         # celle al secondo dell'animazione di caduta
 # Piano del quartiere
-const PLAN_SIZE := 6
+const PLAN_SIZE := 8
 const PLAN_DURATION := 60.0
+const PLAN_LINE_POINTS := 10           # punti per una riga o colonna svuotata (doppi se tutta dello stesso tipo)
+const PLAN_TARGET := 150               # punti per il premio pieno (1 punto per casella messa)
+const PLAN_BIG_CHANCE := 0.1           # probabilità di un pezzo grande (città piccola)
+const PLAN_BIG_CHANCE_HARD := 0.35     # ... con tutti i quartieri
 # Foto dal drone
 const DRONE_DIFFERENCES := 5
 const DRONE_DURATION := 45.0
