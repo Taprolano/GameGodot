@@ -69,6 +69,7 @@ Per provarli velocemente:
   ```
 
   Il file `_console.exe` è incluso nello zip di Godot per Windows. Il risultato finisce anche in `simulazione.csv`.
+- **Test di bilanciamento**: `tools/balance_test.gd` fa giocare 7 tipi di giocatore (ottimizzatore, normale, bravo ai minigiochi, due coppie di specializzazioni, chi gioca a sessioni con il gioco chiuso in mezzo, 60 ore di fila) e stampa ritmo delle novità, durata delle città, punti prestigio, quota di monete da minigiochi e offline, e quanto ci mette ogni acquisto a ripagarsi. Si lancia come il simulatore, con `res://tools/balance_test.gd`; per alcuni profili soltanto, aggiungi in fondo `-- normale casual`. Il risultato finisce anche in `bilanciamento.csv`. Ci mette qualche minuto.
 
 ## Com'è organizzato il codice
 
@@ -91,6 +92,7 @@ Per provarli velocemente:
 | `scripts/settings.gd` | Opzioni (lingua, schermo intero, qualità grafica) salvate in `user://settings.cfg` (caricato sempre, nome `Settings`) |
 | `scripts/lang_en.gd` | Traduzioni in inglese |
 | `tools/simulate.gd` | Simulatore per le curve |
+| `tools/balance_test.gd` | Test di bilanciamento con più tipi di giocatore |
 | `scripts/ui/ui_theme.gd` | Tema unico dell'interfaccia (colori, font, forme della guida di stile) e aiuti per finestre, chip e icone (caricato sempre, nome `Ui`) |
 | `scripts/ui/icon_data.gd` | Le 56 icone come testo SVG (file generato, non modificarlo a mano) |
 | `assets/ui/fonts/` | Font Fredoka e Nunito (licenza SIL OFL, file `OFL-*.txt`) |
