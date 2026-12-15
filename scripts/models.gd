@@ -10,6 +10,7 @@ extends RefCounted
 ## Per ogni lotto si sceglie il pezzo e lo si ruota per collegarlo alle strade vicine.
 
 const ROOT := "res://assets/kenney/"
+const OWN_KIT := "res://assets/models/kit/"
 
 const HOUSES := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u"]
 const SHOPS := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"]
@@ -44,6 +45,12 @@ static func scene(path: String) -> PackedScene:
 
 
 static func instance(path: String) -> Node3D:
+	# i nostri pezzi a blocchi (tools/models3d/blocks/kit.py) hanno lo stesso nome, la
+	# stessa misura e gli stessi lati dei Kenney: se c'è il nostro si usa quello
+	if path.begins_with(ROOT):
+		var own := OWN_KIT + path.substr(ROOT.length())
+		if ResourceLoader.exists(own):
+			path = own
 	var s := scene(path)
 	if s == null:
 		return null
