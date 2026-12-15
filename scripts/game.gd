@@ -127,7 +127,7 @@ func minigame_unlocked(id: String = "") -> bool:
 func _check_minigame_unlocks() -> void:
 	# si sbloccano in ordine, quando le monete guadagnate superano la soglia
 	for id in B.MINIGAME_ORDER:
-		if not minigames_unlocked.has(id) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
+		if not minigames_unlocked.has(id) and city_number >= B.MINIGAMES[id].get("city", 1) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
 			minigames_unlocked.append(id)
 			notify.emit(tr("Nuovo minigioco: ") + tr(B.MINIGAMES[id]["name"]))
 
@@ -294,7 +294,11 @@ func load_game() -> void:
 		if k == "gettoni":   # vecchio nodo dei gettoni: i livelli comprati passano agli eventi
 			prestige_levels["eventi"] = mini(int(lv[k]), B.PRESTIGE_TREE["eventi"]["max"])
 		elif B.PRESTIGE_TREE.has(k):
-			prestige_levels[k] = int(lv[k])
+			# livelli oltre il nuovo massimo: si restituiscono i punti spesi
+			var mx: int = B.PRESTIGE_TREE[k]["max"]
+			for l in range(mx, int(lv[k])):
+				prestige_points += B.tree_cost(k, l)
+			prestige_levels[k] = mini(int(lv[k]), mx)
 	city_number = int(meta.get("city_number", 1))
 	region = meta.get("region", "pianura")
 	if not B.REGIONS.has(region):
@@ -386,12 +390,25 @@ func apply_mods() -> void:
 		"entrance_energy": tree_value("energia"),
 		"start_coins": tree_value("partenza"),
 		"blocked": r["blocked"],
+		"no_competition": r.get("no_competition", false),
+		"cluster_mult": r.get("cluster_mult", 1.0),
+		"group_size": r.get("group_size", B.GROUP_SIZE),
 	}
 	eco.recompute()
 
 
 func prestige_available() -> bool:
-	return eco.districts.size() >= B.PRESTIGE_UNLOCK_DISTRICTS
+	return eco.prestige_ready()
+
+
+## La regione si può scegliere per la prossima città?
+func region_open(r: String) -> bool:
+	return city_number + 1 >= B.REGIONS[r].get("city", 1)
+
+
+## Il bonus permanente si può comprare in questa città?
+func tree_open(node: String) -> bool:
+	return city_number >= B.PRESTIGE_TREE[node].get("city", 1)
 
 
 func prestige_gain() -> int:
@@ -399,7 +416,7 @@ func prestige_gain() -> int:
 
 
 func do_prestige(new_region: String) -> bool:
-	if not prestige_available() or not B.REGIONS.has(new_region):
+	if not prestige_available() or not B.REGIONS.has(new_region) or not region_open(new_region):
 		return false
 	var gain := prestige_gain()
 	prestige_points += gain
@@ -418,6 +435,9 @@ func do_prestige(new_region: String) -> bool:
 
 func buy_tree(node: String) -> bool:
 	var lvl := tree_level(node)
+	if not tree_open(node):
+		notify.emit(tr("Si sblocca dalla città n. %d") % B.PRESTIGE_TREE[node]["city"])
+		return false
 	if lvl >= B.PRESTIGE_TREE[node]["max"]:
 		notify.emit(tr("Livello massimo"))
 		return false

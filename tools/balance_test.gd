@@ -51,11 +51,14 @@ const PROFILES := {
 	"casual": {"desc": "2 sessioni al giorno da 20 minuti, gioco chiuso 10 ore in mezzo (offline al massimo consentito)",
 		"act": 20.0, "buys": 30, "mg_play": 0.7, "mg_score": 0.6, "specs": ["turismo", "industria"],
 		"regions": ["costa", "montagna", "collina", "pianura"], "tree": "misto", "sessions": [20.0, 10.0], "hours": 12.0, "viali": true},
-	"lungo": {"desc": "ottimizzatore per 60 ore di gioco: fino a dove arriva il prestige",
+	"lungo": {"desc": "ottimizzatore per 40 ore di gioco: fino a dove arriva il prestige",
 		"act": 1.0, "buys": 5, "mg_play": 0.0, "mg_score": 0.0, "specs": [], "regions": ["pianura"],
-		"tree": "prod", "sessions": [], "hours": 60.0, "viali": false},
+		"tree": "prod", "sessions": [], "hours": 40.0, "viali": false},
+	"normale_lungo": {"desc": "giocatore normale per 30 ore: quando finisce l'albero prestige",
+		"act": 20.0, "buys": 30, "mg_play": 0.7, "mg_score": 0.6, "specs": ["turismo", "industria"],
+		"regions": ["costa", "montagna", "collina", "pianura"], "tree": "misto", "sessions": [], "hours": 30.0, "viali": true},
 }
-const PROFILE_ORDER := ["ottimizzatore", "normale", "minigiochi_bravo", "spec_eco_tur", "spec_eco_ind", "casual", "lungo"]
+const PROFILE_ORDER := ["ottimizzatore", "normale", "minigiochi_bravo", "spec_eco_tur", "spec_eco_ind", "casual", "lungo", "normale_lungo"]
 
 const PRESTIGE_STALL := 0.03   # rifonda quando le monete/s crescono meno del 3% in 10 minuti
 const GAP_LONG := 300.0        # un "buco" più lungo di 5 minuti senza novità è segnalato
@@ -77,6 +80,8 @@ var city_start_cal := 0.0
 var novelties := []       # [secondi dall'inizio città, testo]
 var seen := {}
 var rate_10min_ago := 0.0
+var best_ratio := 0.0
+var tree_done_at := -1.0
 var event_wait := 0.0
 var mg_income := 0.0      # monete dai minigiochi nella città
 var offline_income := 0.0
@@ -117,6 +122,7 @@ func _run_profile(name: String) -> void:
 	played = 0.0
 	calendar = 0.0
 	cities = []
+	tree_done_at = -1.0
 	_apply_mods()
 	_new_city_state()
 	print("==================================================================")
@@ -141,6 +147,7 @@ func _new_city_state() -> void:
 	novelties = []
 	seen = {}
 	rate_10min_ago = 0.0
+	best_ratio = 0.0
 	event_wait = rng.randf_range(B.EVENT_WAIT_MIN, B.EVENT_WAIT_MAX)
 	mg_income = 0.0
 	offline_income = 0.0
@@ -180,7 +187,7 @@ func _offline(seconds: float) -> void:
 # ---------------------------------------------------------------- minigiochi (eventi in città)
 func _events(dt: float) -> void:
 	for id in B.MINIGAME_ORDER:
-		if not mg_unlocked.has(id) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
+		if not mg_unlocked.has(id) and city >= B.MINIGAMES[id].get("city", 1) and eco.coins_total >= B.MINIGAMES[id]["unlock"]:
 			mg_unlocked.append(id)
 			_novelty("mg_" + id, "Minigioco sbloccato: " + B.MINIGAMES[id]["name"])
 	if mg_unlocked.is_empty() or P["mg_play"] <= 0.0:
@@ -201,9 +208,15 @@ func _events(dt: float) -> void:
 
 # ---------------------------------------------------------------- prestige
 func _maybe_prestige() -> void:
+	# rifonda quando la città smette di crescere, oppure quando i punti al minuto
+	# (punti che guadagneresti / durata della città) iniziano a calare: lo fa un giocatore attento
 	var stalled := rate_10min_ago > 0.0 and eco.coins_rate < rate_10min_ago * (1.0 + PRESTIGE_STALL)
 	rate_10min_ago = eco.coins_rate
-	if eco.districts.size() >= B.PRESTIGE_UNLOCK_DISTRICTS and stalled:
+	if not eco.prestige_ready():
+		return
+	var ratio := B.prestige_gain(eco.coins_total) / maxf(60.0, played - city_start_played)
+	best_ratio = maxf(best_ratio, ratio)
+	if stalled or ratio < best_ratio * 0.95:
 		_do_prestige()
 
 
@@ -211,7 +224,7 @@ func _maybe_prestige_session() -> void:
 	# chi gioca a sessioni rifonda quando in una sessione intera non trova più niente da comprare
 	var stalled := rate_10min_ago > 0.0 and eco.coins_rate < rate_10min_ago * (1.0 + PRESTIGE_STALL)
 	rate_10min_ago = eco.coins_rate
-	if eco.districts.size() >= B.PRESTIGE_UNLOCK_DISTRICTS and stalled:
+	if eco.prestige_ready() and stalled:
 		_do_prestige()
 
 
@@ -219,7 +232,12 @@ func _do_prestige() -> void:
 	_close_city(false)
 	points += B.prestige_gain(eco.coins_total)
 	city += 1
-	var regs: Array = P["regions"]
+	var regs: Array = []
+	for r in P["regions"]:
+		if city >= B.REGIONS[r].get("city", 1):
+			regs.append(r)
+	if regs.is_empty():
+		regs = ["pianura"]
 	region = regs[(city - 2) % regs.size()]
 	achievements["prestige"] = true
 	var order := ["produzione", "costi", "materiali"]
@@ -231,12 +249,14 @@ func _do_prestige() -> void:
 		bought = false
 		for node in order:
 			var lvl: int = tree.get(node, 0)
-			if lvl < B.PRESTIGE_TREE[node]["max"] and points >= B.tree_cost(node, lvl):
+			if city >= B.PRESTIGE_TREE[node].get("city", 1) and lvl < B.PRESTIGE_TREE[node]["max"] and points >= B.tree_cost(node, lvl):
 				points -= B.tree_cost(node, lvl)
 				tree[node] = lvl + 1
 				bought = true
 				if P["tree"] == "prod":
 					break
+	if tree_done_at < 0.0 and B.PRESTIGE_TREE.keys().all(func(n): return tree.get(n, 0) >= B.PRESTIGE_TREE[n]["max"]):
+		tree_done_at = played
 	_apply_mods()
 	eco.reset()
 	_new_city_state()
@@ -257,6 +277,9 @@ func _apply_mods() -> void:
 		"entrance_energy": _tree_value("energia"),
 		"start_coins": _tree_value("partenza"),
 		"blocked": r["blocked"],
+		"no_competition": r.get("no_competition", false),
+		"cluster_mult": r.get("cluster_mult", 1.0),
+		"group_size": r.get("group_size", B.GROUP_SIZE),
 	}
 	eco.recompute()
 
@@ -287,7 +310,7 @@ func _check_novelties() -> void:
 		_novelty("spec_" + id, "Specializzazione: " + B.SPEC_NODES[id]["name"])
 	if eco.spec_open():
 		_novelty("spec_open", "Specializzazioni aperte")
-	if eco.districts.size() >= B.PRESTIGE_UNLOCK_DISTRICTS:
+	if eco.prestige_ready():
 		_novelty("prestige_open", "Prestige disponibile")
 	# traguardi permanenti che il simulatore può raggiungere
 	var checks := {
@@ -368,6 +391,8 @@ func _print_profile(name: String) -> void:
 				c["points"], c["districts"], c["buildings"], c["branches"], c["spec"], c["uniques"], c["mg"],
 				c["mg_share"], c["off_share"], c["gap"] / 60.0, c["purchases"]])
 	print("Albero prestige alla fine: %s  (punti non spesi %d)" % [str(tree), points])
+	if tree_done_at >= 0.0:
+		print("Albero prestige completo dopo %s di gioco (%s di calendario)" % [_t(tree_done_at), "-" if P["sessions"].is_empty() else "vedi tabella"])
 	print("Traguardi: %d di 12 -> +%d%% produzione" % [achievements.size(), roundi(achievements.size() * B.ACHIEVEMENT_BONUS * 100)])
 	print("")
 
@@ -380,10 +405,14 @@ func _is_road_plan(p: Vector2i) -> bool:
 
 
 func _act() -> bool:
-	if _free_cells().size() < 3 and _next_road() == Vector2i(-1, -1):
-		for d in B.DISTRICT_COSTS:
-			if eco.district_exists(d) and not eco.districts.has(d) and eco.materials >= eco.district_cost(d):
+	# quartiere nuovo appena si può pagare (servono tutti per il prestige)
+	for d in B.DISTRICT_COSTS:
+		if eco.district_exists(d) and not eco.districts.has(d):
+			if eco.materials >= eco.district_cost(d):
 				return eco.buy_district(d) == ""
+			if _free_cells().size() < 3 and _next_road() == Vector2i(-1, -1):
+				return false  # città piena: si mettono da parte i materiali per il quartiere
+			break
 	# specializzazioni: nell'ordine degli alberi scelti, livello per livello
 	if not P["specs"].is_empty() and eco.spec_open() and eco.spec_points_left() > 0:
 		for tr_name in P["specs"]:

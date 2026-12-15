@@ -3,11 +3,10 @@ extends RefCounted
 ## Sono valori di partenza [IPOTESI], scelti solo per avere qualcosa di giocabile:
 ## vanno cambiati provando il prototipo. Modifica questo file e riavvia il gioco.
 ## Per vedere l'effetto di un cambio senza giocare: tools/simulate.gd (vedi LEGGIMI.md).
-## Con questi valori la simulazione (senza minigiochi, strategia semplice, prestige
-## quando la città smette di crescere) dà circa, 13 dicembre 2026:
-##   città 1: secondo quartiere a 26 min, terzo a 1h32, prestige a 1h50 (+5 punti);
-##   le città dopo durano 1h10-1h50 e la produzione massima sale (465 -> 1300 monete/s in 5 città).
-##   Il simulatore gioca più spinto di una persona.
+## Con questi valori tools/balance_test.gd dà, 15 dicembre 2026 (giocatore "normale"):
+##   città 1 circa 2 ore (prestige disponibile a 56 min), le città dopo 40-120 min;
+##   albero prestige completo dopo circa 20 ore di gioco (obiettivo scelto: in linea con gli incrementali attuali);
+##   minigiochi 10-35% delle monete; chi gioca a sessioni prende circa l'80% delle monete offline.
 
 const SAVE_VERSION := 2        # cambia quando il formato del salvataggio non è più compatibile
 
@@ -19,7 +18,7 @@ const DISTRICT_COSTS := {
 	Vector2i(0, 0): 0.0,
 	Vector2i(1, 0): 1000.0,
 	Vector2i(0, 1): 5000.0,
-	Vector2i(1, 1): 50000.0,
+	Vector2i(1, 1): 20000.0,
 }
 # Ingresso della città: la strada che arriva da fuori. Gli edifici funzionano
 # solo se toccano una strada collegata a questo lotto.
@@ -48,8 +47,8 @@ const VIALE_SHOP_BONUS := 0.3  # negozio che tocca un viale: +30%
 const UNPOWERED_MULT := 0.25
 
 # --- Produzione offline --------------------------------------------------
-const OFFLINE_MAX_HOURS := 8.0
-const OFFLINE_EFFICIENCY := 1.0  # 1.0 = offline si produce come online
+const OFFLINE_MAX_HOURS := 4.0      # ore massime di produzione a gioco chiuso (l'albero "Sindaco in ferie" le alza)
+const OFFLINE_EFFICIENCY := 0.25  # a gioco chiuso si produce il 25% (1.0 = come online)
 
 # --- Edifici -------------------------------------------------------------
 # cost_*        : costo del primo edificio di quel tipo
@@ -214,7 +213,7 @@ const BRANCHES := {
 	],
 	"centrale": [
 		{"name": "Più energia", "desc": "+%s%% energia", "stat": "energy", "step": 0.25, "pct": true},
-		{"name": "Rete più lunga", "desc": "+%s lotti di raggio", "stat": "radius", "step": 1.0},
+		{"name": "Energia in vendita", "desc": "+%s monete/s per ogni 10 energia in avanzo", "stat": "surplus_coins", "step": 4.0},
 		{"name": "Filtri", "desc": "-%s infelicità intorno", "stat": "unhappiness_less", "step": 1.6},
 	],
 	"parco": [
@@ -276,7 +275,7 @@ const EVENT_DURATION := 60.0           # secondi per cliccare il fumetto prima c
 const EVENT_RETRY := 10.0              # se in città non c'è un posto adatto, riprova dopo 10 s
 const MINIGAME_DURATION := 30.0        # secondi di una partita
 const MINIGAME_TARGET_SCORE := 25      # pacchi presi per avere il premio massimo
-const MINIGAME_MAX_MINUTES := 5.0      # premio massimo = 5 minuti di produzione attuale
+const MINIGAME_MAX_MINUTES := 1.5      # premio massimo = 1,5 minuti di produzione attuale
 const MINIGAME_SPAWN_EVERY := 0.7      # secondi tra un pacco e l'altro
 const MINIGAME_FALL_SPEED := 220.0     # pixel al secondo
 const MINIGAME_HIT_MARGIN := 20.0      # pixel intorno al pacco che contano ancora come presa
@@ -342,12 +341,11 @@ static func minigame_reward_minutes(score: int) -> float:
 
 
 # ===== Prestige: fondare una nuova città in un'altra regione =============
-# Si sblocca dopo aver comprato PRESTIGE_UNLOCK_DISTRICTS quartieri.
-const PRESTIGE_UNLOCK_DISTRICTS := 3
+# Si sblocca quando hai comprato TUTTI i quartieri della regione (4, in Montagna 3).
 # Punti prestigio guadagnati = floor(PRESTIGE_K * (monete totali / PRESTIGE_BASE) ^ PRESTIGE_EXP)
 # L'esponente sotto 1 dà rendimenti decrescenti: il doppio delle monete non dà il doppio dei punti.
 const PRESTIGE_BASE := 200000.0
-const PRESTIGE_EXP := 0.5
+const PRESTIGE_EXP := 0.55
 const PRESTIGE_K := 2.0
 
 # Regioni. Modificatori:
@@ -355,30 +353,36 @@ const PRESTIGE_K := 2.0
 #   materials  : moltiplica i materiali
 #   happiness  : si somma alla felicità di base delle case
 #   blocked    : quartieri che in quella regione non esistono (meno spazio)
+# Regole (cambiano come conviene costruire, non solo i numeri):
+#   no_competition : i negozi non si fanno concorrenza (si possono mettere attaccati)
+#   cluster_mult   : moltiplica il bonus zona industriale delle fabbriche
+#   group_size     : edifici uguali attaccati che servono per un isolato (normale: GROUP_SIZE)
+#   city           : si può scegliere dalla città n. "city" in poi
 const REGIONS := {
 	"pianura": {"name": "Pianura", "desc": "Nessun bonus, nessun limite: la regione di partenza.",
-		"shop": 1.0, "materials": 1.0, "happiness": 0.0, "blocked": []},
-	"costa": {"name": "Costa", "desc": "Turisti: negozi +25%.",
-		"shop": 1.25, "materials": 1.0, "happiness": 0.0, "blocked": []},
-	"montagna": {"name": "Montagna", "desc": "Cave e boschi: materiali +50%, ma solo 3 quartieri.",
-		"shop": 1.0, "materials": 1.5, "happiness": 0.0, "blocked": [Vector2i(1, 1)]},
-	"collina": {"name": "Collina", "desc": "Aria buona: +10 felicità in tutte le case.",
-		"shop": 1.0, "materials": 1.0, "happiness": 10.0, "blocked": []},
+		"shop": 1.0, "materials": 1.0, "happiness": 0.0, "blocked": [], "city": 1},
+	"costa": {"name": "Costa", "desc": "Turisti: negozi +25% e nessuna concorrenza tra negozi.",
+		"shop": 1.25, "materials": 1.0, "happiness": 0.0, "blocked": [], "no_competition": true, "city": 2},
+	"montagna": {"name": "Montagna", "desc": "Cave e boschi: materiali +50% e zona industriale doppia, ma solo 3 quartieri.",
+		"shop": 1.0, "materials": 1.5, "happiness": 0.0, "blocked": [Vector2i(1, 1)], "cluster_mult": 2.0, "city": 3},
+	"collina": {"name": "Collina", "desc": "Aria buona: +10 felicità e isolati da 3 edifici invece di 4.",
+		"shop": 1.0, "materials": 1.0, "happiness": 10.0, "blocked": [], "group_size": 3, "city": 4},
 }
 const REGION_ORDER := ["pianura", "costa", "montagna", "collina"]
 
 # Albero dei bonus permanenti, comprati con i punti prestigio.
 # cost: costo del primo livello; il livello N costa cost * N.  max: livello massimo.
+# city: si può comprare solo dalla città n. "city" in poi (sblocchi a ogni nuova città; assente = da subito).
 # value: effetto per livello (vedi la descrizione).
 const PRESTIGE_TREE := {
-	"produzione": {"name": "Città efficiente", "desc": "+%d%% a tutta la produzione", "value": 25.0, "pct": true, "cost": 1, "max": 50},
+	"produzione": {"name": "Città efficiente", "desc": "+%d%% a tutta la produzione", "value": 25.0, "pct": true, "cost": 2, "max": 25},
 	"costi": {"name": "Appalti furbi", "desc": "-%d%% al costo di edifici e potenziamenti", "value": 5.0, "pct": true, "cost": 2, "max": 6},
-	"materiali": {"name": "Filiera corta", "desc": "+%d%% ai materiali", "value": 15.0, "pct": true, "cost": 1, "max": 30},
-	"energia": {"name": "Rete migliore", "desc": "+%d energia all'ingresso", "value": 15.0, "pct": false, "cost": 1, "max": 10},
+	"materiali": {"name": "Filiera corta", "desc": "+%d%% ai materiali", "value": 15.0, "pct": true, "cost": 1, "max": 15},
+	"energia": {"name": "Rete migliore", "desc": "+%d energia all'ingresso", "value": 15.0, "pct": false, "cost": 1, "max": 10, "city": 3},
 	"partenza": {"name": "Fondi iniziali", "desc": "+%d monete all'inizio di ogni città", "value": 500.0, "pct": false, "cost": 1, "max": 10},
-	"minigiochi": {"name": "Feste in piazza", "desc": "+%d%% ai premi dei minigiochi", "value": 20.0, "pct": true, "cost": 2, "max": 10},
-	"eventi": {"name": "Città vivace", "desc": "-%d%% di attesa tra un evento e l'altro", "value": 10.0, "pct": true, "cost": 3, "max": 3},
-	"offline": {"name": "Sindaco in ferie", "desc": "+%d ore di produzione offline", "value": 2.0, "pct": false, "cost": 2, "max": 4},
+	"minigiochi": {"name": "Feste in piazza", "desc": "+%d%% ai premi dei minigiochi", "value": 20.0, "pct": true, "cost": 2, "max": 5, "city": 4},
+	"eventi": {"name": "Città vivace", "desc": "-%d%% di attesa tra un evento e l'altro", "value": 10.0, "pct": true, "cost": 3, "max": 3, "city": 4},
+	"offline": {"name": "Sindaco in ferie", "desc": "+%d ore di produzione offline", "value": 2.0, "pct": false, "cost": 2, "max": 4, "city": 3},
 }
 const PRESTIGE_TREE_ORDER := ["produzione", "costi", "materiali", "energia", "partenza", "minigiochi", "eventi", "offline"]
 
@@ -393,24 +397,24 @@ static func tree_cost(node: String, current_level: int) -> int:
 
 # ===== Minigiochi =========================================================
 # Si sbloccano uno alla volta quando le monete guadagnate (nella città attuale)
-# superano "unlock"; una volta sbloccati restano anche dopo il prestige.
+# superano "unlock", ma solo dalla città n. "city" in poi; una volta sbloccati restano anche dopo il prestige.
 # Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
-	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0,
+	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0, "city": 1,
 		"desc": "Prendi i pacchi che cadono dai camion.", "script": "res://scripts/minigames/mg_catch.gd"},
-	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0,
+	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0, "city": 1,
 		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
-	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
+	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0, "city": 1,
 		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
-	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0,
+	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0, "city": 2,
 		"desc": "Ripara i guasti prima che le case si spengano.", "script": "res://scripts/minigames/mg_blackout.gd"},
-	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0,
+	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0, "city": 2,
 		"desc": "Scambia merci vicine per allinearne tre uguali.", "script": "res://scripts/minigames/mg_market.gd"},
-	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0,
+	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0, "city": 3,
 		"desc": "Incastra le forme degli edifici nella griglia senza lasciare buchi.", "script": "res://scripts/minigames/mg_plan.gd"},
-	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0,
+	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0, "city": 4,
 		"desc": "Trova le differenze tra due foto del tuo quartiere.", "script": "res://scripts/minigames/mg_drone.gd"},
-	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0,
+	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0, "city": 5,
 		"desc": "Fai il giro più breve sulle strade della tua città per consegnare i pacchi.", "script": "res://scripts/minigames/mg_bike.gd"},
 }
 # Dove compare il fumetto di ogni minigioco: tipi di edificio, in ordine di preferenza
@@ -481,9 +485,9 @@ const WALKER_SPEED := 0.5            # lotti al secondo
 
 # --- Specializzazioni della città (3 alberi, se ne scelgono al massimo 2) ---
 # Si azzerano a ogni nuova città. Si aprono dopo il primo quartiere comprato.
-# Punti: il primo a SPEC_FIRST_POINT monete guadagnate in questa città, poi uno ogni volta che raddoppiano.
-const SPEC_FIRST_POINT := 5000.0
-const SPEC_POINT_FACTOR := 2.0
+# Punti: il primo appena si aprono, poi uno ogni volta che le monete guadagnate in questa città
+# crescono di SPEC_POINT_FACTOR volte rispetto a quando si sono aperte (così arrivano uno alla volta).
+const SPEC_POINT_FACTOR := 1.5
 const SPEC_UNLOCK_DISTRICTS := 2       # quartieri posseduti (il primo è gratis)
 const SPEC_MAX_TREES := 2
 const SPEC_TIER_NEED := [0, 2, 5]      # punti già spesi nell'albero per aprire il livello 1, 2, 3
@@ -496,11 +500,12 @@ const SPEC_TREES := {
 const SPEC_TREE_ORDER := ["eco", "industria", "turismo"]
 # effect: valori che si sommano (0.15 = +15%). Chiavi usate in economy.gd:
 # prod, shop, materials, tax, citizens, energy, park, unhappiness, happiness (punti), entrance_energy (punti),
-# customers (bonus clienti in più per casa), viale, cluster, minigame
+# customers (bonus clienti in più per casa), viale, cluster, minigame,
+# happy_tax (tasse in più in proporzione alla felicità sopra 50: 0.5 = +50% a felicità 100)
 # Il testo "desc" ripete i numeri: se cambi un effetto, cambia anche il testo (e la traduzione in lang_en.gd).
 const SPEC_NODES := {
 	"eco_tetti": {"tree": "eco", "tier": 0, "name": "Tetti solari", "desc": "+15% energia dalle centrali", "effect": {"energy": 0.15}},
-	"eco_alberi": {"tree": "eco", "tier": 0, "name": "Strade alberate", "desc": "+5 felicità in tutte le case", "effect": {"happiness": 5.0}},
+	"eco_alberi": {"tree": "eco", "tier": 0, "name": "Strade alberate", "desc": "+5 felicità in tutte le case; le case felici pagano fino a +50% tasse", "effect": {"happiness": 5.0, "happy_tax": 0.5}},
 	"eco_riciclo": {"tree": "eco", "tier": 0, "name": "Raccolta differenziata", "desc": "-25% infelicità da industrie e centrali", "effect": {"unhappiness": -0.25}},
 	"eco_parchi": {"tree": "eco", "tier": 1, "name": "Parchi curati", "desc": "+50% felicità dai parchi", "effect": {"park": 0.5}},
 	"eco_solare": {"tree": "eco", "tier": 1, "name": "Campo solare", "desc": "Sblocca il Campo solare: tanta energia, nessun fumo", "effect": {}},
@@ -526,7 +531,12 @@ const SPEC_NODES := {
 }
 
 
-static func spec_points_earned(coins_total: float) -> int:
-	if coins_total < SPEC_FIRST_POINT:
+static func spec_points_earned(coins_total: float, start: float) -> int:
+	if start < 0.0:
 		return 0
-	return floori(log(coins_total / SPEC_FIRST_POINT) / log(SPEC_POINT_FACTOR)) + 1
+	return floori(log(maxf(coins_total, start) / maxf(start, 1.0)) / log(SPEC_POINT_FACTOR)) + 1
+
+
+## Monete totali a cui arriva il prossimo punto specializzazione
+static func spec_next_point(coins_total: float, start: float) -> float:
+	return maxf(start, 1.0) * pow(SPEC_POINT_FACTOR, spec_points_earned(coins_total, start))

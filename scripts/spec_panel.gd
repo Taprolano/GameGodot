@@ -19,7 +19,7 @@ func _ready() -> void:
 	_points_chip = Ui.header_chip("", "specpoints")
 	(w["header_right"] as HBoxContainer).add_child(_points_chip)
 	var v: VBoxContainer = w["body"]
-	var rules := Ui.label(tr("Puoi scegliere al massimo 2 specializzazioni per città, e non si può cambiare idea. Ogni nodo costa 1 punto; il primo punto arriva a %s monete guadagnate, poi uno ogni volta che raddoppiano. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) si riparte da zero.") % Game.fmt(B.SPEC_FIRST_POINT), "", true)
+	var rules := Ui.label(tr("Puoi scegliere al massimo 2 specializzazioni per città, e non si può cambiare idea. Ogni nodo costa 1 punto; il primo punto arriva appena si aprono, poi uno ogni volta che le monete guadagnate crescono di una volta e mezza. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) si riparte da zero."), "", true)
 	v.add_child(rules)
 	_points_label = Ui.label("", "SmallLabel", true)
 	v.add_child(_points_label)
@@ -124,7 +124,7 @@ func _refresh() -> void:
 	var e = Game.eco
 	Ui.set_chip_text(_points_chip, tr("Punti: %d") % e.spec_points_left())
 	if e.spec_open():
-		var next: float = B.SPEC_FIRST_POINT * pow(B.SPEC_POINT_FACTOR, B.spec_points_earned(e.coins_total))
+		var next: float = B.spec_next_point(e.coins_total, e.spec_start)
 		_points_label.text = tr("Punti da spendere: %d     Prossimo punto a %s monete guadagnate (ora %s)") % [
 			e.spec_points_left(), Game.fmt(next), Game.fmt(e.coins_total)]
 	else:
