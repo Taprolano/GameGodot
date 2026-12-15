@@ -89,7 +89,7 @@ static func _aabb(node: Node, xf: Transform3D) -> AABB:
 
 ## Edificio: restituisce null se il modello manca
 static func building(type: String, level: int, pos: Vector2i, milestones: int) -> Node3D:
-	var own := _own_model(type)
+	var own := _own_model(type, pos)
 	if own != null:
 		return own
 	var root := Node3D.new()
@@ -131,12 +131,18 @@ const OWN_FULL_LOT := ["parco", "campo_solare", "porto", "piazza"]
 # verrebbero giganti, perché fit() misura solo la pianta
 const OWN_MAX_HEIGHT := {"casa": 0.75, "negozio": 0.75, "segheria": 0.7, "centrale": 1.0,
 	"torre_acqua": 1.1, "raffineria": 0.9, "belvedere": 2.2}
+# tipi con più varianti (vNN.glb, da tools/models3d/blocks): quante sono
+const OWN_VARIANTS := {"casa": 12}
 # rotazione (gradi) per i modelli che TRELLIS.2 ha girato: il davanti deve guardare +Z (la strada)
 const OWN_YAW := {"negozio": 180.0}
 
 
-static func _own_model(type: String) -> Node3D:
+static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO) -> Node3D:
 	var path := OWN_DIR + type + "/base.glb"
+	if OWN_VARIANTS.has(type):
+		# una variante per lotto, sempre la stessa per lo stesso lotto
+		var n: int = OWN_VARIANTS[type]
+		path = OWN_DIR + type + "/v%02d.glb" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
 	if not ResourceLoader.exists(path):
 		return null
 	var model := instance(path)
