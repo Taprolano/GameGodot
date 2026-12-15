@@ -47,8 +47,8 @@ func _ready() -> void:
 		# intestazione colorata: icona in un cerchio bianco, nome, stato
 		var head := PanelContainer.new()
 		var hs := Ui.box(color, 0)
-		hs.corner_radius_top_left = Ui.R_PANEL - 2
-		hs.corner_radius_top_right = Ui.R_PANEL - 2
+		hs.corner_radius_top_left = 0
+		hs.corner_radius_top_right = 0
 		hs.content_margin_left = 18
 		hs.content_margin_right = 18
 		hs.content_margin_top = 12

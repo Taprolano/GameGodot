@@ -453,6 +453,9 @@ func _apply_atmosphere() -> void:
 		sky_mat.sky_top_color = top
 		sky_mat.sky_horizon_color = horizon
 		sky_mat.ground_horizon_color = horizon
+		# colori "di giorno": il ciclo giorno/notte (day_night.gd) parte da questi
+		sky_mat.set_meta("day_top", top)
+		sky_mat.set_meta("day_horizon", horizon)
 	# foschia della città industriale
 	env.fog_enabled = ind_s > 0
 	env.fog_light_color = Color(0.6, 0.6, 0.62)
@@ -460,6 +463,8 @@ func _apply_atmosphere() -> void:
 	# luce: calda per la turistica, più viva per l'ecologica
 	sun.light_color = Color(1, 1, 1).lerp(Color(1.0, 0.88, 0.7), tur_s / 3.0 * 0.7)
 	sun.light_energy = 1.1 + 0.1 * eco_s - 0.1 * ind_s
+	sun.set_meta("day_color", sun.light_color)
+	sun.set_meta("day_energy", sun.light_energy)
 
 
 func _overlay_color(pos: Vector2i, base: Color) -> Color:

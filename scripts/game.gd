@@ -492,6 +492,26 @@ static func fmt(v: float) -> String:
 	return "%.2f%s" % [v, units[i]]
 
 
+## Giorni passati in città (con la parte del giorno), dalla mezzanotte del primo giorno
+func day_float() -> float:
+	return eco.play_time / B.DAY_SECONDS + B.DAY_START
+
+
+## Ora del giorno da 0 a 1 (0 = mezzanotte, 0.5 = mezzogiorno)
+func time_of_day() -> float:
+	return fposmod(day_float(), 1.0)
+
+
+const MONTHS := ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"]
+
+
+## Data e ora in città, es. "12 mar 2000  14:30" (l'ora va a scatti di 10 minuti)
+func date_text() -> String:
+	var d := Time.get_datetime_dict_from_unix_time(B.START_UNIX + int(floor(day_float())) * 86400)
+	var minutes := int(time_of_day() * 1440.0) / 10 * 10
+	return "%d %s %d  %02d:%02d" % [d["day"], tr(MONTHS[d["month"] - 1]), d["year"], minutes / 60, minutes % 60]
+
+
 func fmt_time(sec: float) -> String:
 	var s := int(sec)
 	if s < 60:

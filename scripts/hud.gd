@@ -30,9 +30,6 @@ var _info_title: Label
 var _info_text: Label
 var _info_sections: VBoxContainer
 var _info_panel: PanelContainer
-var _welcome_row: HBoxContainer      # "Non mostrare più" + Chiudi, solo nel pannello di benvenuto
-var _welcome_check: CheckBox
-var _welcome_closed := false          # chiuso con "Chiudi": torna alla prossima partita
 var _upgrade_btn: Button
 var _upgrade_cost: Label
 var _upgrade_title: Label
@@ -57,16 +54,23 @@ var _ach_btn: Button
 var _tutorial: Tutorial
 var _debug_box: PanelContainer
 var _debug_label: Label
-var _notice: PanelContainer
-var _notice_label: Label
+# riga delle notizie in basso
+var _ticker_clip: Control
+var _ticker_label: Label
+var _ticker_hist: Array = []   # ultime notizie, ripassano a rotazione
+var _ticker_idx := 0
+var _ticker_hold := 0.0        # secondi in cui la notizia nuova resta ferma a sinistra
+const TICKER_SPEED := 70.0     # pixel al secondo
+const TICKER_H := 24
+const TOP_H := 40              # altezza della barra in alto
+var _date_label: Label
 var _ach_overlay: Control
-var _notice_time := 0.0
 var _refresh_timer := 0.0
 
 
-## Disposizione e stile dal mockup "HUD di gioco" del canvas di design (1600x900):
-## barra risorse in alto a sinistra, pulsanti icona in alto a destra, obiettivi a sinistra,
-## tutorial al centro, pannello edificio a destra, barra di costruzione in basso.
+## Disposizione (riferimento 1600x900), stile "programma anni '90": una barra unica in alto
+## (regione, data, risorse, pulsanti), obiettivi a sinistra, tutorial al centro, pannello
+## dell'edificio a destra solo quando serve, barra di costruzione bassa e riga delle notizie in fondo.
 func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -93,15 +97,7 @@ func _ready() -> void:
 	_tutorial.city = city
 	root.add_child(_tutorial)
 
-	# --- avvisi: pillola scura sopra la barra di costruzione ---
-	_notice = PanelContainer.new()
-	_notice.theme_type_variation = "ToastPanel"
-	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notice.modulate.a = 0.0
-	_notice_label = Ui.label("", "ToastLabel")
-	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_child(_notice_label)
-	root.add_child(_notice)
+	_build_ticker(root)
 
 	Game.notify.connect(_show_notice)
 	Game.city_changed.connect(_refresh)
@@ -112,6 +108,8 @@ func _ready() -> void:
 		# e il riquadro diventava altissimo (un grande semicerchio scuro in basso)
 		_show_notice.call_deferred(Game.pending_message)
 		Game.pending_message = ""
+	else:
+		_show_notice(tr("Benvenuto, sindaco! Qui in basso scorrono le notizie della città."))
 	_refresh()
 
 
@@ -119,30 +117,40 @@ func _ready() -> void:
 func _build_resource_bar(root: Control) -> void:
 	var bar := PanelContainer.new()
 	bar.theme_type_variation = "HudBar"
-	bar.position = Vector2(16, 16)
-	bar.custom_minimum_size = Vector2(0, 60)
+	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_bottom = TOP_H
 	root.add_child(bar)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 12)
 	bar.add_child(h)
-	var region := Ui.icon_row(Ui.REGION_ICON.get(Game.region, "plains"), "", "", 28, 8)
+	var region := Ui.icon_row(Ui.REGION_ICON.get(Game.region, "plains"), "", "", 22, 6)
 	_region_label = region.get_child(1)
-	_region_label.add_theme_font_override("font", Ui.font("Fredoka", 600))
-	_region_label.add_theme_font_size_override("font_size", 18)
+	_region_label.add_theme_font_override("font", Ui.font("", 700))
+	_region_label.add_theme_font_size_override("font_size", 16)
 	h.add_child(region)
+	# data in gioco (giorno, mese, anno e ora): avanza col ciclo giorno/notte
+	var dsep := VSeparator.new()
+	dsep.custom_minimum_size = Vector2(2, 26)
+	h.add_child(dsep)
+	var date := Ui.icon_row("clock", "", "HudNumber", 20, 6)
+	date.tooltip_text = tr("Data in città")
+	date.mouse_filter = Control.MOUSE_FILTER_PASS
+	_date_label = date.get_child(1)
+	_date_label.custom_minimum_size = Vector2(150, 0)
+	h.add_child(date)
 	for item in [["coins", "coins", tr("Monete")], ["materials", "materials", tr("Materiali")],
 			["citizens", "residents", tr("Abitanti")], ["energy", "energy", tr("Energia")],
 			["happiness", "happiness", tr("Felicità")]]:
 		var sep := VSeparator.new()
-		sep.custom_minimum_size = Vector2(2, 32)
+		sep.custom_minimum_size = Vector2(2, 26)
 		h.add_child(sep)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 5)
 		row.tooltip_text = item[2]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.add_child(row)
 		var ic := TextureRect.new()
-		ic.texture = Ui.icon(item[1], 28)
+		ic.texture = Ui.icon(item[1], 22)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(ic)
@@ -162,43 +170,44 @@ func _build_resource_bar(root: Control) -> void:
 func _icon_button(root: Control, icon_name: String, x_from_right: float) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "IconButton"
-	b.icon = Ui.icon(icon_name, 32)
+	b.icon = Ui.icon(icon_name, 24)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.custom_minimum_size = Vector2(56, 56)
+	b.custom_minimum_size = Vector2(40, 32)
 	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	b.offset_left = -x_from_right - 56
+	b.offset_left = -x_from_right - 40
 	b.offset_right = -x_from_right
-	b.offset_top = 18
-	b.offset_bottom = 74
+	b.offset_top = 4
+	b.offset_bottom = 36
 	root.add_child(b)
 	return b
 
 
 func _build_top_right(root: Control) -> void:
-	var menu_btn := _icon_button(root, "menu", 16 + 66 * 2)
+	var menu_btn := _icon_button(root, "menu", 6 + 44 * 2)
 	menu_btn.tooltip_text = tr("Menu")
 	menu_btn.pressed.connect(func():
 		Game.save_game()
 		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
-	_prestige_btn = _icon_button(root, "prestige", 16 + 66)
+	_prestige_btn = _icon_button(root, "prestige", 6 + 44)
 	_prestige_btn.pressed.connect(_open_prestige)
 	_prestige_badge = Ui.badge(_prestige_btn)
 	# stato speciale "Nuova città pronta!": pulsante viola largo, con alone giallo
-	_prestige_ready_btn = Ui.button("", "PrestigeButton", "prestige", 56, 28)
+	_prestige_ready_btn = Ui.button("", "PrestigeButton", "prestige", 40, 24)
 	_prestige_ready_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_prestige_ready_btn.add_theme_font_size_override("font_size", 16)
-	var glow: StyleBoxFlat = _prestige_ready_btn.get_theme_stylebox("normal").duplicate()
-	glow.shadow_color = Color(Ui.HIGHLIGHT, 0.85)
-	glow.shadow_size = 10
+	_prestige_ready_btn.add_theme_font_size_override("font_size", 13)
+	var glow = _prestige_ready_btn.get_theme_stylebox("normal").duplicate()
+	glow.outline = Ui.HIGHLIGHT
+	glow.outline_w = 3
 	_prestige_ready_btn.add_theme_stylebox_override("normal", glow)
 	_prestige_ready_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_prestige_ready_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_prestige_ready_btn.offset_right = -16 - 66
-	_prestige_ready_btn.offset_left = -16 - 66 - 260
-	_prestige_ready_btn.offset_top = 18
+	_prestige_ready_btn.offset_right = -6 - 44
+	_prestige_ready_btn.offset_left = -6 - 44 - 220
+	_prestige_ready_btn.offset_top = 4
+	_prestige_ready_btn.offset_bottom = 36
 	_prestige_ready_btn.pressed.connect(_open_prestige)
 	root.add_child(_prestige_ready_btn)
-	_spec_btn = _icon_button(root, "specpoints", 16)
+	_spec_btn = _icon_button(root, "specpoints", 6)
 	_spec_btn.pressed.connect(func():
 		city.set_mode(CityView.Mode.SELECT)
 		add_child(SpecPanel.new()))
@@ -208,30 +217,27 @@ func _build_top_right(root: Control) -> void:
 
 func _build_objectives(root: Control) -> void:
 	var ob := PanelContainer.new()
-	ob.position = Vector2(16, 92)
-	ob.custom_minimum_size = Vector2(340, 0)
+	ob.position = Vector2(8, TOP_H + 8)
+	ob.custom_minimum_size = Vector2(300, 0)
 	root.add_child(ob)
-	var ov := VBoxContainer.new()
-	ov.add_theme_constant_override("separation", 14)
-	ob.add_child(ov)
-	var head := Ui.icon_row("objectives", tr("Obiettivi"), "SubtitleLabel", 28)
-	(head.get_child(head.get_child_count() - 1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ov.add_child(head)
+	var head := Ui.icon_row("objectives", tr("Obiettivi"), "SubtitleLabel", 20, 6)
+	var title_l: Label = head.get_child(head.get_child_count() - 1)
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
-	ov.add_child(body)
-	head.add_child(_collapse_button(body, "objectives_closed"))
+	body.add_theme_constant_override("separation", 8)
+	var ov := _titled(ob, head, title_l, body)
+	head.add_child(_collapse_button(ov.get_parent(), "objectives_closed"))
 	ov = body
 	for i in B.OBJECTIVES_ACTIVE:
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 6)
+		box.add_theme_constant_override("separation", 3)
 		ov.add_child(box)
-		var l := Ui.label("", "StrongLabel", true)
-		l.custom_minimum_size = Vector2(296, 0)
+		var l := Ui.label("", "", true)
+		l.custom_minimum_size = Vector2(276, 0)
 		box.add_child(l)
 		var bar := ProgressBar.new()
 		bar.max_value = 1.0
-		bar.custom_minimum_size = Vector2(296, 12)
+		bar.custom_minimum_size = Vector2(276, 10)
 		bar.show_percentage = false
 		box.add_child(bar)
 		_obj_labels.append(l)
@@ -246,32 +252,28 @@ func _build_info_panel(root: Control) -> void:
 	info.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	info.grow_vertical = Control.GROW_DIRECTION_END
-	info.offset_top = 92
-	info.offset_right = -16
-	info.custom_minimum_size = Vector2(340, 0)
+	info.offset_top = TOP_H + 8
+	info.offset_right = -8
+	info.custom_minimum_size = Vector2(320, 0)
 	root.add_child(info)
 	_info_panel = info
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 14)
-	info.add_child(outer)
 	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation", 10)
-	outer.add_child(title_row)
+	title_row.add_theme_constant_override("separation", 8)
 	# tutto il resto sta in "iv", che si chiude con la freccia del titolo
 	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 14)
-	outer.add_child(iv)
+	iv.add_theme_constant_override("separation", 10)
 	_info_icon = TextureRect.new()
 	_info_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_info_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_info_icon.custom_minimum_size = Vector2(32, 32)
 	_info_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(_info_icon)
-	_info_title = Ui.label("", "SectionLabel", true)
-	_info_title.custom_minimum_size = Vector2(250, 0)
+	_info_title = Ui.label("", "SubtitleLabel", true)
+	_info_title.custom_minimum_size = Vector2(230, 0)
 	_info_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(_info_title)
-	var col_btn := _collapse_button(iv, "info_closed")
+	_titled(info, title_row, _info_title, iv)
+	var col_btn := _collapse_button(iv.get_parent(), "info_closed")
 	col_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title_row.add_child(col_btn)
 	# i pulsanti stanno sopra il testo, così non si spostano quando il testo cambia lunghezza
@@ -376,30 +378,26 @@ func _build_info_panel(root: Control) -> void:
 	_info_sections = VBoxContainer.new()
 	_info_sections.add_theme_constant_override("separation", 10)
 	iv.add_child(_info_sections)
-	# solo nel pannello di benvenuto: "Non mostrare più" e Chiudi
-	_welcome_row = HBoxContainer.new()
-	_welcome_row.add_theme_constant_override("separation", 10)
-	iv.add_child(_welcome_row)
-	_welcome_check = CheckBox.new()
-	_welcome_check.text = tr("Non mostrare più")
-	_welcome_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_welcome_check.add_theme_font_override("font", Ui.font("Nunito", 700))
-	_welcome_check.add_theme_font_size_override("font_size", 16)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		_welcome_check.add_theme_color_override(c, Ui.TEXT)
-	# casella nello stile della guida: bianca con bordo, blu con la spunta quando è scelta
-	var off := Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#FFFFFF" stroke="#D8C8AC" stroke-width="2.5"/></svg>')
-	var on := Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2272B8" stroke="#17548C" stroke-width="2.5"/><path d="M7 12.5l3.5 3.5 6.5-7" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-	_welcome_check.add_theme_icon_override("unchecked", off)
-	_welcome_check.add_theme_icon_override("checked", on)
-	_welcome_row.add_child(_welcome_check)
-	var close := Ui.button(tr("Chiudi"), "", "close", 40, 18)
-	close.pressed.connect(func():
-		_welcome_closed = true
-		if _welcome_check.button_pressed:
-			Settings.set_ui("welcome_hidden", true)
-		_refresh_info())
-	_welcome_row.add_child(close)
+
+
+## Pannello con barra del titolo blu (come le finestre): "head" nella barra, "body" sotto
+## con un margine. Restituisce il corpo (body) e mette il titolo in bianco.
+func _titled(panel: PanelContainer, head: Control, title: Label, body: Control) -> Control:
+	panel.theme_type_variation = "WindowPanel"
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	panel.add_child(v)
+	var bar := PanelContainer.new()
+	bar.theme_type_variation = "WindowHeader"
+	bar.add_child(head)
+	v.add_child(bar)
+	title.add_theme_color_override("font_color", Ui.WHITE)
+	var m := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 10)
+	m.add_child(body)
+	v.add_child(m)
+	return body
 
 
 ## Freccia per chiudere/aprire un pannello: nasconde "body" e ricorda la scelta
@@ -407,7 +405,7 @@ func _collapse_button(body: Control, key: String) -> Button:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(32, 32)
+	b.custom_minimum_size = Vector2(24, 24)
 	b.tooltip_text = tr("Chiudi o apri il pannello")
 	var closed: bool = Settings.get_ui(key, false)
 	body.visible = not closed
@@ -425,28 +423,29 @@ static var _chevrons := {}
 static func _chevron(closed: bool) -> Texture2D:
 	if not _chevrons.has(closed):
 		# freccia giù = aperto, freccia a destra = chiuso (stesso disegno della tendina del tema)
-		var path := "M8 5l5 5-5 5" if closed else "M5 8l5 5 5-5"
-		_chevrons[closed] = Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="%s" fill="none" stroke="#2B3440" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' % path, 1.2)
+		# triangolino bianco sulla barra blu del titolo
+		var path := "M7 4l7 6-7 6z" if closed else "M4 7h12l-6 7z"
+		_chevrons[closed] = Ui.svg_texture('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="%s" fill="#FFFFFF"/></svg>' % path)
 	return _chevrons[closed]
 
 
-## Pulsante della barra di costruzione 92x104: icona 32, nome su massimo 2 righe, costo
+## Pulsante della barra di costruzione (basso e compatto): miniatura o icona, nome su una riga, costo su una riga
 func _make_build_button(icon_name: String, toggle := true, type := "") -> Button:
 	var b := Button.new()
 	b.theme_type_variation = "BuildButton"
 	# gli edifici sono più larghi (miniatura 3D, nome su due righe, due costi);
 	# gli strumenti (seleziona, ruspa, vista, minigiochi) più stretti
-	var w := 112 if type != "" else 88
-	b.custom_minimum_size = Vector2(w, 140)
+	var w := 96 if type != "" else 68
+	b.custom_minimum_size = Vector2(w, 80)
 	b.clip_contents = true
 	b.toggle_mode = toggle
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_top = 6
-	v.offset_bottom = -8
-	v.offset_left = 4
-	v.offset_right = -4
-	v.add_theme_constant_override("separation", 1)
+	v.offset_top = 4
+	v.offset_bottom = -4
+	v.offset_left = 3
+	v.offset_right = -3
+	v.add_theme_constant_override("separation", 0)
 	v.alignment = BoxContainer.ALIGNMENT_BEGIN if type != "" else BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
@@ -456,32 +455,30 @@ func _make_build_button(icon_name: String, toggle := true, type := "") -> Button
 		ic.texture = thumb
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(0, 50)
+		ic.custom_minimum_size = Vector2(0, 38)
 	else:
-		ic.texture = Ui.icon(icon_name, 32)
+		ic.texture = Ui.icon(icon_name, 26)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		ic.custom_minimum_size = Vector2(0, 36)
+		ic.custom_minimum_size = Vector2(0, 30)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
 	var name_l := Ui.label("", "")
-	name_l.add_theme_font_override("font", Ui.font("Nunito", 800))
-	name_l.add_theme_font_size_override("font_size", 14)
-	name_l.add_theme_constant_override("line_spacing", -4)
+	name_l.add_theme_font_override("font", Ui.font("", 700))
+	name_l.add_theme_font_size_override("font_size", 13)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_l.max_lines_visible = 2
-	name_l.custom_minimum_size = Vector2(w - 8, 0)
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.custom_minimum_size = Vector2(w - 6, 0)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_l)
-	# costi uno sotto l'altro: monete e (se servono) materiali
-	var cost := VBoxContainer.new()
+	# costi sulla stessa riga: monete e (se servono) materiali
+	var cost := HBoxContainer.new()
 	cost.alignment = BoxContainer.ALIGNMENT_CENTER
-	cost.add_theme_constant_override("separation", -2)
+	cost.add_theme_constant_override("separation", 5)
 	cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(cost)
 	var lock := TextureRect.new()
-	lock.texture = Ui.icon("lock", 18)
-	lock.position = Vector2(w - 24, 4)
+	lock.texture = Ui.icon("lock", 14)
+	lock.position = Vector2(w - 18, 4)
 	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lock.visible = false
 	b.add_child(lock)
@@ -500,7 +497,7 @@ func _building_tex(type: String) -> Texture2D:
 
 
 func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
-	var cost: VBoxContainer = b.get_meta("cost")
+	var cost: BoxContainer = b.get_meta("cost")
 	var key := "%s|%s|%s|%s" % [coins, mats, text, b.disabled]
 	if cost.get_meta("key", "") == key:
 		return
@@ -508,11 +505,11 @@ func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
 	for c in cost.get_children():
 		c.queue_free()
 	var col := Ui.DISABLED_TEXT if b.disabled else Ui.TEXT
-	var w := b.custom_minimum_size.x - 8
+	var w := b.custom_minimum_size.x - 6
 	if text != "":
 		var l := Ui.label(text, "")
-		l.add_theme_font_override("font", Ui.font("Nunito", 800))
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_override("font", Ui.font("", 600))
+		l.add_theme_font_size_override("font_size", 13)
 		l.add_theme_color_override("font_color", col)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -525,16 +522,16 @@ func _set_cost(b: Button, coins: float, mats: float, text := "") -> void:
 			continue
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 3)
+		row.add_theme_constant_override("separation", 2)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ic := TextureRect.new()
-		ic.texture = Ui.icon(part[0], 16)
+		ic.texture = Ui.icon(part[0], 14)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(ic)
 		var l := Ui.label(Game.fmt(part[1]), "")
-		l.add_theme_font_override("font", Ui.font("Nunito", 800))
-		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_font_override("font", Ui.font("", 600))
+		l.add_theme_font_size_override("font_size", 13)
 		l.add_theme_color_override("font_color", col)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(l)
@@ -545,16 +542,14 @@ func _build_build_bar(root: Control) -> void:
 	var bottom := PanelContainer.new()
 	bottom.theme_type_variation = "BuildBar"
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_left = 8
-	bottom.offset_right = -8
-	bottom.offset_bottom = -8
+	bottom.offset_bottom = -TICKER_H
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(bottom)
 	# va a capo da solo quando i pulsanti non stanno in una riga (con tutto sbloccato sono tanti)
 	var hb := HFlowContainer.new()
 	hb.alignment = FlowContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("h_separation", 6)
-	hb.add_theme_constant_override("v_separation", 8)
+	hb.add_theme_constant_override("h_separation", 3)
+	hb.add_theme_constant_override("v_separation", 3)
 	bottom.add_child(hb)
 	var sel_btn := _make_build_button("select", false)
 	(sel_btn.get_meta("name") as Label).text = tr("Seleziona")
@@ -601,11 +596,7 @@ func _build_debug(root: Control) -> void:
 	var add_m := Ui.button(tr("+100 materiali"), "", "", 40)
 	add_m.pressed.connect(_on_add_materials)
 	row2.add_child(add_m)
-	for pair in [[tr("Rifai il tutorial"), func():
-				# rifare il tutorial fa tornare anche il pannello di benvenuto
-				Settings.set_ui("welcome_hidden", false)
-				_welcome_closed = false
-				_tutorial.restart()],
+	for pair in [[tr("Rifai il tutorial"), func(): _tutorial.restart()],
 			[tr("Sblocca minigiochi + evento subito"), _on_debug_minigames],
 			[tr("x100 tutto (prova prestige)"), _on_debug_rich],
 			[tr("Azzera partita"), _on_reset_pressed]]:
@@ -630,39 +621,62 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _notice_time > 0.0:
-		_notice_time -= delta
-		_notice.modulate.a = clampf(_notice_time, 0.0, 1.0)
+	_process_ticker(delta)
 	_refresh_timer -= delta
 	if _refresh_timer <= 0.0:
 		_refresh_timer = 0.1
 		_refresh()
 
 
+# ---------------------------------------------------------------- riga delle notizie
+func _build_ticker(root: Control) -> void:
+	var p := PanelContainer.new()
+	p.theme_type_variation = "TickerPanel"
+	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	p.offset_top = -TICKER_H
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(p)
+	_ticker_clip = Control.new()
+	_ticker_clip.clip_contents = true
+	_ticker_clip.custom_minimum_size = Vector2(0, TICKER_H - 4)
+	_ticker_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(_ticker_clip)
+	_ticker_label = Ui.label("", "TickerLabel")
+	_ticker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ticker_clip.add_child(_ticker_label)
+
+
+## Una notizia nuova compare subito a sinistra, gialla, ferma per qualche secondo;
+## poi scorre via e le ultime notizie ripassano a rotazione.
 func _show_notice(text: String) -> void:
-	# a capo a 440 px (come nel mockup), fatto qui parola per parola: con l'a capo automatico
-	# del Label, al primo avvio la misura usciva altissima (un grande semicerchio scuro in basso)
-	var font := _notice_label.get_theme_font("font")
-	var fs := _notice_label.get_theme_font_size("font_size")
-	var lines: Array = []
-	var cur := ""
-	for word in text.split(" "):
-		var test := word if cur == "" else cur + " " + word
-		if cur != "" and font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 440.0:
-			lines.append(cur)
-			cur = word
-		else:
-			cur = test
-	lines.append(cur)
-	_notice_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_notice_label.custom_minimum_size = Vector2.ZERO
-	_notice_label.text = "\n".join(lines)
-	_notice.size = Vector2.ZERO
-	_notice.size = _notice.get_combined_minimum_size()
-	var vp := get_viewport().get_visible_rect().size
-	# sopra la barra di costruzione (alta circa 170 px)
-	_notice.position = Vector2((vp.x - _notice.size.x) / 2.0, vp.y - 182.0 - _notice.size.y)
-	_notice_time = 4.0
+	text = text.replace("\n", "  ·  ")
+	_ticker_hist.append(text)
+	if _ticker_hist.size() > 8:
+		_ticker_hist.pop_front()
+	_ticker_idx = _ticker_hist.size() - 1
+	_set_ticker_text(text)
+	_ticker_label.position.x = 4.0
+	_ticker_label.add_theme_color_override("font_color", Ui.HIGHLIGHT)
+	_ticker_hold = 5.0
+
+
+func _set_ticker_text(text: String) -> void:
+	_ticker_label.text = "» " + text
+	_ticker_label.size = Vector2.ZERO
+	_ticker_label.position.y = maxf(0.0, (_ticker_clip.size.y - _ticker_label.size.y) / 2.0)
+
+
+func _process_ticker(delta: float) -> void:
+	if _ticker_hold > 0.0:
+		_ticker_hold -= delta
+		if _ticker_hold < 2.0:
+			_ticker_label.remove_theme_color_override("font_color")
+		return
+	_ticker_label.position.x -= TICKER_SPEED * delta
+	if _ticker_label.position.x + _ticker_label.size.x < 0.0 and not _ticker_hist.is_empty():
+		_ticker_idx = (_ticker_idx + 1) % _ticker_hist.size()
+		_set_ticker_text(_ticker_hist[_ticker_idx])
+		_ticker_label.position.x = _ticker_clip.size.x
 
 
 func _set_speed(s: float) -> void:
@@ -785,6 +799,7 @@ func _refresh() -> void:
 		_spec_lock.visible = true
 
 	# --- barra delle risorse ---
+	_date_label.text = Game.date_text()
 	_region_label.text = (tr("%s, città n. %d    ") % [tr(B.REGIONS[Game.region]["name"]), Game.city_number]).strip_edges()
 	_res["coins"].text = Game.fmt(e.coins)
 	_res["coins_rate"].text = "+%s/s" % _rate(e.coins_rate)
@@ -968,12 +983,10 @@ func _fill_info() -> void:
 				_vis["branches"] = true
 			_vis["move"] = true
 	_actions_row.visible = _vis["move"] or _vis["remove"]
-	# benvenuto: si nasconde se chiuso in questa partita o con "Non mostrare più"
-	var show_panel: bool = not (welcome and (_welcome_closed or Settings.get_ui("welcome_hidden", false)))
+	# niente selezionato: il pannello non serve e lascia libera la città
+	var show_panel: bool = not welcome
 	if _info_panel.visible != show_panel:
 		_info_panel.visible = show_panel
-	if _welcome_row.visible != welcome:
-		_welcome_row.visible = welcome
 	_info_icon.visible = _info_icon.texture != null
 	# la miniatura 3D è più larga di un'icona
 	_info_icon.custom_minimum_size = Vector2(62, 36) if _info_icon.texture is ViewportTexture else Vector2(32, 32)
