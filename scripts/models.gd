@@ -122,27 +122,25 @@ static func building(type: String, level: int, pos: Vector2i, milestones: int) -
 	return root
 
 
-## Modelli nostri (TRELLIS.2 + Blender, tools/models3d): assets/models/<tipo>/base.glb.
-## Se il file c'è, sostituisce il modello Kenney. I lotti interi (prato, banchina, piazza)
-## occupano tutto il lotto, gli edifici stanno dentro 0.92 come i Kenney.
+## Modelli nostri a blocchi colorati, costruiti con script Blender (tools/models3d/blocks):
+## assets/models/<tipo>/vNN.glb. Se ci sono, sostituiscono i Kenney. I lotti interi
+## (prato, banchina, piazza, pannelli) occupano tutto il lotto, gli edifici stanno dentro 0.92.
 const OWN_DIR := "res://assets/models/"
 const OWN_FULL_LOT := ["parco", "campo_solare", "porto", "piazza"]
-# altezza massima in lotti: i modelli alti e stretti (torre, grattacielo) altrimenti
+# altezza massima in lotti: i modelli alti e stretti (torre, belvedere) altrimenti
 # verrebbero giganti, perché fit() misura solo la pianta
-const OWN_MAX_HEIGHT := {"casa": 0.75, "negozio": 0.75, "segheria": 0.7, "centrale": 1.0,
-	"torre_acqua": 1.1, "raffineria": 0.9, "belvedere": 2.2}
-# tipi con più varianti (vNN.glb, da tools/models3d/blocks): quante sono
-const OWN_VARIANTS := {"casa": 12}
-# rotazione (gradi) per i modelli che TRELLIS.2 ha girato: il davanti deve guardare +Z (la strada)
-const OWN_YAW := {"negozio": 180.0}
+const OWN_MAX_HEIGHT := {"casa": 1.0, "negozio": 1.2, "segheria": 1.0, "centrale": 1.0,
+	"torre_acqua": 1.4, "raffineria": 1.2, "belvedere": 2.2}
+# quante varianti (v01..vNN) ha ogni tipo: ogni lotto ne prende una, sempre la stessa
+const OWN_VARIANTS := {"casa": 12, "negozio": 12, "segheria": 4, "centrale": 3, "parco": 3,
+	"torre_acqua": 2, "raffineria": 2, "campo_solare": 1, "piazza": 2, "porto": 3, "belvedere": 3}
 
 
 static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO) -> Node3D:
-	var path := OWN_DIR + type + "/base.glb"
-	if OWN_VARIANTS.has(type):
-		# una variante per lotto, sempre la stessa per lo stesso lotto
-		var n: int = OWN_VARIANTS[type]
-		path = OWN_DIR + type + "/v%02d.glb" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
+	if not OWN_VARIANTS.has(type):
+		return null
+	var n: int = OWN_VARIANTS[type]
+	var path := OWN_DIR + type + "/v%02d.glb" % (absi(pos.x * 73856093 ^ pos.y * 19349663) % n + 1)
 	if not ResourceLoader.exists(path):
 		return null
 	var model := instance(path)
@@ -155,24 +153,7 @@ static func _own_model(type: String, pos: Vector2i = Vector2i.ZERO) -> Node3D:
 		model.scale *= max_h / h
 		model.position *= max_h / h
 	var root := Node3D.new()
-	if type == "porto":
-		# TRELLIS.2 perde l'acqua: la mettiamo noi intorno alla banchina
-		var water := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(1.0, 1.0)
-		water.mesh = pm
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.16, 0.45, 0.85)
-		mat.roughness = 0.15
-		water.material_override = mat
-		water.position.y = 0.004
-		root.add_child(water)
-		model.scale *= 0.8
-		model.position *= 0.8
-	var pivot := Node3D.new()
-	pivot.rotation_degrees.y = OWN_YAW.get(type, 0.0)
-	pivot.add_child(model)
-	root.add_child(pivot)
+	root.add_child(model)
 	return root
 
 

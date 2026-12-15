@@ -307,22 +307,26 @@ def build(seed):
     return b.finish("casa_%d" % seed)
 
 
-def main():
+def main(build_fn=None, prefix="casa"):
+    """Costruisce ed esporta un GLB per ogni seme. Usato anche dagli altri edifici."""
+    build_fn = build_fn or build
     argv = sys.argv[sys.argv.index("--") + 1:]
     out = argv[0].rstrip("/\\")
     seeds = [int(s) for s in argv[1].split(",")]
     for seed in seeds:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         _mats.clear()
-        ob = build(seed)
+        ob = build_fn(seed)
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
-        path = "%s/casa_%d.glb" % (out, seed)
+        path = "%s/%s_%d.glb" % (out, prefix, seed)
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
                                   export_apply=True)
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         print("fatto", path, "triangoli", tris)
 
 
-main()
+# importato dagli altri script (negozio.py...) non parte da solo
+if __name__ == "__main__":
+    main()
