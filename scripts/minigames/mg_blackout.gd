@@ -17,6 +17,25 @@ const ROOFS := [Color("#E8735A"), Color("#5FA8D3"), Color("#F2B233"), Color("#7B
 const STREET := Color("#B9C3CC")
 const CABLE_COL := Color("#2B3440")
 const GRASS := Color("#BFE3C0")
+## Sprite dai modellini 3D (tools/models3d/blocks/sprite_minigiochi.py). Se un file manca
+## si disegna come prima con le forme semplici.
+const SPRITES := "res://assets/ui/minigames/blackout/%s.png"
+const ROOF_NAMES := ["rosso", "azzurro", "giallo", "verde"]
+var _tex_cache := {}
+
+
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
+
+
+## Disegna la texture dentro r, mantenendo le proporzioni, centrata
+func _draw_fit(tex: Texture2D, r: Rect2) -> void:
+	var k := minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
+	var sz := Vector2(tex.get_width(), tex.get_height()) * k
+	draw_texture_rect(tex, Rect2(r.get_center() - sz / 2.0, sz), false)
 
 var _faults := {}     # Vector2i -> {"kind": Kind, "left": secondi, "max": secondi}
 var _plant := {}      # vuoto oppure {"left", "max", "step"} (step = prossimo interruttore, 0-2)
@@ -231,21 +250,34 @@ func _draw_house(p: Vector2i, blink: bool) -> void:
 		var mid := pole.lerp(drop_end, 0.5)
 		draw_line(pole, mid + Vector2(-6, -4), CABLE_COL, 4)
 		draw_line(drop_end, mid + Vector2(8, 6), CABLE_COL, 4)
-		draw_circle(mid, 7.0, Ui.HIGHLIGHT if blink else Ui.WARN)
+		var spark := _tex("cavo_staccato")
+		if spark != null:
+			var sw := maxf(36.0, (drop_end.y - pole.y) * 0.9)
+			_draw_fit(spark, Rect2(mid - Vector2(sw, sw) / 2.0, Vector2(sw, sw)).grow(4.0 if blink else 0.0))
+		else:
+			draw_circle(mid, 7.0, Ui.HIGHLIGHT if blink else Ui.WARN)
 	else:
 		draw_line(pole, drop_end, CABLE_COL, 4)
 	# palo
-	draw_circle(pole, 5.0, CABLE_COL)
+	var pole_tex := _tex("palo")
+	if pole_tex != null:
+		_draw_fit(pole_tex, Rect2(pole - Vector2(14, 14), Vector2(28, 28)))
+	else:
+		draw_circle(pole, 5.0, CABLE_COL)
 	# casa vista dall'alto: luce intorno se accesa, tetto a due falde
-	if lit:
+	var house_tex := _tex("casa_%s_%s" % [ROOF_NAMES[p.x % ROOF_NAMES.size()], "accesa" if lit else "spenta"])
+	if house_tex != null:
+		_draw_fit(house_tex, r.grow(r.size.x * 0.12))
+	elif lit:
 		draw_rect(r.grow(8), Color(Ui.HIGHLIGHT, 0.55))
-	var roof: Color = ROOFS[p.x % ROOFS.size()]
-	if not lit:
-		roof = roof.lerp(Color(0.2, 0.2, 0.25), 0.75)
-	draw_rect(r, roof)
-	draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y / 2.0)), roof.lightened(0.15))
-	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), roof.darkened(0.3), 3)
-	draw_rect(r, roof.darkened(0.35), false, 2.0)
+	if house_tex == null:
+		var roof: Color = ROOFS[p.x % ROOFS.size()]
+		if not lit:
+			roof = roof.lerp(Color(0.2, 0.2, 0.25), 0.75)
+		draw_rect(r, roof)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y / 2.0)), roof.lightened(0.15))
+		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), roof.darkened(0.3), 3)
+		draw_rect(r, roof.darkened(0.35), false, 2.0)
 	if f.is_empty():
 		return
 	# guasto: tempo che resta (anello) e cosa fare
@@ -258,11 +290,15 @@ func _draw_house(p: Vector2i, blink: bool) -> void:
 	if f["kind"] == Kind.TRANSFORMER:
 		# trasformatore bruciato: scatola scura con fumo
 		var box := Rect2(c - Vector2(rad, rad) * 0.45, Vector2(rad, rad) * 0.9)
-		draw_rect(box, Color("#5A5F66"))
-		draw_rect(box, CABLE_COL, false, 2.0)
-		var smoke := 0.3 + 0.2 * float(blink)
-		draw_circle(box.position + Vector2(box.size.x * 0.3, -6), rad * 0.18, Color(0.3, 0.3, 0.3, smoke))
-		draw_circle(box.position + Vector2(box.size.x * 0.7, -12), rad * 0.22, Color(0.3, 0.3, 0.3, smoke))
+		var tr_tex := _tex("trasformatore_bruciato")
+		if tr_tex != null:
+			_draw_fit(tr_tex, box.grow(rad * 0.3).grow(2.0 if blink else 0.0))
+		else:
+			draw_rect(box, Color("#5A5F66"))
+			draw_rect(box, CABLE_COL, false, 2.0)
+			var smoke := 0.3 + 0.2 * float(blink)
+			draw_circle(box.position + Vector2(box.size.x * 0.3, -6), rad * 0.18, Color(0.3, 0.3, 0.3, smoke))
+			draw_circle(box.position + Vector2(box.size.x * 0.7, -12), rad * 0.22, Color(0.3, 0.3, 0.3, smoke))
 		if p == _hold_house:
 			var hf := clampf(_hold_time / B.BLACKOUT_HOLD, 0.0, 1.0)
 			draw_arc(c, rad * 0.75, -PI / 2.0, -PI / 2.0 + TAU * hf, 40, Ui.PRIMARY, 8.0)
@@ -286,19 +322,24 @@ func _draw_plant(blink: bool) -> void:
 	draw_rect(pr, (Ui.NEG_FILL if blink else Ui.NEG_DARK) if bad else CABLE_COL, false, 4.0 if bad else 2.0)
 	# edificio con due torri di raffreddamento viste dall'alto
 	var body := Rect2(pr.position + pr.size * Vector2(0.1, 0.18), pr.size * Vector2(0.8, 0.24))
-	draw_rect(body, Color("#9AA5B1"))
-	draw_rect(body, CABLE_COL, false, 2.0)
-	var tr_rad := minf(pr.size.x * 0.14, pr.size.y * 0.07)
-	for i in 2:
-		var tc := Vector2(pr.position.x + pr.size.x * (0.3 + 0.4 * i), pr.position.y + pr.size.y * 0.09)
-		draw_circle(tc, tr_rad, Color("#E4E7EB"))
-		draw_circle(tc, tr_rad * 0.6, Color("#B5BCC4"))
-		draw_arc(tc, tr_rad, 0, TAU, 32, CABLE_COL, 2.0)
-	draw_text_center(body.get_center(), tr("Centrale"), 20, Ui.TEXT)
+	var plant_tex := _tex("centrale_guasta" if bad else "centrale")
+	if plant_tex != null:
+		_draw_fit(plant_tex, Rect2(pr.position + pr.size * Vector2(0.04, 0.02), pr.size * Vector2(0.92, 0.4)))
+		draw_text_center(Vector2(pr.get_center().x, pr.position.y + pr.size.y * 0.44), tr("Centrale"), 20, Ui.TEXT)
+	else:
+		draw_rect(body, Color("#9AA5B1"))
+		draw_rect(body, CABLE_COL, false, 2.0)
+		var tr_rad := minf(pr.size.x * 0.14, pr.size.y * 0.07)
+		for i in 2:
+			var tc := Vector2(pr.position.x + pr.size.x * (0.3 + 0.4 * i), pr.position.y + pr.size.y * 0.09)
+			draw_circle(tc, tr_rad, Color("#E4E7EB"))
+			draw_circle(tc, tr_rad * 0.6, Color("#B5BCC4"))
+			draw_arc(tc, tr_rad, 0, TAU, 32, CABLE_COL, 2.0)
+		draw_text_center(body.get_center(), tr("Centrale"), 20, Ui.TEXT)
 	if bad:
 		# tempo che resta e cosa fare
 		var frac: float = clampf(_plant["left"] / _plant["max"], 0.0, 1.0)
-		var bar := Rect2(pr.position + pr.size * Vector2(0.1, 0.47), Vector2(pr.size.x * 0.8, 14))
+		var bar := Rect2(pr.position + pr.size * Vector2(0.1, 0.5), Vector2(pr.size.x * 0.8, 14))
 		draw_rect(bar, Ui.INSET)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), Ui.POS_FILL.lerp(Ui.NEG_FILL, 1.0 - frac))
 		draw_text_center(Vector2(pr.get_center().x, bar.end.y + 28), tr("Premi 1-2-3"), 20, Ui.NEG_TEXT)
@@ -315,6 +356,17 @@ func _draw_plant(blink: bool) -> void:
 				col = Ui.PANEL
 		if _wrong > 0.0:
 			col = Ui.NEG_FILL
+		var state := "spento"
+		if _wrong > 0.0:
+			state = "sbagliato"
+		elif bad and i < _plant["step"]:
+			state = "premuto"
+		elif bad and i == _plant["step"]:
+			state = "prossimo"
+		var sw_tex := _tex("interruttore_%d_%s" % [i + 1, state])
+		if sw_tex != null:
+			_draw_fit(sw_tex, sr.grow(2.0 if state == "prossimo" and blink else 0.0))
+			continue
 		draw_rect(sr, col)
 		draw_rect(sr, CABLE_COL, false, 3.0)
 		draw_text_center(sr.get_center(), str(i + 1), 36, Ui.TEXT)

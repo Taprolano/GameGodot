@@ -13,6 +13,11 @@ const ITEM := Vector2(64, 52)
 const VAN := Vector2(170, 84)
 const STREET := Color("#8E99A4")
 const VAN_BODY := Color("#2272B8")
+## Sprite dai modellini 3D (tools/models3d/blocks/sprite_minigiochi.py). Se un file manca
+## si disegna come prima con le forme semplici.
+const SPRITES := "res://assets/ui/minigames/catch/%s.png"
+const KIND_SPRITE := {Kind.PACK: "pacco", Kind.FRAGILE: "pacco_fragile", Kind.TRASH: "sacco_spazzatura"}
+var _tex_cache := {}
 
 var _items: Array = []     # {"pos": Vector2 (angolo in alto a sinistra), "speed": float, "kind": Kind}
 var _pops: Array = []      # scritte che salgono: {"pos", "text", "color", "life"}
@@ -120,9 +125,26 @@ func _on_drag(pos: Vector2) -> void:
 
 
 # ---------------- disegno ----------------
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
+
+
 func _draw_game() -> void:
 	# strada in basso
-	draw_rect(Rect2(area.position.x, area.end.y - 14, area.size.x, 14), STREET)
+	var road := _tex("strada")
+	if road != null:
+		var h := 28.0
+		var w := road.get_width() * h / road.get_height()
+		var x := area.position.x
+		while x < area.end.x:
+			var tw := minf(w, area.end.x - x)
+			draw_texture_rect_region(road, Rect2(x, area.end.y - h, tw, h), Rect2(0, 0, road.get_width() * tw / w, road.get_height()))
+			x += w
+	else:
+		draw_rect(Rect2(area.position.x, area.end.y - 14, area.size.x, 14), STREET)
 	for it in _items:
 		_draw_item(it["kind"], Rect2(it["pos"], ITEM))
 	_draw_van(_van_rect())
@@ -132,6 +154,10 @@ func _draw_game() -> void:
 
 
 func _draw_item(kind: Kind, r: Rect2) -> void:
+	var tex := _tex(KIND_SPRITE[kind])
+	if tex != null:
+		draw_texture_rect(tex, r, false)
+		return
 	var line := Ui.TEXT
 	match kind:
 		Kind.PACK:
@@ -158,6 +184,12 @@ func _draw_item(kind: Kind, r: Rect2) -> void:
 
 func _draw_van(r: Rect2) -> void:
 	var body := Rect2(r.position + Vector2(0, r.size.y * 0.1), Vector2(r.size.x * 0.72, r.size.y * 0.65))
+	var tex := _tex("furgoncino")
+	if tex != null:
+		draw_texture_rect(tex, r, false)
+		if _mult() > 1:
+			draw_text_center(body.get_center(), "x%d" % _mult(), 26, Ui.WHITE)
+		return
 	var cab := Rect2(Vector2(body.end.x, r.position.y + r.size.y * 0.3), Vector2(r.size.x * 0.28, r.size.y * 0.45))
 	draw_rect(body, VAN_BODY)
 	draw_rect(cab, VAN_BODY.darkened(0.15))

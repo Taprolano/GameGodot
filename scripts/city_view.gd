@@ -32,7 +32,10 @@ var _fillers: Array = []          # decorazioni sui lotti vuoti
 var _tiles := {}                # Vector2i -> MeshInstance3D del terreno
 var _building_nodes := {}       # Vector2i -> Node3D
 var _ghost: MeshInstance3D      # anteprima dell'edificio sotto il mouse
-var _ghost_label: Label3D
+var _ghost_label: Label3D       # testo della stima, sopra il cartellino
+var _ghost_sign: Node3D         # cartellino della stima (modello signs/estimate)
+var _ghost_label_back: Label3D
+var _markers: Array = []        # "!" degli edifici senza strada (girano e saltellano)
 var _cursor: MeshInstance3D
 var _select_box: MeshInstance3D
 var _mat_cache := {}
@@ -65,14 +68,22 @@ func _ready() -> void:
 	_ghost.mesh = BoxMesh.new()
 	_ghost.visible = false
 	add_child(_ghost)
-	_ghost_label = Label3D.new()
-	_ghost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_ghost_label.no_depth_test = true
-	_ghost_label.font_size = 40
-	_ghost_label.outline_size = 10
-	_ghost_label.pixel_size = 0.006
-	_ghost_label.visible = false
-	add_child(_ghost_label)
+	_ghost_sign = Models.own("signs/estimate")
+	if _ghost_sign == null:
+		_ghost_sign = Node3D.new()
+	_ghost_sign.visible = false
+	add_child(_ghost_sign)
+	# la scritta sta su tutte e due le facce della tabella (il cartellino gira verso la telecamera)
+	_ghost_label = _sign_text(40, Vector3(0, ESTIMATE_TEXT_Y, 0.03))
+	_ghost_label_back = _sign_text(40, Vector3(0, ESTIMATE_TEXT_Y, -0.03))
+	_ghost_label_back.rotation.y = PI
+	_ghost_sign.add_child(_ghost_label)
+	_ghost_sign.add_child(_ghost_label_back)
+	if _ghost_sign.get_child_count() == 2:
+		# modello mancante: solo la scritta, come prima
+		_ghost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_ghost_label.no_depth_test = true
+		_ghost_label_back.visible = false
 	_car_root = Node3D.new()
 	add_child(_car_root)
 	_walker_root = Node3D.new()
@@ -95,6 +106,8 @@ func top_of(pos: Vector2i) -> Vector3:
 		var stack: Array = [n]
 		while not stack.is_empty():
 			var c: Node = stack.pop_back()
+			if c.name == "Avviso":
+				continue
 			if c is VisualInstance3D and not (c is Label3D):
 				var vi := c as VisualInstance3D
 				var box := vi.global_transform * vi.get_aabb()
@@ -247,6 +260,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_update_cars(delta)
 	_update_walkers(delta)
+	_animate_signs()
 
 
 func _on_hover_changed() -> void:
@@ -284,11 +298,15 @@ static func _make_woods_noise() -> FastNoiseLite:
 	return n
 
 
-## Terreno con trama (vedi Models.grass_material)
+## Prato a colore pieno, come i modelli a blocchi (niente trama: i ciuffi d'erba,
+## i fiori e i sassi sono modelli veri, vedi Models.ground_bits)
 func _ground_material(color: Color) -> StandardMaterial3D:
 	var key := "ground" + str(color)
 	if not _mat_cache.has(key):
-		_mat_cache[key] = Models.grass_material(color)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 1.0
+		_mat_cache[key] = m
 	return _mat_cache[key]
 
 
@@ -312,19 +330,62 @@ func _build_ground() -> void:
 			t.position = cell_center(Vector2i(x, y)) + Vector3(0, -0.05, 0)
 			add_child(t)
 			_tiles[Vector2i(x, y)] = t
-	add_child(_box(Vector3(B.GRID_SIZE + 1, 0.3, B.GRID_SIZE + 1), Vector3(0, -0.26, 0), Color(0.35, 0.32, 0.28)))
-	# la strada che arriva da fuori fino all'ingresso
+	# zolla sotto la città (erba, terra e roccia a strati)
+	var base := Models.own("ground/base")
+	if base != null:
+		add_child(base)
+	else:
+		add_child(_box(Vector3(B.GRID_SIZE + 1, 0.3, B.GRID_SIZE + 1), Vector3(0, -0.26, 0), Color(0.35, 0.32, 0.28)))
+	# la strada che arriva da fuori fino all'ingresso: terrapieno + i nostri pezzi di strada
 	var c := cell_center(B.ENTRANCE)
-	for i in range(1, 6):
-		add_child(_box(Vector3(1.0, 0.04, 0.9), c + Vector3(-i, -0.03, 0), Color(0.32, 0.32, 0.35)))
-	var entrance_sign := Label3D.new()
-	entrance_sign.text = tr("Ingresso")
-	entrance_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	entrance_sign.font_size = 48
-	entrance_sign.outline_size = 12
-	entrance_sign.pixel_size = 0.006
-	entrance_sign.position = c + Vector3(-1.5, 0.6, 0)
-	add_child(entrance_sign)
+	for i in range(1, ENTRANCE_ROAD + 1):
+		var p := c + Vector3(-i, 0, 0)
+		var bank := Models.own("ground/embankment_end" if i == ENTRANCE_ROAD else "ground/embankment")
+		var piece := Models.road(["E", "W"])
+		if bank == null or piece == null:
+			add_child(_box(Vector3(1.0, 0.04, 0.9), p + Vector3(0, -0.03, 0), Color(0.32, 0.32, 0.35)))
+			continue
+		bank.position = p
+		add_child(bank)
+		piece.position = p
+		add_child(piece)
+	# cartello di benvenuto accanto alla strada, con la scritta sulle due facce
+	var sign := Models.own("signs/entrance")
+	if sign != null:
+		sign.position = c + Vector3(-2.0, 0, 0.66)   # sulla banchina a sud, la tabella guarda verso +Z
+		for side in [1, -1]:
+			var t := _sign_text(44, Vector3(0, 0.45, 0.04 * side))
+			t.text = tr("Ingresso")
+			t.modulate = Color.WHITE
+			t.outline_modulate = Color(0.1, 0.2, 0.4)
+			if side < 0:
+				t.rotation.y = PI
+			sign.add_child(t)
+		add_child(sign)
+	else:
+		var entrance_sign := Label3D.new()
+		entrance_sign.text = tr("Ingresso")
+		entrance_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		entrance_sign.font_size = 48
+		entrance_sign.outline_size = 12
+		entrance_sign.pixel_size = 0.006
+		entrance_sign.position = c + Vector3(-1.5, 0.6, 0)
+		add_child(entrance_sign)
+
+
+const ENTRANCE_ROAD := 5        # lotti di strada fuori dalla città
+const ESTIMATE_TEXT_Y := 0.33   # centro della tabella del cartellino (signs/estimate)
+
+
+## Scritta fissa su un cartello (non segue la telecamera: gira con il cartello)
+func _sign_text(size: int, pos: Vector3) -> Label3D:
+	var l := Label3D.new()
+	l.font_size = size
+	l.outline_size = 8
+	l.pixel_size = 0.004
+	l.position = pos
+	l.font = Ui.font("Fredoka", 600)
+	return l
 
 
 func _make_frame() -> MeshInstance3D:
@@ -341,6 +402,7 @@ func refresh() -> void:
 	for pos in _building_nodes:
 		_building_nodes[pos].queue_free()
 	_building_nodes = {}
+	_markers = []
 	var e := _eco()
 	for pos in e.buildings:
 		var b: Dictionary = e.buildings[pos]
@@ -350,7 +412,9 @@ func refresh() -> void:
 			node = _make_road(pos, b["level"]) if b["type"] == "strada" else _make_building(b["type"], b["level"])
 		node.position = cell_center(pos)
 		if b["type"] != "strada" and not e.active.has(pos):
-			node.add_child(_warning_marker())
+			var mk := _warning_marker()
+			node.add_child(mk)
+			_markers.append(mk)
 		add_child(node)
 		_building_nodes[pos] = node
 	_refresh_spec_look()
@@ -409,33 +473,35 @@ func _refresh_spec_look() -> void:
 	_fillers = []
 	var e := _eco()
 	var looks := _spec_looks()
-	if not looks.is_empty():
-		for x in B.GRID_SIZE:
-			for y in B.GRID_SIZE:
-				var p := Vector2i(x, y)
-				if not e.cell_unlocked(p) or e.buildings.has(p):
-					continue
-				var h := absi(p.x * 92821 ^ p.y * 68917) % 100
+	for x in B.GRID_SIZE:
+		for y in B.GRID_SIZE:
+			var p := Vector2i(x, y)
+			if not e.cell_unlocked(p) or e.buildings.has(p):
+				continue
+			var h := absi(p.x * 92821 ^ p.y * 68917) % 100
+			var f: Node3D = null
+			if not looks.is_empty():
 				var look: Array = looks[h % looks.size()]
 				var stage: int = look[1]
-				var f: Node3D
 				if look[0] == "eco":
 					# boschi a macchie: un rumore lento decide dove gli alberi si addensano,
 					# così i lotti pieni stanno vicini invece di essere sparsi a caso
 					var n := (_woods.get_noise_2d(p.x, p.y) + 1.0) / 2.0
 					var limit: float = [1.0, 0.68, 0.56, 0.44][stage]
-					if n < limit:
-						continue
-					var count := clampi(1 + int((n - limit) * 14.0), 1, 6)
-					f = Models.tree_cluster(h * 7919 + p.x, count)
-				else:
+					if n >= limit:
+						var count := clampi(1 + int((n - limit) * 14.0), 1, 6)
+						f = Models.tree_cluster(h * 7919 + p.x, count)
+				elif h < [0, 15, 35, 60][stage]:
 					# look 1: 15% dei lotti vuoti, look 2: 35%, look 3: 60%
-					if h >= [0, 15, 35, 60][stage]:
-						continue
 					f = Models.lot_filler(look[0], h / 7)
-				f.position = cell_center(p)
-				add_child(f)
-				_fillers.append(f)
+			if f == null:
+				# prato: ciuffi d'erba, fiori e sassi qua e là
+				f = Models.ground_bits(p)
+			if f == null:
+				continue
+			f.position = cell_center(p)
+			add_child(f)
+			_fillers.append(f)
 	_apply_atmosphere()
 
 
@@ -653,9 +719,17 @@ func _make_building(type: String, level: int) -> Node3D:
 	return root
 
 
-func _warning_marker() -> Label3D:
+func _warning_marker() -> Node3D:
 	# punto esclamativo rosso sopra gli edifici che non toccano una strada collegata
+	var m := Models.own("signs/warning")
+	if m != null:
+		var holder := Node3D.new()
+		holder.name = "Avviso"
+		holder.add_child(m)
+		holder.position = Vector3(0, 1.5, 0)
+		return holder
 	var l := Label3D.new()
+	l.name = "Avviso"
 	l.text = "!"
 	l.modulate = Color(1, 0.2, 0.2)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -671,7 +745,7 @@ func _update_cursor() -> void:
 	var vis: bool = e.in_grid(hover)
 	_cursor.visible = vis
 	_ghost.visible = false
-	_ghost_label.visible = false
+	_ghost_sign.visible = false
 	if not vis:
 		return
 	_cursor.position = cell_center(hover) + Vector3(0, 0.03, 0)
@@ -686,10 +760,7 @@ func _update_cursor() -> void:
 		_ghost.material_override = _material(Color(c.r, c.g, c.b, 0.5), true)
 		_ghost.visible = true
 		if not hover_preview.is_empty():
-			_ghost_label.text = Game.eco.value_text(build_type, hover_preview["value"])
-			_ghost_label.modulate = Color(0.6, 1, 0.6) if hover_preview["value"] > 0.0 else Color(1, 0.5, 0.5)
-			_ghost_label.position = cell_center(hover) + Vector3(0, gh + 0.5, 0)
-			_ghost_label.visible = true
+			_show_estimate(cell_center(hover) + Vector3(0, gh + 0.08, 0), Game.eco.value_text(build_type, hover_preview["value"]), hover_preview["value"] > 0.0)
 	elif mode == Mode.MOVE:
 		var ok: bool = e.cell_unlocked(hover) and not e.buildings.has(hover)
 		cursor_col = Color(0.3, 1, 0.3, 0.35) if ok else Color(1, 0.3, 0.3, 0.35)
@@ -857,8 +928,9 @@ func _update_walkers(delta: float) -> void:
 			a = _corner_pos(w["cell"], w["corner"])
 			b = _corner_pos(w["to_cell"], w["to_corner"])
 		var node: Node3D = w["node"]
-		var bob := absf(sin(w["phase"])) * 0.015
+		var bob := absf(sin(w["phase"])) * (0.006 if node.has_meta("limbs") else 0.015)
 		node.position = a.lerp(b, clampf(w["t"], 0.0, 1.0)) + Vector3(0, bob, 0)
+		Models.walk_pose(node, w["phase"])
 		var dir := b - a
 		if dir.length() > 0.01:
 			node.rotation.y = atan2(dir.x, dir.z)
@@ -885,3 +957,47 @@ func _make_walker() -> Node3D:
 	head.material_override = _material(skin)
 	root.add_child(head)
 	return root
+
+
+# ---------------------------------------------------------------- cartelli
+## Cartellino della stima: tabella verde (rende) o rossa (rende poco o niente),
+## larga quanto il testo, girata verso la telecamera.
+func _show_estimate(pos: Vector3, text: String, good: bool) -> void:
+	_ghost_label.text = text
+	_ghost_label_back.text = text
+	var fill := Color(0.30, 0.72, 0.36) if good else Color(0.86, 0.30, 0.28)
+	_ghost_label.modulate = Color.WHITE
+	_ghost_label_back.modulate = Color.WHITE
+	_ghost_label.outline_modulate = fill.darkened(0.45)
+	_ghost_label_back.outline_modulate = fill.darkened(0.45)
+	var board := _ghost_sign.find_child("tabella", true, false) as MeshInstance3D
+	var frame := _ghost_sign.find_child("cornice", true, false) as Node3D
+	if board != null and frame != null:
+		var font: Font = _ghost_label.font if _ghost_label.font != null else ThemeDB.fallback_font
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _ghost_label.font_size).x * _ghost_label.pixel_size
+		var sx := maxf(w + 0.12, 0.3)   # la tabella del modello è larga 1
+		board.scale.x = sx / 0.94
+		frame.scale.x = sx / 0.94
+		board.material_override = _material(fill)
+	_ghost_sign.position = pos
+	_ghost_sign.visible = true
+	_face_camera(_ghost_sign)
+
+
+func _face_camera(n: Node3D) -> void:
+	if camera == null:
+		return
+	var d := camera.global_position - n.global_position
+	n.rotation.y = atan2(d.x, d.z)
+
+
+## "!" che gira piano e saltella, così si nota anche da lontano
+func _animate_signs() -> void:
+	for mk in _markers:
+		if not is_instance_valid(mk):
+			continue
+		var m := mk as Node3D
+		m.rotation.y = _time * 1.5
+		m.position.y = 1.5 + absf(sin(_time * 3.0)) * 0.12
+	if _ghost_sign.visible:
+		_face_camera(_ghost_sign)
