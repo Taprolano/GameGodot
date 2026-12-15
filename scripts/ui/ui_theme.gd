@@ -63,9 +63,9 @@ const REGION_ICON := {"pianura": "plains", "costa": "coast", "montagna": "mounta
 const SPEC_ICON := {"eco": "green", "industria": "industrial", "turismo": "tourist"}
 const SPEC_COLOR := {"eco": CITY_GREEN, "industria": CITY_INDUSTRIAL, "turismo": CITY_TOURIST}
 const MINIGAME_ICON := {
-	"pacchi": "mg_catch", "ruota": "mg_wheel", "traffico": "mg_traffic", "tubi": "mg_pipes",
+	"pacchi": "mg_catch", "traffico": "mg_traffic", "tubi": "mg_pipes",
 	"blackout": "mg_blackout", "mercato": "mg_match3", "piano": "mg_plan",
-	"lotteria": "mg_lottery", "drone": "mg_drone", "bici": "mg_bike",
+	"drone": "mg_drone", "bici": "mg_bike",
 }
 
 var theme: Theme

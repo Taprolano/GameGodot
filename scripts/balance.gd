@@ -394,25 +394,20 @@ static func tree_cost(node: String, current_level: int) -> int:
 # ===== Minigiochi =========================================================
 # Si sbloccano uno alla volta quando le monete guadagnate (nella città attuale)
 # superano "unlock"; una volta sbloccati restano anche dopo il prestige.
-# Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1),
-# tranne la Lotteria che dà un bonus a tempo.
+# Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0,
 		"desc": "Prendi i pacchi che cadono dai camion.", "script": "res://scripts/minigames/mg_catch.gd"},
-	"ruota": {"name": "Ruota della fiera", "kind": "Fortuna", "unlock": 8000.0,
-		"desc": "Gira la ruota: ogni spicchio ha un premio diverso.", "script": "res://scripts/minigames/mg_wheel.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0,
 		"desc": "Cambia il semaforo per far passare le auto senza scontri.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0,
 		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0,
-		"desc": "Ricollega i cavi che saltano prima che il quartiere si spenga.", "script": "res://scripts/minigames/mg_blackout.gd"},
+		"desc": "Ripara i guasti prima che le case si spengano.", "script": "res://scripts/minigames/mg_blackout.gd"},
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0,
 		"desc": "Scambia merci vicine per allinearne tre uguali.", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0,
 		"desc": "Incastra le forme degli edifici nella griglia senza lasciare buchi.", "script": "res://scripts/minigames/mg_plan.gd"},
-	"lotteria": {"name": "Lotteria cittadina", "kind": "Fortuna", "unlock": 800000.0,
-		"desc": "Gratta le caselle: tre simboli uguali danno un bonus a tempo.", "script": "res://scripts/minigames/mg_lottery.gd"},
 	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0,
 		"desc": "Trova le differenze tra due foto del tuo quartiere.", "script": "res://scripts/minigames/mg_drone.gd"},
 	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0,
@@ -423,20 +418,16 @@ const MINIGAMES := {
 # Se in città non c'è nessuno di questi, il minigioco non esce finché non ci sarà.
 const MINIGAME_SPOTS := {
 	"pacchi": ["negozio"],
-	"ruota": ["parco", "piazza", "negozio"],
 	"traffico": ["incrocio", "strada"],
 	"tubi": ["torre_acqua", "casa"],
 	"blackout": ["centrale", "raffineria", "campo_solare"],
 	"mercato": ["piazza", "negozio"],
 	"piano": ["casa"],
-	"lotteria": ["negozio"],
 	"drone": ["belvedere", "parco", "casa"],
 	"bici": ["casa"],
 }
-const MINIGAME_ORDER := ["pacchi", "ruota", "traffico", "tubi", "blackout", "mercato", "piano", "lotteria", "drone", "bici"]
+const MINIGAME_ORDER := ["pacchi", "traffico", "tubi", "blackout", "mercato", "piano", "drone", "bici"]
 
-# Ruota della fiera: risultato (0-1) di ogni spicchio
-const WHEEL_PRIZES := [0.2, 0.5, 0.3, 1.0, 0.2, 0.6, 0.4, 0.8]
 # Traffico
 const TRAFFIC_DURATION := 30.0
 const TRAFFIC_TARGET := 20          # auto passate per il premio pieno
@@ -445,10 +436,21 @@ const TRAFFIC_CRASH_PENALTY := 3    # ogni scontro vale come 3 auto in meno
 const PIPES_SIZE := 5
 const PIPES_TARGETS := 3
 const PIPES_DURATION := 45.0
-# Blackout
+# Blackout: guasti da riparare prima che la casa si spenga.
+# Prima metà della partita un guasto alla volta, dalla metà anche due insieme.
 const BLACKOUT_DURATION := 30.0
-const BLACKOUT_FUSE := 3.0          # secondi per ricollegare un cavo prima che si spenga
-const BLACKOUT_TARGET := 15         # cavi ricollegati per il premio pieno
+const BLACKOUT_TARGET := 15            # guasti riparati per il premio pieno
+const BLACKOUT_TIME_CABLE := 3.0       # secondi per riparare un cavo staccato (1 clic)
+const BLACKOUT_TIME_TRANSFORMER := 3.5 # secondi per un trasformatore bruciato (tieni premuto)
+const BLACKOUT_TIME_PLANT := 5.0       # secondi per un guasto alla centrale (interruttori 1-2-3)
+const BLACKOUT_HOLD := 1.0             # secondi da tenere premuto sul trasformatore
+const BLACKOUT_CHANCE_TRANSFORMER := 0.3   # probabilità che il guasto sia un trasformatore
+const BLACKOUT_CHANCE_PLANT := 0.15        # probabilità che il guasto sia alla centrale
+const BLACKOUT_PLANT_HOUSES := 3       # case che si spengono se la centrale non viene riparata
+const BLACKOUT_DARK_TIME := 3.0        # secondi che una casa resta al buio
+const BLACKOUT_GAP_MIN := 0.4          # pausa (secondi) prima del guasto successivo
+const BLACKOUT_GAP_MAX := 1.0
+const BLACKOUT_HARD_MULT := 0.6        # città con tutti i quartieri: tempi e pause x0.6
 # Mercato
 const MARKET_SIZE := 7
 const MARKET_KINDS := 5
@@ -457,13 +459,6 @@ const MARKET_TARGET := 60           # merci tolte per il premio pieno
 # Piano del quartiere
 const PLAN_SIZE := 6
 const PLAN_DURATION := 60.0
-# Lotteria: simbolo -> [moltiplicatore produzione, minuti]
-const LOTTERY_PRIZES := {
-	"Moneta": [1.5, 5.0],
-	"Casa": [2.0, 5.0],
-	"Stella": [2.0, 10.0],
-	"Corona": [3.0, 10.0],
-}
 # Foto dal drone
 const DRONE_DIFFERENCES := 5
 const DRONE_DURATION := 45.0

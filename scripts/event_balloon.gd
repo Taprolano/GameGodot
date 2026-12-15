@@ -82,7 +82,7 @@ func _on_event_changed() -> void:
 		_id = ""
 		return
 	_id = Game.event["id"]
-	_icon.texture = Ui.icon(Ui.MINIGAME_ICON.get(_id, "mg_wheel"), 40)
+	_icon.texture = Ui.icon(Ui.MINIGAME_ICON.get(_id, "mg_catch"), 40)
 	_name.text = tr(B.MINIGAMES[_id]["name"])
 	_t = 0.0
 
