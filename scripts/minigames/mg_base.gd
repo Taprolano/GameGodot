@@ -122,7 +122,7 @@ func _ready() -> void:
 	_hint = Ui.label("", "SmallLabel", true)
 	_hint.custom_minimum_size.x = 900
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) + "\n" if B.MINIGAMES.has(game_id) else "") + tr("Esc: termina subito e prendi il premio raggiunto fin qui")
+	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) + "\n" if B.MINIGAMES.has(game_id) else "") + tr("Esc: finisci subito e prendi il premio raggiunto")
 	hint_box.add_child(_hint)
 	hint_box.resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))
 	resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))

@@ -588,7 +588,7 @@ func recompute() -> void:
 		if covered:
 			energy_use += d["energy_use"] * upkeep(b["type"])
 		else:
-			building_notes[pos].append(tr("%s: senza energia (fuori dal raggio di centrali e ingresso)") % _pct(B.UNPOWERED_MULT))
+			building_notes[pos].append(tr("%s: fuori dal raggio dell'energia") % _pct(B.UNPOWERED_MULT))
 
 	# 3) felicità di ogni casa (parchi vicini +, industrie e centrali vicine -)
 	#    si parte dalle fonti (poche) e si aggiunge alle case nel loro raggio
@@ -666,9 +666,9 @@ func recompute() -> void:
 		# moltiplicatori della città che toccano chi produce monete o materiali: li si scrive tra i bonus e malus
 		if d.has("coins") or d.has("materials"):
 			if powered.get(pos, false) and em < 0.995:
-				notes.append(tr("%s: in città si usa più energia di quella prodotta") % _pct(em))
+				notes.append(tr("%s: energia insufficiente in città") % _pct(em))
 			if wm < 0.995:
-				notes.append(tr("%s: mancano lavoratori (servono più abitanti)") % _pct(wm))
+				notes.append(tr("%s: mancano lavoratori") % _pct(wm))
 			if absf(hm - 1.0) >= 0.005:
 				notes.append(tr("%s: felicità media della città") % _pct(hm))
 		if d.has("coins"):
@@ -677,7 +677,7 @@ func recompute() -> void:
 			if cust > 0:
 				var cf: float = 1.0 + (d["customer_bonus"] + spec_value("customers") + bval(t, "customer_bonus")) * cust
 				f *= cf
-				notes.append(tr("%s: case raggiungibili per strada: %d") % [_pct(cf), cust])
+				notes.append(tr("%s: case clienti: %d") % [_pct(cf), cust])
 			var rivals := 0
 			var r: int = d["competition_radius"]
 			for dx in range(-r, r + 1):
@@ -689,7 +689,7 @@ func recompute() -> void:
 				var cm: float = maxf(0.0, d["competition_malus"] - bval(t, "competition_less"))
 				var rf: float = maxf(d["competition_min"], 1.0 - cm * rivals)
 				f *= rf
-				notes.append(tr("%s: negozi concorrenti vicini: %d") % [_pct(rf), rivals])
+				notes.append(tr("%s: negozi vicini: %d") % [_pct(rf), rivals])
 			if _touches_viale(pos):
 				var vb: float = 1.0 + B.VIALE_SHOP_BONUS + spec_value("viale")
 				f *= vb

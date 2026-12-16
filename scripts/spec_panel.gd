@@ -19,7 +19,7 @@ func _ready() -> void:
 	_points_chip = Ui.header_chip("", "specpoints")
 	(w["header_right"] as HBoxContainer).add_child(_points_chip)
 	var v: VBoxContainer = w["body"]
-	var rules := Ui.label(tr("In ogni città puoi scegliere al massimo 2 specializzazioni (alberi) e non puoi cambiarle. Ogni nodo costa 1 punto. Il primo punto arriva quando compri un nuovo quartiere, poi ne arriva uno ogni volta che le monete guadagnate in questa città si moltiplicano per 1,5. I livelli 2 e 3 di un albero si aprono dopo aver speso lì 2 e 5 punti. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) nodi e punti ripartono da zero."), "", true)
+	var rules := Ui.label(tr("• Massimo 2 specializzazioni per città, non si cambiano\n• Ogni nodo costa 1 punto · livello 2: dopo 2 punti spesi nell'albero · livello 3: dopo 5\n• Punti: il primo col primo quartiere comprato, poi uno ogni volta che le monete guadagnate fanno x1,5\n• Più nodi = la città cambia aspetto · nuova città = si riparte da zero"), "", true)
 	v.add_child(rules)
 	_points_label = Ui.label("", "SmallLabel", true)
 	v.add_child(_points_label)

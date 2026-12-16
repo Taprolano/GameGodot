@@ -146,7 +146,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh() -> void:
 	var gain := Game.prestige_gain()
 	if Game.prestige_available():
-		_found_label.text = tr("Fondando ora guadagni %d punti prestigio.\n(Crescono con le monete guadagnate in questa città, ora %s, ma il doppio delle monete non dà il doppio dei punti.)") % [gain, Game.fmt(Game.eco.coins_total)]
+		_found_label.text = tr("Fondando ora: +%d punti prestigio\n(più monete guadagni qui, più punti: ora %s monete)") % [gain, Game.fmt(Game.eco.coins_total)]
 	else:
 		_found_label.text = tr("Disponibile quando hai comprato tutti i %d quartieri della regione (ora ne hai %d).\nPunti che guadagneresti adesso: %d") % [
 			Game.eco.districts_total(), Game.eco.districts.size(), gain]

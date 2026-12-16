@@ -405,21 +405,21 @@ static func tree_cost(node: String, current_level: int) -> int:
 # Il premio è "minuti di produzione attuale" * il risultato della partita (da 0 a 1).
 const MINIGAMES := {
 	"pacchi": {"name": "Raccolta veloce", "kind": "Riflessi", "unlock": 2000.0, "city": 1,
-		"desc": "Muovi il furgone (mouse, frecce o A/D) e prendi i pacchi: i fragili valgono doppio. Evita i sacchi (-3 punti). Più prese di fila = moltiplicatore.", "script": "res://scripts/minigames/mg_catch.gd"},
+		"desc": "Mouse o frecce: muovi il furgone · Pacco +1 · Fragile +2 · Sacco -3 · Prese di fila = moltiplicatore", "script": "res://scripts/minigames/mg_catch.gd"},
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0, "city": 1,
-		"desc": "Clic su un incrocio per cambiare il semaforo. Non fermare l'ambulanza. Scontro: clic sul carro attrezzi. Coda fino al bordo = -1 vita.", "script": "res://scripts/minigames/mg_traffic.gd"},
+		"desc": "Clic su un incrocio: cambia semaforo · Non fermare l'ambulanza · Scontro: clic sul carro attrezzi · Coda al bordo: -1 vita", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0, "city": 1,
-		"desc": "Clic su un tubo per ruotarlo. L'acqua parte da sola: portala a tutte le case. I tubi già bagnati non girano più.", "script": "res://scripts/minigames/mg_pipes.gd"},
+		"desc": "Clic su un tubo: ruota · Porta l'acqua a tutte le case · I tubi bagnati non girano più", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0, "city": 2,
-		"desc": "Ripara prima che la casa si spenga: cavo = 1 clic, trasformatore = tieni premuto, centrale = interruttori 1-2-3 in ordine.", "script": "res://scripts/minigames/mg_blackout.gd"},
+		"desc": "Cavo: 1 clic · Trasformatore: tieni premuto · Centrale: 1-2-3 in ordine · Ripara prima che la casa si spenga", "script": "res://scripts/minigames/mg_blackout.gd"},
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0, "city": 2,
-		"desc": "Scambia merci vicine per allinearne tre uguali e completa gli ordini dei clienti.", "script": "res://scripts/minigames/mg_market.gd"},
+		"desc": "Scambia due merci vicine · 3 uguali in fila = vendute · 4 = cassetta (vende la fila) · 5 = carretto (vende un tipo) · Completa gli ordini", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0, "city": 3,
-		"desc": "Trascina un pezzo nella griglia (R per ruotarlo). Righe e colonne piene si svuotano e danno punti, doppi se tutte dello stesso tipo.", "script": "res://scripts/minigames/mg_plan.gd"},
+		"desc": "Trascina un pezzo nella griglia · R: ruota · Riga o colonna piena = punti · Tutta dello stesso tipo = doppio", "script": "res://scripts/minigames/mg_plan.gd"},
 	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0, "city": 4,
-		"desc": "Trova le differenze tra le due foto del tuo quartiere e cliccale.", "script": "res://scripts/minigames/mg_drone.gd"},
+		"desc": "Clicca le differenze tra le due foto del tuo quartiere", "script": "res://scripts/minigames/mg_drone.gd"},
 	"bici": {"name": "Consegne in bici", "kind": "Percorso", "unlock": 3000000.0, "city": 5,
-		"desc": "Clicca o trascina sulle strade accanto alla bici e passa sui lotti rossi. Meno passi fai, più guadagni.", "script": "res://scripts/minigames/mg_bike.gd"},
+		"desc": "Clic sulle strade accanto alla bici · Passa sui lotti rossi · Meno passi = premio più alto", "script": "res://scripts/minigames/mg_bike.gd"},
 }
 # Dove compare il fumetto di ogni minigioco: tipi di edificio, in ordine di preferenza
 # (si usa il primo tipo presente in città). "incrocio" = strada con 3 o 4 uscite.
@@ -552,7 +552,7 @@ const SPEC_TREE_ORDER := ["eco", "industria", "turismo"]
 # Il testo "desc" ripete i numeri: se cambi un effetto, cambia anche il testo (e la traduzione in lang_en.gd).
 const SPEC_NODES := {
 	"eco_tetti": {"tree": "eco", "tier": 0, "name": "Tetti solari", "desc": "+15% energia da centrali, campo solare e raffineria", "effect": {"energy": 0.15}},
-	"eco_alberi": {"tree": "eco", "tier": 0, "name": "Strade alberate", "desc": "+5 felicità in tutte le case. Tasse in più se la felicità media supera 50: fino a +50% a felicità 100", "effect": {"happiness": 5.0, "happy_tax": 0.5}},
+	"eco_alberi": {"tree": "eco", "tier": 0, "name": "Strade alberate", "desc": "+5 felicità in ogni casa · case felici: fino a +50% di tasse", "effect": {"happiness": 5.0, "happy_tax": 0.5}},
 	"eco_riciclo": {"tree": "eco", "tier": 0, "name": "Raccolta differenziata", "desc": "-25% infelicità da industrie e centrali", "effect": {"unhappiness": -0.25}},
 	"eco_parchi": {"tree": "eco", "tier": 1, "name": "Parchi curati", "desc": "+50% alla felicità data da parchi e torre dell'acqua", "effect": {"park": 0.5}},
 	"eco_solare": {"tree": "eco", "tier": 1, "name": "Campo solare", "desc": "Sblocca il Campo solare (uno per città): tanta energia e non disturba le case", "effect": {}},

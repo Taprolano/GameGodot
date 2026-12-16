@@ -411,6 +411,42 @@ func _label_type(t: Theme, type: String, f: Font, size: int, color: Color) -> vo
 
 # ---------------------------------------------------------------- aiuti per costruire l'interfaccia
 ## Etichetta con stile
+## Elenco di regole brevi, una per riga con la sua icona: righe [icona, testo, tono]
+## (tono "pos" = verde, "neg" = rosso, "" = normale). Lo usano i suggerimenti e il pannello a destra.
+func rules_box(title: String, rows: Array, width := 320) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	if title != "":
+		v.add_child(label(title, "StrongLabel"))
+	for r in rows:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		var ic := TextureRect.new()
+		ic.texture = icon(r[0], 20)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		ic.custom_minimum_size = Vector2(20, 20)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.add_child(ic)
+		var l := label(r[1], "", true)
+		l.custom_minimum_size = Vector2(width - 26, 0)
+		var tone: String = r[2] if r.size() > 2 else ""
+		if tone == "pos":
+			l.add_theme_color_override("font_color", POS_TEXT)
+		elif tone == "neg":
+			l.add_theme_color_override("font_color", NEG_TEXT)
+		h.add_child(l)
+		v.add_child(h)
+	return v
+
+
+## Testo semplice delle stesse righe (per tooltip_text, che deve esistere perché il suggerimento compaia)
+static func rules_text(title: String, rows: Array) -> String:
+	var lines: Array = [title] if title != "" else []
+	for r in rows:
+		lines.append(r[1])
+	return "\n".join(lines)
+
+
 func label(text: String, type := "", wrap := false) -> Label:
 	var l := Label.new()
 	l.text = text
