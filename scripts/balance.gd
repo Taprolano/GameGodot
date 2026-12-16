@@ -413,7 +413,7 @@ const MINIGAMES := {
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0, "city": 2,
 		"desc": "Ripara prima che la casa si spenga: cavo = 1 clic, trasformatore = tieni premuto, centrale = interruttori 1-2-3 in ordine.", "script": "res://scripts/minigames/mg_blackout.gd"},
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0, "city": 2,
-		"desc": "Scambia merci vicine per allinearne tre uguali.", "script": "res://scripts/minigames/mg_market.gd"},
+		"desc": "Scambia merci vicine per allinearne tre uguali e completa gli ordini dei clienti.", "script": "res://scripts/minigames/mg_market.gd"},
 	"piano": {"name": "Piano del quartiere", "kind": "Puzzle", "unlock": 400000.0, "city": 3,
 		"desc": "Incastra le forme degli edifici nella griglia senza lasciare buchi.", "script": "res://scripts/minigames/mg_plan.gd"},
 	"drone": {"name": "Foto dal drone", "kind": "Osservazione", "unlock": 1500000.0, "city": 4,
@@ -493,8 +493,16 @@ const BLACKOUT_HARD_MULT := 0.6        # città con tutti i quartieri: tempi e p
 # Mercato
 const MARKET_SIZE := 7
 const MARKET_KINDS := 5
+const MARKET_KINDS_HARD := 6           # tipi di merce da metà dei quartieri in su
 const MARKET_MOVES := 15
-const MARKET_TARGET := 60           # merci tolte per il premio pieno
+const MARKET_TARGET := 100             # punti per il premio pieno (1 punto per merce x cascata)
+const MARKET_CASCADE_MAX := 4          # moltiplicatore massimo delle cascate
+const MARKET_ORDERS := 2               # ordini dei clienti aperti insieme
+const MARKET_ORDER_MIN := 8            # merci chieste da un ordine (minimo e massimo)
+const MARKET_ORDER_MAX := 14
+const MARKET_ORDER_HARD_MULT := 1.3    # con tutti i quartieri gli ordini sono 1,3 volte più grandi
+const MARKET_ORDER_BONUS := 10         # punti per un ordine completato
+const MARKET_FALL_SPEED := 9.0         # celle al secondo dell'animazione di caduta
 # Piano del quartiere
 const PLAN_SIZE := 6
 const PLAN_DURATION := 60.0
