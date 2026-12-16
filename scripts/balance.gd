@@ -507,7 +507,7 @@ const MARKET_FALL_SPEED := 9.0         # celle al secondo dell'animazione di cad
 const PLAN_SIZE := 8
 const PLAN_DURATION := 60.0
 const PLAN_LINE_POINTS := 10           # punti per una riga o colonna svuotata (doppi se tutta dello stesso tipo)
-const PLAN_TARGET := 150               # punti per il premio pieno (1 punto per casella messa)
+const PLAN_TARGET := 250               # punti per il premio pieno (1 punto per casella messa)
 const PLAN_BIG_CHANCE := 0.1           # probabilità di un pezzo grande (città piccola)
 const PLAN_BIG_CHANCE_HARD := 0.35     # ... con tutti i quartieri
 # Foto dal drone
