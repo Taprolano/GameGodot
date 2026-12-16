@@ -119,8 +119,10 @@ func _ready() -> void:
 	hint_box.add_theme_stylebox_override("panel", hs)
 	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint_box)
-	_hint = Ui.label("", "SmallLabel")
-	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) if B.MINIGAMES.has(game_id) else "") + tr("   (Esc: termina subito)")
+	_hint = Ui.label("", "SmallLabel", true)
+	_hint.custom_minimum_size.x = 900
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.text = (tr(B.MINIGAMES[game_id]["desc"]) + "\n" if B.MINIGAMES.has(game_id) else "") + tr("Esc: termina subito e prendi il premio raggiunto fin qui")
 	hint_box.add_child(_hint)
 	hint_box.resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))
 	resized.connect(func(): hint_box.position = Vector2((size.x - hint_box.size.x) / 2.0, size.y - hint_box.size.y - 30))

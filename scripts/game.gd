@@ -348,8 +348,9 @@ func load_game() -> void:
 			if event["left"] <= 0.0:
 				event = {}
 		event_wait = maxf(0.0, event_wait - away)
-		var msg := tr("Bentornato! In %s la città ha prodotto %s monete e %s materiali") % [
-			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m)]
+		var msg := tr("Bentornato! In %s la città ha prodotto %s monete e %s materiali (a gioco chiuso si produce al %d%%, per al massimo %s)") % [
+			fmt_time(away), fmt(eco.coins - before_c), fmt(eco.materials - before_m), roundi(B.OFFLINE_EFFICIENCY * 100),
+			fmt_time((B.OFFLINE_MAX_HOURS + tree_value("offline")) * 3600.0)]
 		# lo mostra l'interfaccia appena è pronta
 		pending_message = msg
 	if refund_msg != "":

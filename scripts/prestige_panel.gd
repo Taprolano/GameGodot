@@ -35,8 +35,8 @@ func _ready() -> void:
 	var keep := HBoxContainer.new()
 	keep.add_theme_constant_override("separation", 16)
 	left.add_child(keep)
-	for pair in [[tr("Si perdono: edifici, potenziamenti, monete, materiali, quartieri."), Ui.NEG_BG, Ui.NEG_TEXT],
-			[tr("Restano: punti prestigio, bonus comprati, minigiochi sbloccati e record."), Ui.POS_BG, Ui.POS_TEXT]]:
+	for pair in [[tr("Si perdono: edifici, potenziamenti, specializzazioni, monete, materiali, quartieri, obiettivi in corso."), Ui.NEG_BG, Ui.NEG_TEXT],
+			[tr("Restano: punti prestigio, bonus comprati, traguardi, minigiochi sbloccati e record."), Ui.POS_BG, Ui.POS_TEXT]]:
 		var p := PanelContainer.new()
 		var st := Ui.box(pair[1], 16)
 		st.set_content_margin_all(16)
@@ -146,7 +146,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh() -> void:
 	var gain := Game.prestige_gain()
 	if Game.prestige_available():
-		_found_label.text = tr("Fondando ora guadagni %d punti prestigio.\n(I punti crescono con le monete guadagnate in questa città: %s)") % [gain, Game.fmt(Game.eco.coins_total)]
+		_found_label.text = tr("Fondando ora guadagni %d punti prestigio.\n(Crescono con le monete guadagnate in questa città, ora %s, ma il doppio delle monete non dà il doppio dei punti.)") % [gain, Game.fmt(Game.eco.coins_total)]
 	else:
 		_found_label.text = tr("Disponibile quando hai comprato tutti i %d quartieri della regione (ora ne hai %d).\nPunti che guadagneresti adesso: %d") % [
 			Game.eco.districts_total(), Game.eco.districts.size(), gain]
