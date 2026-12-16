@@ -13,6 +13,8 @@ const COLORS := [Color("#E5534B"), Color("#D9A05B"), Color("#F2D04B"), Color("#5
 const CART := 99           # tipo del carretto (non si allinea con niente)
 enum Sp { NONE, ROW, COL }
 const CELL_BG := Color("#F6EAD3")
+const SPRITES := "res://assets/ui/minigames/market/%s.png"
+const SPRITE_NAMES := ["mele", "pane", "formaggio", "pesce", "fiori", "verdure"]
 
 var _n := 7
 var _kinds := 5
@@ -33,6 +35,7 @@ var _orders_done := 0
 var _end_wait := -1.0
 var _level := 0.0
 var _last_swap := Vector2i(-1, -1)
+var _tex_cache := {}
 
 
 func _setup() -> void:
@@ -296,6 +299,14 @@ func _on_drag(pos: Vector2) -> void:
 
 
 # ---------------- disegno ----------------
+## Sprite renderizzato dai modellini 3D (null se manca: si usa il disegno semplice)
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
+
+
 func _grid() -> Array:
 	return grid_layout(_n, _n, area.grow_individual(0, 0, -380, 0))
 
@@ -306,8 +317,13 @@ func _draw_game() -> void:
 	var cell: float = g[1]
 	var board_rect := Rect2(origin, Vector2(_n, _n) * cell)
 	draw_rect(board_rect.grow(8), Ui.PANEL_BORDER)
+	var cell_tex := _tex("cella")
 	for p in _board:
-		draw_rect(Rect2(origin + Vector2(p) * cell, Vector2(cell, cell)).grow(-2), CELL_BG)
+		var cr := Rect2(origin + Vector2(p) * cell, Vector2(cell, cell)).grow(-2)
+		if cell_tex:
+			draw_texture_rect(cell_tex, cr, false)
+		else:
+			draw_rect(cr, CELL_BG)
 	for p in _board:
 		var k: int = _board[p]
 		if k < 0:
@@ -331,6 +347,16 @@ func _draw_game() -> void:
 func _draw_good(r: Rect2, k: int, sp: int) -> void:
 	var c := r.get_center()
 	var rad := r.size.x * 0.36
+	var t := _tex("carretto" if k == CART else SPRITE_NAMES[k])
+	if t:
+		draw_texture_rect(t, r.grow(-r.size.x * 0.08), false)
+		if sp == Sp.ROW or sp == Sp.COL:
+			var ov := _tex("speciale_riga" if sp == Sp.ROW else "speciale_colonna")
+			if ov:
+				draw_texture_rect(ov, r, false)
+				return
+		else:
+			return
 	if k == CART:
 		# carretto con le ruote, con tutti i colori sopra
 		var body := Rect2(c - Vector2(rad, rad * 0.4), Vector2(rad * 2.0, rad * 0.9))
@@ -362,8 +388,12 @@ func _draw_orders(box: Rect2) -> void:
 		var o: Dictionary = _orders[i]
 		var y := box.position.y + 90 + i * 90
 		var k: int = o["kind"]
-		draw_circle(Vector2(box.position.x + 44, y), 24, COLORS[k])
-		draw_text_center(Vector2(box.position.x + 44, y), tr(NAMES[k]).substr(0, 1), 20)
+		var icon := _tex(SPRITE_NAMES[k] + "_icona")
+		if icon:
+			draw_texture_rect(icon, Rect2(Vector2(box.position.x + 20, y - 24), Vector2(48, 48)), false)
+		else:
+			draw_circle(Vector2(box.position.x + 44, y), 24, COLORS[k])
+			draw_text_center(Vector2(box.position.x + 44, y), tr(NAMES[k]).substr(0, 1), 20)
 		var font := get_theme_default_font()
 		draw_string(font, Vector2(box.position.x + 84, y - 4), tr("%s: vendine %d") % [tr(NAMES[k]), o["need"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.TEXT)
 		var bar := Rect2(Vector2(box.position.x + 84, y + 8), Vector2(box.size.x - 110, 14))

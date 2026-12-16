@@ -27,6 +27,8 @@ const SHAPES_BIG := [
 enum Kind { HOUSE, SHOP, PARK }
 const KIND_COLORS := [Color("#E8735A"), Color("#5FA8D3"), Color("#7BC67E")]
 const EMPTY := Color("#E9DFC9")
+const SPRITES := "res://assets/ui/minigames/plan/%s.png"
+const LOT_SPRITES := ["lotto_casa", "lotto_negozio", "lotto_parco"]   # in ordine di Kind
 
 var _n := 8
 var _filled := {}          # Vector2i -> Kind
@@ -236,6 +238,17 @@ func _update(delta: float) -> void:
 
 
 # ---------------- disegno ----------------
+var _tex_cache := {}
+
+
+## Sprite renderizzato dai modellini 3D (null se manca: si usa il disegno semplice)
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
+
+
 func _draw_game() -> void:
 	var g := grid_layout(_n, _n, _board_rect())
 	var cell: float = g[1]
@@ -246,6 +259,8 @@ func _draw_game() -> void:
 			var r := Rect2(g[0] + Vector2(p) * cell, Vector2(cell, cell))
 			if _filled.has(p):
 				_draw_lot(r, _filled[p])
+			elif _tex("cella_vuota"):
+				draw_texture_rect(_tex("cella_vuota"), r.grow(-2), false)
 			else:
 				draw_rect(r.grow(-2), EMPTY)
 			if _flash.has(p):
@@ -281,6 +296,10 @@ func _draw_game() -> void:
 func _draw_lot(r: Rect2, kind: int) -> void:
 	var col: Color = KIND_COLORS[kind]
 	var b := r.grow(-2)
+	var t := _tex(LOT_SPRITES[kind])
+	if t:
+		draw_texture_rect(t, b, false)
+		return
 	draw_rect(b, col)
 	var c := b.get_center()
 	var s := b.size.x
