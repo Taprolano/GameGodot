@@ -409,7 +409,7 @@ const MINIGAMES := {
 	"traffico": {"name": "Traffico all'incrocio", "kind": "Riflessi", "unlock": 20000.0, "city": 1,
 		"desc": "Clic su un incrocio per cambiare il suo semaforo. Non fermare l'ambulanza.", "script": "res://scripts/minigames/mg_traffic.gd"},
 	"tubi": {"name": "Collega i tubi", "kind": "Puzzle", "unlock": 50000.0, "city": 1,
-		"desc": "Ruota i tubi per portare l'acqua a tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
+		"desc": "Ruota i tubi prima che arrivi l'acqua: deve raggiungere tutte le case.", "script": "res://scripts/minigames/mg_pipes.gd"},
 	"blackout": {"name": "Blackout", "kind": "Riflessi", "unlock": 100000.0, "city": 2,
 		"desc": "Ripara i guasti prima che le case si spengano.", "script": "res://scripts/minigames/mg_blackout.gd"},
 	"mercato": {"name": "Tre in fila al mercato", "kind": "Puzzle", "unlock": 200000.0, "city": 2,
@@ -465,9 +465,16 @@ const TRAFFIC_AMBULANCE_PENALTY := 3   # punti tolti ogni volta che l'ambulanza 
 const TRAFFIC_AMBULANCE_BONUS := 3     # punti per un'ambulanza che esce dallo schermo
 const TRAFFIC_HARD_MULT := 0.7         # con tutti i quartieri le auto arrivano x0.7 del tempo
 # Tubi
-const PIPES_SIZE := 5
-const PIPES_TARGETS := 3
-const PIPES_DURATION := 45.0
+const PIPES_DURATION := 60.0
+const PIPES_SIZES := [4, 5, 5, 6, 6, 7, 7]  # lato di ogni griglia, una dopo l'altra (poi resta l'ultimo)
+const PIPES_TARGETS_START := 2         # case nella prima griglia, +1 per ogni griglia
+const PIPES_TARGETS_MAX := 5
+const PIPES_START_DELAY := 4.0         # secondi prima che l'acqua parta
+const PIPES_FLOW_STEP := 0.6           # secondi per avanzare di una cella
+const PIPES_LEAK_GRACE := 1.2          # secondi di acqua ferma prima che la griglia finisca
+const PIPES_GRID_BONUS := 2            # punti in più per una griglia con tutte le case
+const PIPES_TARGET := 20               # punti per il premio pieno (1 punto per casa con l'acqua)
+const PIPES_HARD_MULT := 0.7           # con tutti i quartieri attesa e passi dell'acqua x0.7
 # Blackout: guasti da riparare prima che la casa si spenga.
 # Prima metà della partita un guasto alla volta, dalla metà anche due insieme.
 const BLACKOUT_DURATION := 30.0
