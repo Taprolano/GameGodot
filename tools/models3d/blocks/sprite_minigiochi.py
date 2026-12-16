@@ -468,6 +468,45 @@ def cart(b):
         sphere(b, (-0.75 + i * 0.3, -0.1 + (i % 2) * 0.2, 1.05 + (i % 2) * 0.12), 0.24, c)
 
 
+# --- Piano del quartiere (vista dall'alto, un lotto = cella 2x2) ------------------------------
+def plan_empty(b):
+    b.box(-1, -1, 0, 1, 1, 0.1, (0.74, 0.86, 0.62))
+    b.box(-0.92, -0.92, 0.1, 0.92, 0.92, 0.13, (0.80, 0.90, 0.68))
+
+
+def plan_lot(b, kind):
+    b.box(-1, -1, 0, 1, 1, 0.12, (0.86, 0.84, 0.78))
+    if kind == "casa":
+        b.box(-0.92, -0.92, 0.12, 0.92, 0.92, 0.15, (0.66, 0.84, 0.50))
+        b.box(-0.6, -0.4, 0.15, 0.6, 0.55, 0.75, WALL)
+        r = (0.95, 0.56, 0.24)
+        b.poly([(-0.7, -0.5, 0.75), (0.7, -0.5, 0.75), (-0.7, 0.05, 1.15), (0.7, 0.05, 1.15)], r)
+        b.poly([(-0.7, 0.65, 0.75), (0.7, 0.65, 0.75), (-0.7, 0.05, 1.15), (0.7, 0.05, 1.15)], tuple(c * 0.82 for c in r))
+        b.box(-0.1, -0.42, 0.15, 0.12, -0.4, 0.5, (0.55, 0.30, 0.16))
+        for x in (-0.38, 0.38):
+            b.box(x - 0.1, -0.42, 0.38, x + 0.1, -0.4, 0.55, (0.32, 0.52, 0.74))
+        b.blob(-0.75, -0.75, 0.25, 0.16, k.BUSHES[0], 0.8)
+    elif kind == "negozio":
+        b.box(-0.92, -0.92, 0.12, 0.92, 0.92, 0.15, (0.90, 0.88, 0.82))
+        b.box(-0.75, -0.35, 0.15, 0.75, 0.75, 1.0, (0.62, 0.78, 0.94))
+        b.box(-0.8, -0.4, 1.0, 0.8, 0.8, 1.08, (0.30, 0.48, 0.80))
+        for i in range(6):
+            x0 = -0.78 + i * 0.26
+            b.poly([(x0, -0.36, 0.75), (x0 + 0.26, -0.36, 0.75), (x0, -0.7, 0.55), (x0 + 0.26, -0.7, 0.55),
+                    (x0, -0.36, 0.7), (x0 + 0.26, -0.36, 0.7)], (0.24, 0.48, 0.86) if i % 2 == 0 else WHITE)
+        b.box(-0.6, -0.37, 0.15, 0.6, -0.35, 0.5, (0.40, 0.58, 0.78))
+        b.box(-0.4, -0.37, 0.82, 0.4, -0.34, 0.95, (0.98, 0.84, 0.30))
+    else:   # parco
+        b.box(-0.92, -0.92, 0.12, 0.92, 0.92, 0.15, (0.48, 0.76, 0.40))
+        b.box(-0.92, -0.12, 0.15, 0.92, 0.12, 0.17, (0.92, 0.84, 0.66))
+        b.box(-0.12, -0.92, 0.15, 0.12, 0.92, 0.17, (0.92, 0.84, 0.66))
+        cyl(b, 0, 0, 0.15, 0.25, 0.3, 0.3, (0.80, 0.80, 0.82), 16)
+        cyl(b, 0, 0, 0.25, 0.27, 0.24, 0.24, (0.40, 0.70, 0.95), 16)
+        for (x, y) in ((-0.55, -0.55), (0.55, -0.55), (-0.55, 0.55), (0.55, 0.55)):
+            cyl(b, x, y, 0.15, 0.4, 0.05, 0.05, (0.50, 0.34, 0.22), 6)
+            b.blob(x, y, 0.6, 0.3, k.BUSHES[(int(x * 10) + int(y * 10)) % 3], 1.0)
+
+
 # nome -> (funzione, vista, misura nel gioco in pixel)
 SPRITES = {
     "blackout/centrale": (lambda b: plant(b), "top", (200, 150)),
@@ -512,10 +551,13 @@ SPRITES["market/cella"] = (market_cell, "down_flat", (80, 80))
 SPRITES["market/speciale_riga"] = (lambda b: special(b, "riga"), "down_cell", (80, 80))
 SPRITES["market/speciale_colonna"] = (lambda b: special(b, "colonna"), "down_cell", (80, 80))
 SPRITES["market/carretto"] = (cart, "front_item", (80, 80))
+SPRITES["plan/cella_vuota"] = (plan_empty, "down_flat", (64, 64))
+for _l in ("casa", "negozio", "parco"):
+    SPRITES["plan/lotto_%s" % _l] = ((lambda l: lambda b: plan_lot(b, l))(_l), "lot", (64, 64))
 for _a in ("dritto", "destra", "sinistra"):
     SPRITES["traffic/freccia_%s" % _a] = ((lambda a: lambda b: arrow(b, a))(_a), "down", (26, 26))
 
-VIEWS = {"down": (89.9, 0), "down_flat": (89.9, 0), "down_cell": (89.9, 0), "front_tank": (30, 0), "front_item": (24, 18), "top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
+VIEWS = {"down": (89.9, 0), "down_flat": (89.9, 0), "down_cell": (89.9, 0), "front_tank": (30, 0), "front_item": (24, 18), "lot": (70, 0), "top": (62, 0), "top_house": (48, 0), "side": (8, 14), "side_flat": (0, 0)}   # (elevazione, azimut)
 
 
 def setup(view, size):
@@ -592,7 +634,9 @@ def main():
         ob = b.finish(name.split("/")[-1])
         co = setup(view, size)
         flat = view in ("side_flat", "down_flat")
-        if view == "down_cell":
+        if view == "lot":
+            frame(co, ob, size, 1.0)
+        elif view == "down_cell":
             bpy.context.view_layer.update()
             co.location = Vector((0, 0, 20))
             co.data.ortho_scale = 2.0
@@ -602,7 +646,7 @@ def main():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         bpy.context.scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
-        if not flat and view != "down_cell":   # i pezzi che si affiancano: niente contorno
+        if not flat and view not in ("down_cell", "lot"):   # i pezzi che si affiancano: niente contorno
             img = Image.open(path).convert("RGBA")
             img = outline(img, width=4)
             if name.endswith("_accesa"):
