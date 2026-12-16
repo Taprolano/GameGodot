@@ -190,7 +190,7 @@ func _build_controls(v: VBoxContainer) -> void:
 		Settings.set_option("cam_zoom", i), false)
 	_toggle(v, tr("Inverti la rotazione col tasto destro"), "cam_invert")
 	_toggle(v, tr("Sposta la vista col mouse ai bordi dello schermo"), "edge_pan")
-	v.add_child(_note(tr("Comandi: WASD o frecce = sposta, Q/E o tasto destro trascinato = ruota, rotellina = zoom, V = vista a colori, Esc = smetti di costruire.")))
+	v.add_child(_note(tr("Comandi: WASD o frecce = sposta, Q/E o tasto destro trascinato = ruota, rotellina = zoom, V = vista a colori, U = trasforma in viale la strada selezionata, Esc = smetti di costruire.")))
 
 
 # ---------------------------------------------------------------- righe

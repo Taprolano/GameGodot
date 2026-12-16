@@ -204,7 +204,7 @@ func spec_can_buy(id: String) -> String:
 	if not B.SPEC_NODES.has(id):
 		return "?"
 	if not spec_open():
-		return tr("Si sblocca dopo il primo quartiere comprato")
+		return tr("Si aprono quando compri un nuovo quartiere")
 	if spec_nodes.has(id):
 		return tr("Già comprato")
 	var n: Dictionary = B.SPEC_NODES[id]
@@ -588,7 +588,7 @@ func recompute() -> void:
 		if covered:
 			energy_use += d["energy_use"] * upkeep(b["type"])
 		else:
-			building_notes[pos].append(tr("%s: fuori dal raggio di ogni centrale") % _pct(B.UNPOWERED_MULT))
+			building_notes[pos].append(tr("%s: senza energia (fuori dal raggio di centrali e ingresso)") % _pct(B.UNPOWERED_MULT))
 
 	# 3) felicità di ogni casa (parchi vicini +, industrie e centrali vicine -)
 	#    si parte dalle fonti (poche) e si aggiunge alle case nel loro raggio
@@ -637,7 +637,7 @@ func recompute() -> void:
 		house_happiness[pos] = h
 		total_h += h
 		if p_v > 0.0:
-			building_notes[pos].append(tr("+%d felicità: parchi vicini") % roundi(p_v))
+			building_notes[pos].append(tr("+%d felicità: parchi e servizi vicini") % roundi(p_v))
 		if m_v > 0.0:
 			building_notes[pos].append(tr("-%d felicità: industrie o centrali vicine") % roundi(m_v))
 		building_output[pos] = tr("%d abitanti, felicità %d") % [roundi(building_value[pos]), roundi(h)]
@@ -663,13 +663,21 @@ func recompute() -> void:
 		var pm := 1.0
 		if powered.has(pos):
 			pm = em if powered[pos] else B.UNPOWERED_MULT
+		# moltiplicatori della città che toccano chi produce monete o materiali: li si scrive tra i bonus e malus
+		if d.has("coins") or d.has("materials"):
+			if powered.get(pos, false) and em < 0.995:
+				notes.append(tr("%s: in città si usa più energia di quella prodotta") % _pct(em))
+			if wm < 0.995:
+				notes.append(tr("%s: mancano lavoratori (servono più abitanti)") % _pct(wm))
+			if absf(hm - 1.0) >= 0.005:
+				notes.append(tr("%s: felicità media della città") % _pct(hm))
 		if d.has("coins"):
 			var f := 1.0
 			var cust := _customers(pos, d["customer_range"] + int(bval(t, "customer_range")))
 			if cust > 0:
 				var cf: float = 1.0 + (d["customer_bonus"] + spec_value("customers") + bval(t, "customer_bonus")) * cust
 				f *= cf
-				notes.append(tr("%s: %d case raggiungibili per strada") % [_pct(cf), cust])
+				notes.append(tr("%s: case raggiungibili per strada: %d") % [_pct(cf), cust])
 			var rivals := 0
 			var r: int = d["competition_radius"]
 			for dx in range(-r, r + 1):
@@ -681,7 +689,7 @@ func recompute() -> void:
 				var cm: float = maxf(0.0, d["competition_malus"] - bval(t, "competition_less"))
 				var rf: float = maxf(d["competition_min"], 1.0 - cm * rivals)
 				f *= rf
-				notes.append(tr("%s: %d negozi concorrenti vicini") % [_pct(rf), rivals])
+				notes.append(tr("%s: negozi concorrenti vicini: %d") % [_pct(rf), rivals])
 			if _touches_viale(pos):
 				var vb: float = 1.0 + B.VIALE_SHOP_BONUS + spec_value("viale")
 				f *= vb

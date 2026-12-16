@@ -209,7 +209,7 @@ func text_of(o: Dictionary, game) -> String:
 			t = tr("Gioca un minigioco")
 		"viale":
 			t = tr("Trasforma una strada in viale")
-	var prize: String = tr("%d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES)
+	var prize: String = tr("le monete di %d minuti di produzione") % int(B.OBJECTIVE_REWARD_MINUTES)
 	return t + tr("  (premio: %s)") % prize
 
 

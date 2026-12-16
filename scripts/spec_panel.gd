@@ -19,7 +19,7 @@ func _ready() -> void:
 	_points_chip = Ui.header_chip("", "specpoints")
 	(w["header_right"] as HBoxContainer).add_child(_points_chip)
 	var v: VBoxContainer = w["body"]
-	var rules := Ui.label(tr("Puoi scegliere al massimo 2 specializzazioni per città, e non si può cambiare idea. Ogni nodo costa 1 punto; il primo punto arriva appena si aprono, poi uno ogni volta che le monete guadagnate crescono di una volta e mezza. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) si riparte da zero."), "", true)
+	var rules := Ui.label(tr("In ogni città puoi scegliere al massimo 2 specializzazioni (alberi) e non puoi cambiarle. Ogni nodo costa 1 punto. Il primo punto arriva quando compri un nuovo quartiere, poi ne arriva uno ogni volta che le monete guadagnate in questa città si moltiplicano per 1,5. I livelli 2 e 3 di un albero si aprono dopo aver speso lì 2 e 5 punti. Più nodi compri in un albero, più la città cambia aspetto. Con una nuova città (prestige) nodi e punti ripartono da zero."), "", true)
 	v.add_child(rules)
 	_points_label = Ui.label("", "SmallLabel", true)
 	v.add_child(_points_label)
@@ -128,7 +128,7 @@ func _refresh() -> void:
 		_points_label.text = tr("Punti da spendere: %d     Prossimo punto a %s monete guadagnate (ora %s)") % [
 			e.spec_points_left(), Game.fmt(next), Game.fmt(e.coins_total)]
 	else:
-		_points_label.text = tr("Si sblocca dopo il primo quartiere comprato")
+		_points_label.text = tr("Si aprono quando compri un nuovo quartiere")
 	var chosen: Array = e.spec_trees_chosen()
 	for tree in _tree_chips:
 		var blocked: bool = not chosen.has(tree) and chosen.size() >= B.SPEC_MAX_TREES
