@@ -780,7 +780,7 @@ func _update_selection() -> void:
 func _update_cars(delta: float) -> void:
 	var roads: Dictionary = _eco().connected_roads
 	var per_road := B.CARS_PER_ROAD * (0.6 if _eco().spec_stage("eco") >= 3 else 1.0)   # città ecologica: meno traffico
-	var wanted := mini(B.CARS_MAX, int(roads.size() * per_road))
+	var wanted := mini(B.CARS_MAX, int(roads.size() * per_road)) if Settings.show_cars else 0
 	# togli le macchine in eccesso o finite su strade che non esistono più
 	for car in _cars.duplicate():
 		if _cars.size() > wanted or not roads.has(car["from"]) or not roads.has(car["to"]):
@@ -884,7 +884,7 @@ func _update_walkers(delta: float) -> void:
 	var e := _eco()
 	var roads: Dictionary = e.connected_roads
 	var crowd := 1.0 + 0.5 * e.spec_stage("turismo")   # città turistica: strade piene di gente
-	var wanted := mini(int(B.WALKERS_MAX * crowd), int(e.citizens / B.WALKERS_PER_CITIZENS * crowd))
+	var wanted := mini(int(B.WALKERS_MAX * crowd), int(e.citizens / B.WALKERS_PER_CITIZENS * crowd)) if Settings.show_walkers else 0
 	for w in _walkers.duplicate():
 		if _walkers.size() > wanted or not roads.has(w["cell"]) or not roads.has(w["to_cell"]):
 			w["node"].queue_free()

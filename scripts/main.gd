@@ -8,6 +8,10 @@ const Hud = preload("res://scripts/hud.gd")
 const DayNight = preload("res://scripts/day_night.gd")
 
 
+var _env: Environment
+var _sun: DirectionalLight3D
+
+
 func _ready() -> void:
 	# cielo e luce ambientale
 	var env := Environment.new()
@@ -33,6 +37,9 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 	Settings.apply_3d(env, sun)
+	_env = env
+	_sun = sun
+	Settings.changed.connect(_on_settings_changed)
 
 	var rig := CameraRig.new()
 	add_child(rig)
@@ -52,3 +59,11 @@ func _ready() -> void:
 	var hud := Hud.new()
 	hud.city = city
 	add_child(hud)
+
+
+func _on_settings_changed() -> void:
+	Settings.apply_3d(_env, _sun)
+
+
+func _exit_tree() -> void:
+	Settings.changed.disconnect(_on_settings_changed)

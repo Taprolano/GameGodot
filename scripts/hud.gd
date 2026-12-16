@@ -10,6 +10,7 @@ const PrestigePanel = preload("res://scripts/prestige_panel.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
 const SpecPanel = preload("res://scripts/spec_panel.gd")
+const OptionsPanel = preload("res://scripts/ui/options_panel.gd")
 
 var city: CityView
 
@@ -42,6 +43,7 @@ var _vis := {}   # pulsanti del pannello a destra che devono essere visibili
 var _prestige_btn: Button
 var _prestige_badge: PanelContainer
 var _prestige_ready_btn: Button
+var _menu_drop: PanelContainer   # tendina del pulsante Menu
 var _spec_btn: Button
 var _spec_badge: PanelContainer
 var _spec_lock: PanelContainer
@@ -181,9 +183,30 @@ func _icon_button(root: Control, icon_name: String, x_from_right: float) -> Butt
 func _build_top_right(root: Control) -> void:
 	var menu_btn := _icon_button(root, "menu", 6 + 44 * 2)
 	menu_btn.tooltip_text = tr("Menu")
-	menu_btn.pressed.connect(func():
+	# il pulsante Menu apre una tendina sotto di sé: Opzioni oppure torna al menu principale
+	var drop := PanelContainer.new()
+	drop.theme_type_variation = "WindowPanel"
+	drop.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	drop.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	drop.offset_right = -6 - 44 * 2 + 40
+	drop.offset_top = 40
+	drop.visible = false
+	root.add_child(drop)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 4)
+	drop.add_child(dv)
+	var opt_b := Ui.button(tr("Opzioni"), "", "settings", 40)
+	opt_b.pressed.connect(func():
+		drop.visible = false
+		_open_options())
+	dv.add_child(opt_b)
+	var main_b := Ui.button(tr("Torna al menu principale"), "", "menu", 40)
+	main_b.pressed.connect(func():
 		Game.save_game()
 		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	dv.add_child(main_b)
+	menu_btn.pressed.connect(func(): drop.visible = not drop.visible)
+	_menu_drop = drop
 	_prestige_btn = _icon_button(root, "prestige", 6 + 44)
 	_prestige_btn.pressed.connect(_open_prestige)
 	_prestige_badge = Ui.badge(_prestige_btn)
@@ -209,6 +232,11 @@ func _build_top_right(root: Control) -> void:
 		add_child(SpecPanel.new()))
 	_spec_badge = Ui.badge(_spec_btn)
 	_spec_lock = Ui.badge(_spec_btn, "lock")
+
+
+func _open_options() -> void:
+	city.set_mode(CityView.Mode.SELECT)
+	add_child(OptionsPanel.new())
 
 
 func _build_objectives(root: Control) -> void:
@@ -606,7 +634,10 @@ func _build_debug(root: Control) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
 		var key := (event as InputEventKey).physical_keycode
-		if key == KEY_ESCAPE and is_instance_valid(_ach_overlay):
+		if key == KEY_ESCAPE and _menu_drop.visible:
+			get_viewport().set_input_as_handled()
+			_menu_drop.visible = false
+		elif key == KEY_ESCAPE and is_instance_valid(_ach_overlay):
 			get_viewport().set_input_as_handled()
 			_ach_overlay.queue_free()
 		elif key == KEY_F1:

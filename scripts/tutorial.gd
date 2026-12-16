@@ -59,11 +59,18 @@ func _ready() -> void:
 	_next.custom_minimum_size.x = 120
 	_next.pressed.connect(_advance)
 	row.add_child(_next)
+	Settings.changed.connect(_show)
+	tree_exiting.connect(func(): Settings.changed.disconnect(_show))
 	_show()
 
 
+## Il tutorial si vede se non è finito e non è spento nelle opzioni
+func active() -> bool:
+	return Settings.tutorial and Game.tutorial_step < STEPS.size()
+
+
 func _show() -> void:
-	if Game.tutorial_step >= STEPS.size():
+	if not active():
 		visible = false
 		return
 	visible = true
@@ -123,7 +130,7 @@ const ALLOWED := {
 
 
 func restricting() -> bool:
-	if Game.tutorial_step >= STEPS.size():
+	if not active():
 		return false
 	for i in range(Game.tutorial_step, STEPS.size()):
 		if STEPS[i][2] == "upgrade":
@@ -161,4 +168,6 @@ func _skip() -> void:
 
 func restart() -> void:
 	Game.tutorial_step = 0
+	if not Settings.tutorial:
+		Settings.set_option("tutorial", true)   # rifarlo vuol dire riaccenderlo
 	_show()

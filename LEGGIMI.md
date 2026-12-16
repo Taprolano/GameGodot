@@ -89,7 +89,8 @@ Per provarli velocemente:
 | `scripts/models.gd` | Sceglie e sistema i modelli 3D Kenney |
 | `scripts/main.gd` | Mette insieme luce, cielo, telecamera, città e interfaccia |
 | `scripts/main_menu.gd` | Menu principale (scena `scenes/menu.tscn`, quella che parte per prima) con lo skyline animato; il titolo provvisorio è in `GAME_TITLE` |
-| `scripts/settings.gd` | Opzioni (lingua, schermo intero, qualità grafica) salvate in `user://settings.cfg` (caricato sempre, nome `Settings`) |
+| `scripts/settings.gd` | Opzioni (video, interfaccia, telecamera, città, tutorial, audio) salvate in `user://settings.cfg` (caricato sempre, nome `Settings`) |
+| `scripts/ui/options_panel.gd` | Finestra delle opzioni a 4 schede, la stessa nel menu principale e in partita |
 | `scripts/lang_en.gd` | Traduzioni in inglese |
 | `tools/simulate.gd` | Simulatore per le curve |
 | `tools/balance_test.gd` | Test di bilanciamento con più tipi di giocatore |
@@ -110,9 +111,14 @@ Al primo avvio compare un riquadro in alto al centro che spiega il gioco passo p
 
 ## Menu e lingue
 
-Il gioco parte dal menu principale: Continua, Nuova partita (chiede conferma se c'è una partita salvata, e azzera anche prestige e tutorial), Opzioni, Esci. In partita il pulsante **Menu** in alto a destra salva e torna al menu.
+Il gioco parte dal menu principale: Continua, Nuova partita (chiede conferma se c'è una partita salvata, e azzera anche prestige e tutorial), Opzioni, Esci. In partita il pulsante **Menu** in alto a destra apre una tendina: Opzioni, oppure Torna al menu principale (salva prima).
 
-Opzioni: lingua (italiano o inglese; al primo avvio quella del sistema se è l'italiano, altrimenti inglese), schermo intero, qualità grafica (Bassa = senza ombre, Media = ombre, Alta = ombre più ombreggiatura negli angoli e bordi più lisci).
+Opzioni (4 schede, ogni modifica vale e si salva subito):
+- **Gioco**: lingua (al primo avvio quella del sistema se è l'italiano, altrimenti inglese), tutorial sì/no (spento non compare più, neanche nelle partite nuove; riacceso riprende da dove eri), fumetti dei minigiochi sì/no, abitanti sì/no, auto sì/no, formato numeri (abbreviato 1.25M o scientifico 1.25e6), dimensione interfaccia 80-150%.
+- **Video**: finestra / schermo intero / finestra senza bordi, risoluzione della finestra, VSync, limite FPS, qualità (Bassa = senza ombre, Media = ombre, Alta = ombre più ombreggiatura negli angoli e bordi più lisci, Personalizzata = ombre, SSAO e antialiasing uno per uno).
+- **Audio**: volume generale, musica (bus `Music`), effetti (bus `SFX`), silenzia quando la finestra non è attiva. Il gioco non ha ancora suoni: un `AudioStreamPlayer` con bus `Music` o `SFX` seguirà da solo questi volumi.
+- **Comandi**: velocità di rotazione, spostamento e zoom, inverti la rotazione col tasto destro, sposta la vista col mouse ai bordi.
+- In fondo: Ripristina predefinite (non tocca la lingua) e, solo dal menu principale, Azzera progressi.
 
 Come funzionano le lingue: nel codice i testi sono scritti in italiano dentro `tr("...")`. `scripts/lang_en.gd` contiene la versione inglese di ogni testo, usando l'italiano come chiave. Se aggiungi o cambi un testo italiano devi aggiungere o cambiare la riga anche lì, altrimenti in inglese resta in italiano.
 

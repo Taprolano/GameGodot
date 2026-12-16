@@ -366,6 +366,18 @@ func _build_theme() -> Theme:
 	t.set_stylebox("fill", "ProgressBar", pb_fill)
 	t.set_color("font_color", "ProgressBar", TEXT)
 
+	# --- cursore del volume (HSlider): binario incassato, parte piena blu, maniglia grigia in rilievo ---
+	var track := bevel(FIELD, true, Vector4(0, 4, 0, 4), false, 1)
+	t.set_stylebox("slider", "HSlider", track)
+	var filled := box(PRIMARY, 0)
+	filled.content_margin_top = 4
+	filled.content_margin_bottom = 4
+	t.set_stylebox("grabber_area", "HSlider", filled)
+	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	var knob := '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="22"><rect width="14" height="22" fill="#1A1A1A"/><rect width="13" height="21" fill="#F4F4F4"/><rect x="1" y="1" width="12" height="20" fill="#7A7A7A"/><rect x="1" y="1" width="11" height="19" fill="#C8C8C8"/></svg>'
+	t.set_icon("grabber", "HSlider", svg_texture(knob))
+	t.set_icon("grabber_highlight", "HSlider", svg_texture(knob.replace("#C8C8C8", "#D6D6D6")))
+
 	# --- separatori, scroll, tooltip ---
 	var sep := StyleBoxLine.new()
 	sep.color = BEVEL_DARK
