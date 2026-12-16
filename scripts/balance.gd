@@ -512,7 +512,12 @@ const PLAN_BIG_CHANCE := 0.1           # probabilità di un pezzo grande (città
 const PLAN_BIG_CHANCE_HARD := 0.35     # ... con tutti i quartieri
 # Foto dal drone
 const DRONE_DIFFERENCES := 5
+const DRONE_DIFFERENCES_HARD := 7      # differenze con tutti i quartieri
 const DRONE_DURATION := 45.0
+const DRONE_DISTANCE := 7.5            # lotti tra il drone e il punto che fotografa
+const DRONE_EDGE_MARGIN := 6.0         # lotti minimi tra il punto fotografato e il bordo della mappa
+const DRONE_HIT_RADIUS := 0.06         # quanto vicino deve essere il clic (frazione della larghezza della foto)
+const DRONE_MIN_HEIGHT := 0.25         # decorazioni più basse di così non contano (ciuffi d'erba)
 # Consegne in bici
 const BIKE_DELIVERIES := 4
 const BIKE_DURATION := 60.0

@@ -107,6 +107,7 @@ const EN := {
 	"Punti %d  -  Serie x%d": "Points %d  -  Streak x%d",
 	"Punti: %d, pacchi presi: %d, persi: %d": "Points: %d, packages caught: %d, missed: %d",
 	"Differenze trovate %d/%d": "Differences found %d/%d",
+	"Il drone sta scattando le foto...": "The drone is taking the photos...",
 	"Differenze trovate: %d su %d": "Differences found: %d of %d",
 	"Mosse %d  -  Punti %d": "Moves %d  -  Points %d",
 	"Ordini dei clienti": "Customer orders",
