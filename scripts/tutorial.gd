@@ -10,17 +10,17 @@ var city: CityView
 
 # Ogni passo: [titolo, testo, condizione ("" = serve il pulsante Avanti)]
 const STEPS := [
-	["Benvenuto, sindaco!", "Questa è la tua città. Muovi la vista con WASD, ruota con Q/E (o tasto destro trascinato), zoom con la rotellina.", ""],
-	["Le strade", "A sinistra c'è l'ingresso della città. Scegli Strada nella barra in basso, poi tieni premuto e trascina partendo dall'ingresso. Costruisci almeno 4 lotti di strada.", "roads"],
-	["Le case", "Le case danno abitanti: pagano tasse e lavorano. Scegli Casa e mettila accanto alla strada (deve toccarla, altrimenti resta ferma con un ! rosso).", "house"],
-	["I negozi", "I negozi producono monete: +20% per ogni casa raggiungibile entro 4 lotti di strada, -15% per ogni altro negozio vicino. Mentre scegli il posto i lotti si colorano: verde = il posto migliore. Costruisci un negozio.", "shop"],
-	["Guarda i bonus", "Premi Esc per smettere di costruire, poi clicca il tuo negozio: a destra vedi quanto produce e tutti i bonus e malus.", "select_shop"],
-	["Potenzia", "Nello stesso pannello ci sono i potenziamenti: 3 rami da 5 gradi. Ogni grado vale per tutti gli edifici di quel tipo, anche quelli che costruirai dopo, ma fa salire un po' i lavoratori e l'energia che servono. Un ramo completo cambia l'aspetto dell'edificio. Compra un grado.", "upgrade"],
-	["Gli obiettivi", "In alto a sinistra ci sono 3 obiettivi: completali per avere le monete di 3 minuti di produzione. Sotto c'è il pulsante Traguardi: ogni traguardo dà +2% a tutta la produzione, per sempre.", ""],
-	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano la fabbrica (materiali per comprare quartieri, ma rende infelici le case vicine), la centrale (energia entro 5 lotti) e il parco (felicità). Il prezzo di sblocco è scritto sui pulsanti. Puoi anche selezionare una strada e trasformarla in viale: i negozi che lo toccano rendono +30%. Quando compri un nuovo quartiere si aprono le specializzazioni (pulsante in alto a destra).", ""],
-	["La vista a colori", "Premi V (o il pulsante Vista) per vedere la mappa colorata per felicità, energia e collegamenti. Provala ora.", "overlay"],
-	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto: cliccalo prima che sparisca per giocare un minigioco e avere minuti di produzione. Il primo si sblocca a 2.000 monete guadagnate.", ""],
-	["Il prestige", "Quando hai comprato tutti i quartieri, il pulsante Prestigio in alto a destra ti fa fondare una nuova città in un'altra regione: riparti da zero, ma con punti da spendere in bonus permanenti. Buon divertimento!", ""],
+	["Benvenuto, sindaco!", "Questa è la tua città.\nWASD: sposta · Q/E o tasto destro: ruota · rotellina: zoom", ""],
+	["Le strade", "L'ingresso della città è a sinistra.\nScegli Strada in basso, tieni premuto e trascina partendo dall'ingresso.\nCostruisci 4 lotti di strada.", "roads"],
+	["Le case", "Le case danno abitanti: pagano le tasse e lavorano.\nMetti una Casa attaccata alla strada.\nSe non la tocca resta ferma (! rosso).", "house"],
+	["I negozi", "I negozi producono monete.\n+20% per ogni casa vicina · -15% per ogni altro negozio vicino\nVerde = posto migliore. Costruisci un negozio.", "shop"],
+	["Guarda i bonus", "Esc per smettere di costruire, poi clicca il negozio.\nA destra: quanto produce, bonus (verdi) e malus (rossi).", "select_shop"],
+	["Potenzia", "Nello stesso pannello: 3 rami da 5 gradi.\n• Valgono per tutti gli edifici di quel tipo, anche futuri\n• Ogni grado chiede un po' più di lavoratori ed energia\n• Ramo completo = l'edificio cambia aspetto\nCompra un grado.", "upgrade"],
+	["Gli obiettivi", "In alto a sinistra: 3 obiettivi.\n• Premio: le monete di 3 minuti di produzione\n• Traguardi: +2% a tutta la produzione, per sempre", ""],
+	["Cosa arriva dopo", "Con le monete guadagnate si sbloccano (prezzo sui pulsanti):\n• Fabbrica: materiali per i quartieri, ma case vicine meno felici\n• Centrale: energia entro 5 lotti\n• Parco: felicità\nStrada → viale: +30% ai negozi che lo toccano.\nNuovo quartiere → si aprono le specializzazioni.", ""],
+	["La vista a colori", "Premi V (o Vista): felicità, energia, collegamenti.\nProvala ora.", "overlay"],
+	["I minigiochi", "Ogni tanto sopra un edificio compare un fumetto.\nCliccalo prima che sparisca: minigioco = minuti di produzione in regalo.\nIl primo si sblocca a 2.000 monete guadagnate.", ""],
+	["Il prestige", "Comprati tutti i quartieri → Prestigio (in alto a destra).\nNuova città in un'altra regione: riparti da zero, ma con punti per bonus permanenti.\nBuon divertimento!", ""],
 ]
 
 var _title: Label

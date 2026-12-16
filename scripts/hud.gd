@@ -11,6 +11,8 @@ const Objectives = preload("res://scripts/objectives.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
 const SpecPanel = preload("res://scripts/spec_panel.gd")
 const OptionsPanel = preload("res://scripts/ui/options_panel.gd")
+const TipButton = preload("res://scripts/ui/tip_button.gd")
+const TipBox = preload("res://scripts/ui/tip_box.gd")
 
 var city: CityView
 
@@ -27,6 +29,7 @@ var _overlay_btn: Button
 var _info_icon: TextureRect
 var _info_title: Label
 var _info_text: Label
+var _info_rules: VBoxContainer   # regole brevi con icone (Ui.rules_box)
 var _info_sections: VBoxContainer
 var _info_panel: PanelContainer
 var _upgrade_btn: Button
@@ -145,7 +148,7 @@ func _build_resource_bar(root: Control) -> void:
 		var sep := VSeparator.new()
 		sep.custom_minimum_size = Vector2(2, 26)
 		h.add_child(sep)
-		var row := HBoxContainer.new()
+		var row := TipBox.new()
 		row.add_theme_constant_override("separation", 5)
 		row.tooltip_text = item[2]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -352,7 +355,7 @@ func _build_info_panel(root: Control) -> void:
 	_branch_box = VBoxContainer.new()
 	_branch_box.add_theme_constant_override("separation", 8)
 	iv.add_child(_branch_box)
-	var bh := Ui.label(tr("Potenziamenti per tutti gli edifici di questo tipo, anche futuri. Ogni grado: +%d%% lavoratori ed energia richiesti.") % roundi(B.BRANCH_UPKEEP * 100), "SmallLabel", true)
+	var bh := Ui.label(tr("Valgono per tutti gli edifici di questo tipo · ogni grado: +%d%% lavoratori ed energia") % roundi(B.BRANCH_UPKEEP * 100), "SmallLabel", true)
 	bh.custom_minimum_size = Vector2(296, 0)
 	_branch_box.add_child(bh)
 	for i in 3:
@@ -401,6 +404,8 @@ func _build_info_panel(root: Control) -> void:
 	_info_text = Ui.label("", "", true)
 	_info_text.custom_minimum_size = Vector2(296, 0)
 	iv.add_child(_info_text)
+	_info_rules = VBoxContainer.new()
+	iv.add_child(_info_rules)
 	_info_sections = VBoxContainer.new()
 	_info_sections.add_theme_constant_override("separation", 10)
 	iv.add_child(_info_sections)
@@ -457,7 +462,7 @@ static func _chevron(closed: bool) -> Texture2D:
 
 ## Pulsante della barra di costruzione (basso e compatto): miniatura o icona, nome su una riga, costo su una riga
 func _make_build_button(icon_name: String, toggle := true, type := "") -> Button:
-	var b := Button.new()
+	var b := TipButton.new()
 	b.theme_type_variation = "BuildButton"
 	# gli edifici sono più larghi (miniatura 3D, nome su due righe, due costi);
 	# gli strumenti (seleziona, ruspa, vista, minigiochi) più stretti
@@ -594,7 +599,7 @@ func _build_build_bar(root: Control) -> void:
 	hb.add_child(_bulldoze_btn)
 	_overlay_btn = _make_build_button("view", false)
 	(_overlay_btn.get_meta("name") as Label).text = tr("Vista (V)")
-	_overlay_btn.tooltip_text = tr("Vista a colori (V)\nfelicità delle case, energia, collegamenti all'ingresso")
+	_overlay_btn.tooltip_text = tr("Vista a colori (V)\nfelicità · energia · collegamenti")
 	_overlay_btn.pressed.connect(func(): city.cycle_overlay())
 	hb.add_child(_overlay_btn)
 
@@ -858,12 +863,13 @@ func _refresh() -> void:
 			b.disabled = true
 			b.set_pressed_no_signal(false)
 		elif e.is_unlocked(type):
-			b.tooltip_text = tr(d["name"]) + "\n" + _describe(type)
+			b.set_tip(tr(d["name"]), _rules(type))
 			c = e.next_build_cost(type)
 			b.disabled = not e.can_afford(c)
 		else:
 			cost_text = tr("%s tot.") % Game.fmt(d["unlock_total"])
-			b.tooltip_text = tr("%s\nSi sblocca quando in questa città avrai guadagnato in tutto %s monete (ora %s).") % [tr(d["name"]), Game.fmt(d["unlock_total"]), Game.fmt(e.coins_total)]
+			b.set_tip(tr(d["name"]), [["lock", tr("Si sblocca a %s monete guadagnate in questa città") % Game.fmt(d["unlock_total"]), ""],
+				["coins", tr("Ora: %s") % Game.fmt(e.coins_total), ""]] + _rules(type))
 			b.disabled = true
 			locked = true
 		if cost_text == "":
@@ -931,6 +937,7 @@ func _fill_info() -> void:
 	var e: Economy = Game.eco
 	var pos := city.selected
 	var sections: Array = []   # [titolo, testo, colore] per il pannello di un edificio
+	var rules: Array = []      # regole brevi con icona sotto il testo: [icona, testo, tono]
 	var welcome := false
 	_bulldoze_btn.set_pressed_no_signal(city.mode == CityView.Mode.BULLDOZE)
 	_set_cost(_overlay_btn, 0, 0, tr(city.overlay_name()))
@@ -940,25 +947,29 @@ func _fill_info() -> void:
 		var d: Dictionary = B.BUILDINGS[city.build_type]
 		_info_icon.texture = _building_tex(city.build_type)
 		_info_title.text = tr("Costruisci: ") + tr(d["name"])
-		var how := tr("Clicca su un lotto libero del tuo quartiere.")
+		var how := tr("Clic su un lotto libero · Esc per smettere")
 		if city.build_type == "strada":
-			how = tr("Tieni premuto e trascina per costruire più lotti di strada.")
+			how = tr("Tieni premuto e trascina · Esc per smettere")
 		else:
-			how += tr("\nVerde = lotto migliore, rosso = rende poco o niente.")
+			how += tr("\nVerde = posto migliore, rosso = rende poco")
 		var est := ""
 		if not city.hover_preview.is_empty():
 			est = tr("\n\nQui: %s") % Game.eco.value_text(city.build_type, city.hover_preview["value"])
 			for n in city.hover_preview["notes"]:
-				est += tr("\n  ") + n
-		_info_text.text = tr("%s\nEsc per smettere.\n\n%s%s") % [how, _describe(city.build_type), est]
+				est += "\n  " + n
+		_info_text.text = how + est
+		rules = _rules(city.build_type)
 	elif city.mode == CityView.Mode.MOVE:
 		_info_icon.texture = Ui.icon("move", 32)
 		_info_title.text = tr("Sposta edificio")
-		_info_text.text = tr("Clicca il lotto di destinazione.\nEsc per annullare.")
+		_info_text.text = tr("Clic sul lotto di arrivo · Esc per annullare")
 	elif city.mode == CityView.Mode.BULLDOZE:
 		_info_icon.texture = Ui.icon("bulldozer", 32)
 		_info_title.text = tr("Ruspa")
-		_info_text.text = tr("Clicca o trascina su strade o edifici per toglierli.\nTrascinando togli solo strade o solo edifici, come il primo lotto.\nTi viene restituito tutto quello che hai speso.\nL'ingresso non si può togliere.\nEsc per smettere.")
+		_info_text.text = tr("Clic o trascina per togliere · Esc per smettere")
+		rules = [["coins", tr("Ti ridà tutto quello che hai speso"), "pos"],
+			["road", tr("Trascinando togli solo strade o solo edifici (come il primo lotto)"), ""],
+			["lock", tr("L'ingresso non si può togliere"), ""]]
 	elif not e.in_grid(pos):
 		welcome = true
 		_info_title.text = tr("Benvenuto")
@@ -970,13 +981,15 @@ func _fill_info() -> void:
 		var dist := e.district_of(pos)
 		_info_icon.texture = Ui.icon("lock", 32)
 		_info_title.text = tr("Quartiere da comprare")
-		_info_text.text = tr("Allarga la città con un nuovo quartiere da %dx%d lotti.") % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
+		_info_text.text = tr("Nuovo quartiere da %dx%d lotti") % [B.DISTRICT_SIZE, B.DISTRICT_SIZE]
+		if not e.spec_open():
+			rules = [["specpoints", tr("Il primo quartiere comprato apre le specializzazioni"), "pos"]]
 		_district_btn.text = tr("Compra: %s materiali") % Game.fmt(e.district_cost(dist))
 		_district_btn.disabled = e.materials < e.district_cost(dist)
 		_vis["district"] = true
 	elif not e.buildings.has(pos):
 		_info_title.text = tr("Lotto libero")
-		_info_text.text = tr("Scegli un edificio dalla barra in basso.")
+		_info_text.text = tr("Scegli un edificio nella barra in basso")
 	else:
 		var b: Dictionary = e.buildings[pos]
 		var bd: Dictionary = B.BUILDINGS[b["type"]]
@@ -987,14 +1000,13 @@ func _fill_info() -> void:
 			if pos == B.ENTRANCE:
 				_info_title.text += tr(" (ingresso)")
 			var vb := roundi((B.VIALE_SHOP_BONUS + e.spec_value("viale")) * 100)
-			var lines: Array = [e.building_output.get(pos, "")]
+			_info_text.text = e.building_output.get(pos, "")
 			if viale:
-				lines.append(tr("Negozi, piazza e grattacielo che toccano questo viale (lato con lato) rendono +%d%%.") % vb)
+				rules.append(["shop", tr("Viale: +%d%% ai negozi che lo toccano") % vb, "pos"])
 			else:
-				lines.append(tr("Trasformala in viale (pulsante qui sopra o tasto U): negozi, piazza e grattacielo che la toccano (lato con lato) renderanno +%d%%.") % vb)
+				rules.append(["upgrade", tr("Diventa viale (tasto U): +%d%% ai negozi che lo toccano") % vb, "pos"])
 			if not e.connected_roads.has(pos):
-				lines.append(tr("Finché non è collegata all'ingresso non serve agli edifici, neanche come viale."))
-			_info_text.text = "\n".join(lines)
+				rules.append(["warning", tr("Scollegata: non serve a nessun edificio"), "neg"])
 			if e.can_upgrade(pos):
 				var vc := e.upgrade_cost_at(pos)
 				_upgrade_title.text = tr("Trasforma in viale")
@@ -1027,6 +1039,7 @@ func _fill_info() -> void:
 	# la miniatura 3D è più larga di un'icona
 	_info_icon.custom_minimum_size = Vector2(62, 36) if _info_icon.texture is ViewportTexture else Vector2(32, 32)
 	_fill_sections(sections)
+	_set_rules(rules)
 
 
 ## Le 3 righe dei rami: nome, gradi, effetto attuale e prossimo, pulsante con il costo.
@@ -1078,49 +1091,69 @@ func _fill_sections(sections: Array) -> void:
 			box.add_child(l)
 
 
-func _describe(type: String) -> String:
-	# numeri attuali: contano rami di potenziamento, specializzazioni e regione (non l'isolato)
+## Regole brevi di un tipo di edificio, una per riga con la sua icona: [icona, testo, tono].
+## Numeri attuali: contano rami di potenziamento, specializzazioni e regione (non l'isolato).
+func _rules(type: String) -> Array:
 	var e: Economy = Game.eco
 	var d: Dictionary = B.BUILDINGS[type]
 	var viale_pct := roundi((B.VIALE_SHOP_BONUS + e.spec_value("viale")) * 100)
+	var out: Array = []
 	if type == "strada":
-		return tr("Collega gli edifici all'ingresso: un edificio produce solo se tocca (lato con lato) una strada collegata. Una strada nuova deve partire da una strada già collegata. Trasformata in viale, fa rendere +%d%% a negozi, piazza e grattacielo che la toccano.") % viale_pct
-	var t := ""
+		out.append(["road", tr("Collega gli edifici all'ingresso"), ""])
+		out.append(["warning", tr("Un edificio produce solo se tocca una strada collegata"), ""])
+		out.append(["shop", tr("Viale: +%d%% ai negozi che lo toccano") % viale_pct, "pos"])
+		return out
 	if d.has("citizens"):
 		var cit: float = d["citizens"] * (1.0 + e.spec_value("citizens")) * (1.0 + e.bval(type, "citizens"))
-		t += tr("Dà %s abitanti: pagano le tasse (monete) e lavorano in negozi e industrie. La felicità della casa sale vicino a parchi e servizi e scende vicino a industrie e centrali. ") % _num(cit)
+		out.append(["residents", tr("+%s abitanti: pagano le tasse e lavorano") % _num(cit), "pos"])
+		out.append(["park", tr("Più felice vicino ai parchi"), "pos"])
+		out.append(["sawmill", tr("Meno felice vicino a fabbriche e centrali"), "neg"])
 	if d.has("coins"):
 		var cb: float = d["customer_bonus"] + e.spec_value("customers") + e.bval(type, "customer_bonus")
 		var cr: int = d["customer_range"] + int(e.bval(type, "customer_range"))
-		t += tr("Produce monete: +%d%% per ogni casa raggiungibile entro %s di strada. ") % [roundi(cb * 100), _lots(cr)]
+		out.append(["coins", tr("Produce monete"), ""])
+		out.append(["house", tr("+%d%% per ogni casa entro %s di strada") % [roundi(cb * 100), _lots(cr)], "pos"])
 		var cm: float = d["competition_malus"] - e.bval(type, "competition_less")
 		if cm > 0.0001 and not e.mods.get("no_competition", false):
-			t += tr("-%d%% per ogni altro negozio entro %s (al massimo -%d%%). ") % [roundi(cm * 100), _lots(d["competition_radius"]), roundi((1.0 - d["competition_min"]) * 100)]
-		t += tr("+%d%% se tocca un viale. ") % viale_pct
+			out.append(["shop", tr("-%d%% per ogni negozio entro %s (max -%d%%)") % [roundi(cm * 100), _lots(d["competition_radius"]), roundi((1.0 - d["competition_min"]) * 100)], "neg"])
+		out.append(["road", tr("+%d%% se tocca un viale") % viale_pct, "pos"])
 	if d.has("materials"):
-		t += tr("Produce materiali. ")
+		out.append(["materials", tr("Produce materiali"), ""])
 		if d["cluster_bonus"] > 0.0:
 			var cl: float = (d["cluster_bonus"] + e.spec_value("cluster") + e.bval(type, "cluster")) * e.mods.get("cluster_mult", 1.0)
-			t += tr("+%d%% per ogni altra fabbrica nei lotti intorno, anche in diagonale (zona industriale). ") % roundi(cl * 100)
+			out.append(["sawmill", tr("+%d%% per ogni fabbrica intorno (anche in diagonale)") % roundi(cl * 100), "pos"])
 	if d.has("energy"):
 		var en: float = d["energy"] * (1.0 + e.spec_value("energy")) * (1.0 + e.bval(type, "energy"))
-		t += tr("Produce %s energia per gli edifici entro %s. ") % [_num(en), _lots(d["energy_radius"] + int(e.bval(type, "radius")))]
+		out.append(["energy", tr("+%s energia agli edifici entro %s") % [_num(en), _lots(d["energy_radius"] + int(e.bval(type, "radius")))], "pos"])
 	if d.has("happiness"):
 		var hv: float = (d["happiness"] + e.bval(type, "happiness")) * (1.0 + e.spec_value("park"))
-		t += tr("+%s felicità alle case entro %s. ") % [_num(hv), _lots(d["happiness_radius"] + int(e.bval(type, "radius")))]
+		out.append(["happiness", tr("+%s felicità alle case entro %s") % [_num(hv), _lots(d["happiness_radius"] + int(e.bval(type, "radius")))], "pos"])
 	if d.has("unhappiness"):
 		var uv: float = maxf(0.0, d["unhappiness"] - e.bval(type, "unhappiness_less")) * maxf(0.0, 1.0 + e.spec_value("unhappiness"))
 		if uv > 0.0:
-			t += tr("-%s felicità alle case entro %s. ") % [_num(uv), _lots(d["unhappiness_radius"])]
+			out.append(["happiness", tr("-%s felicità alle case entro %s") % [_num(uv), _lots(d["unhappiness_radius"])], "neg"])
 	if d["workers"] > 0.0:
-		t += tr("Lavoratori richiesti: %s. ") % _num(d["workers"] * e.upkeep(type))
+		out.append(["residents", tr("Servono %s lavoratori") % _num(d["workers"] * e.upkeep(type)), ""])
 	if d["energy_use"] > 0.0:
-		t += tr("Usa %s energia: fuori dal raggio di centrali e ingresso rende solo il %d%%. ") % [_num(d["energy_use"] * e.upkeep(type)), roundi(B.UNPOWERED_MULT * 100)]
+		out.append(["energy", tr("Usa %s energia (senza: rende il %d%%)") % [_num(d["energy_use"] * e.upkeep(type)), roundi(B.UNPOWERED_MULT * 100)], ""])
 	if d.get("unique", false):
-		t += tr("Costruzione unica: una sola per città. ")
+		out.append(["lock", tr("Una sola per città"), ""])
 	else:
-		t += tr("%d o più edifici uguali attaccati (lato con lato) formano un isolato: +%d%%.") % [int(e.mods.get("group_size", B.GROUP_SIZE)), roundi(B.GROUP_BONUS * 100)]
-	return t.strip_edges()
+		out.append([Ui.BUILDING_ICON.get(type, "house"), tr("+%d%% con %d uguali attaccati (isolato)") % [roundi(B.GROUP_BONUS * 100), int(e.mods.get("group_size", B.GROUP_SIZE))], "pos"])
+	return out
+
+
+## Regole sotto il testo del pannello a destra (si ricostruiscono solo se cambiano)
+func _set_rules(rows: Array) -> void:
+	var key := str(rows)
+	if _info_rules.get_meta("key", "") == key:
+		return
+	_info_rules.set_meta("key", key)
+	for c in _info_rules.get_children():
+		c.queue_free()
+	_info_rules.visible = not rows.is_empty()
+	if not rows.is_empty():
+		_info_rules.add_child(Ui.rules_box("", rows, 296))
 
 
 ## "1 lotto" o "N lotti"
@@ -1133,23 +1166,38 @@ static func _num(v: float) -> String:
 	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
 
 
-## Spiegazione delle risorse in alto, con il moltiplicatore attuale
+## Spiegazione delle risorse in alto (passando il mouse), con il moltiplicatore attuale
 func _set_resource_tooltips(e: Economy) -> void:
 	var m := e.multipliers()
-	_res["coins_row"].tooltip_text = tr("Monete: servono per costruire e potenziare.\nArrivano dalle tasse degli abitanti e da negozi, piazza e grattacielo.")
-	_res["materials_row"].tooltip_text = tr("Materiali: li producono le fabbriche e il porto.\nServono per comprare quartieri, per alcuni edifici e per alcuni potenziamenti.")
-	_res["citizens_row"].tooltip_text = tr("Abitanti: li danno le case. Ognuno paga %s monete/s di tasse e lavora.\nSe i lavoratori richiesti sono più degli abitanti, chi produce monete o materiali rende in proporzione (ora x%.2f).") % [_num(B.TAX_PER_CITIZEN), m["lavoratori"]]
-	_res["energy_row"].tooltip_text = tr("Energia usata / prodotta. La danno l'ingresso e le centrali, solo agli edifici entro il loro raggio.\nSe in città se ne usa più di quanta se ne produce, chi la usa rende meno (ora x%.2f, minimo x0.25).\nChi è fuori da ogni raggio rende x%.2f.") % [m["energia"], B.UNPOWERED_MULT]
-	_res["happiness_row"].tooltip_text = tr("Felicità media delle case (da 0 a 100). Sale vicino a parchi e servizi, scende vicino a industrie e centrali.\nMoltiplica tutta la produzione: 0 = x0.5, 50 = x1, 100 = x1.25 (ora x%.2f).") % m["felicità"]
+	_res["coins_row"].set_tip(tr("Monete"), [
+		["upgrade", tr("Servono per costruire e potenziare"), ""],
+		["residents", tr("Arrivano dalle tasse degli abitanti"), ""],
+		["shop", tr("e dai negozi"), ""]])
+	_res["materials_row"].set_tip(tr("Materiali"), [
+		["sawmill", tr("Arrivano dalle fabbriche"), ""],
+		["lock", tr("Servono per comprare quartieri e alcuni edifici"), ""]])
+	_res["citizens_row"].set_tip(tr("Abitanti"), [
+		["coins", tr("Ognuno paga %s monete/s di tasse") % _num(B.TAX_PER_CITIZEN), ""],
+		["shop", tr("Lavorano in negozi e fabbriche"), ""],
+		["warning", tr("Pochi lavoratori: negozi e fabbriche rendono meno (ora x%.2f)") % m["lavoratori"], "neg" if m["lavoratori"] < 0.995 else ""]])
+	_res["energy_row"].set_tip(tr("Energia: usata / prodotta"), [
+		["powerplant", tr("Arriva da ingresso e centrali, solo entro il loro raggio"), ""],
+		["warning", tr("Se ne usi troppa: chi la usa rende meno (ora x%.2f)") % m["energia"], "neg" if m["energia"] < 0.995 else ""],
+		["warning", tr("Fuori dal raggio: rende il %d%%") % roundi(B.UNPOWERED_MULT * 100), ""]])
+	_res["happiness_row"].set_tip(tr("Felicità media delle case"), [
+		["happiness", tr("Moltiplica tutta la produzione (ora x%.2f)") % m["felicità"], ""],
+		["happiness", tr("0 = x0.5 · 50 = x1 · 100 = x1.25"), ""],
+		["park", tr("Sale vicino ai parchi"), "pos"],
+		["sawmill", tr("Scende vicino a fabbriche e centrali"), "neg"]])
 
 
 ## Cosa vogliono dire i colori della vista attuale (compare nelle notizie quando si cambia vista)
 func _overlay_legend() -> String:
 	match city.overlay:
 		CityView.Overlay.HAPPINESS:
-			return tr("Vista felicità: case dal rosso (felicità 0) al verde (100)")
+			return tr("Vista felicità: rosso = case tristi, verde = case felici")
 		CityView.Overlay.ENERGY:
-			return tr("Vista energia: in giallo i lotti che ricevono energia dall'ingresso o da una centrale")
+			return tr("Vista energia: giallo = lotti con energia")
 		CityView.Overlay.ROADS:
-			return tr("Vista collegamenti: in blu strade ed edifici collegati all'ingresso, in rosso quelli scollegati")
+			return tr("Vista collegamenti: blu = collegato, rosso = scollegato")
 	return tr("Vista normale")
