@@ -17,6 +17,65 @@ const WATER := Color("#3FA9F5")
 const DRY := Color("#9AA5B1")
 const TILE := Color("#E9DFC9")
 const TILE_WET := Color("#D3E9F7")
+## Sprite dai modellini 3D (tools/models3d/blocks/sprite_minigiochi.py), visti dall'alto.
+## Lati aperti dei pezzi nel verso base; il codice li ruota di 90 gradi in senso orario.
+## Se un file manca si disegna come prima con le forme semplici.
+const SPRITES := "res://assets/ui/minigames/pipes/%s.png"
+const PIECES := {"dritto": E | W, "curva": E | S, "t": E | W | S, "croce": N | E | S | W, "tappo": E}
+var _tex_cache := {}
+
+
+func _tex(name: String) -> Texture2D:
+	if not _tex_cache.has(name):
+		var path := SPRITES % name
+		_tex_cache[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _tex_cache[name]
+
+
+## Lati ruotati di 90 gradi in senso orario sullo schermo: N -> E -> S -> W -> N
+static func _rot_cw(m: int) -> int:
+	var out := 0
+	if m & N:
+		out |= E
+	if m & E:
+		out |= S
+	if m & S:
+		out |= W
+	if m & W:
+		out |= N
+	return out
+
+
+## [nome del pezzo, quarti di giro] per i lati aperti "m", oppure [] se nessun pezzo va bene
+static func _piece_for(m: int) -> Array:
+	for name in PIECES:
+		var base: int = PIECES[name]
+		for k in 4:
+			if base == m:
+				return [name, k]
+			base = _rot_cw(base)
+	return []
+
+
+## Disegna i pezzi con gli sprite; false se mancano (si usa il disegno di prima)
+func _draw_cell_sprites(p: Vector2i, r: Rect2, wet: bool) -> bool:
+	var tile := _tex("mattonella_bagnata" if wet else "mattonella_asciutta")
+	if tile == null:
+		return false
+	draw_texture_rect(tile, r.grow(-1), false)
+	var piece := _piece_for(_mask[p])
+	if not piece.is_empty():
+		var tex := _tex("%s_%s" % [piece[0], "bagnato" if wet else "asciutto"])
+		if tex == null:
+			return false
+		draw_set_transform(r.get_center(), piece[1] * PI / 2.0, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-r.size / 2.0, r.size), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _targets.has(p):
+		var house := _tex("casa_con_acqua" if wet else "casa_senza_acqua")
+		if house != null:
+			draw_texture_rect(house, Rect2(r.get_center() - r.size * 0.36, r.size * 0.72), false)
+	return true
 
 var _grid_no := 0          # griglia attuale (da 0)
 var _size := 4
@@ -186,6 +245,8 @@ func _draw_game() -> void:
 	for p in _mask:
 		var r := _cell_rect(p)
 		var wet := _wet.has(p)
+		if _draw_cell_sprites(p, r, wet):
+			continue
 		draw_rect(r.grow(-2), TILE_WET if wet else TILE)
 		draw_rect(r.grow(-2), Ui.PANEL_BORDER, false, 2.0)
 		var c := r.get_center()
@@ -204,8 +265,12 @@ func _draw_game() -> void:
 	var sr := _cell_rect(_source)
 	var tank := Rect2(Vector2(sr.position.x - 90, sr.get_center().y - 50), Vector2(70, 100))
 	draw_line(Vector2(tank.end.x, sr.get_center().y), Vector2(sr.position.x, sr.get_center().y), WATER, sr.size.x * 0.24)
-	draw_rect(tank, WATER)
-	draw_rect(tank, Ui.TEXT, false, 3.0)
+	var tank_tex := _tex("serbatoio")
+	if tank_tex != null:
+		draw_texture_rect(tank_tex, tank, false)
+	else:
+		draw_rect(tank, WATER)
+		draw_rect(tank, Ui.TEXT, false, 3.0)
 	if _between < 0.0 and _start > 0.0:
 		draw_text_center(tank.get_center(), str(ceili(_start)), 40, Ui.WHITE)
 		draw_text_center(Vector2(tank.get_center().x, tank.position.y - 22), tr("L'acqua parte tra"), 18)
